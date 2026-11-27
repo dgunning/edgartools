@@ -2029,12 +2029,13 @@ class Filing:
                 # a homepage-only SGML here would prevent a later download retry.
                 if is_unreachable(e) or http_status(e) is not None:
                     raise
-                # Transient content errors (empty response, HTML error page) — fall back to homepage
+                # Transient content errors (empty response, HTML error page) — fall back to homepage,
+                # uncached so a later call retries the full text
                 log.warning(
                     f"SGML fetch failed for {self.accession_no}, "
                     f"falling back to homepage: {e}"
                 )
-                self._sgml = FilingSGML.from_homepage(self.homepage)
+                return FilingSGML.from_homepage(self.homepage)
         return self._sgml
 
     @cached_property

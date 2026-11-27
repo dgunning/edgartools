@@ -1,0 +1,79 @@
+"""SEC's 502 or 504 page where a filing's submission text should be.
+
+GitHub Issue: https://github.com/dgunning/edgartools/issues/2068
+
+SEC sometimes answers a filing's .txt with a 502 Bad Gateway or 504 Gateway
+Time-out page. SEC_502_PAGE and SEC_504_PAGE are the bodies SEC served, byte
+for byte.
+
+Filing: Tatsuro Ueda's Form 4 for Toyota Motor (TM), 0000947871-26-001066,
+filed 2026-11-30. On that day edgartools kept getting SEC_502_PAGE for its .txt
+for 4m47s, while a new client got the filing at once.
+"""
+
+import pytest
+
+from edgar import Filing
+from edgar.httprequests import is_unreachable
+from edgar.sgml import sgml_common
+from edgar.sgml.sgml_parser import SECHTMLResponseError
+
+pytestmark = pytest.mark.regression
+
+SEC_502_PAGE = (
+    "<html>\r\n"
+    "<head><title>502 Bad Gateway</title></head>\r\n"
+    "<body>\r\n"
+    "<center><h1>502 Bad Gateway</h1></center>\r\n"
+    "</body>\r\n"
+    "</html>\r\n"
+)
+
+SEC_504_PAGE = (
+    "<html>\r\n"
+    "<head><title>504 Gateway Time-out</title></head>\r\n"
+    "<body>\r\n"
+    "<center><h1>504 Gateway Time-out</h1></center>\r\n"
+    "</body>\r\n"
+    "</html>\r\n"
+)
+
+
+@pytest.mark.parametrize("page", [SEC_502_PAGE, SEC_504_PAGE], ids=["502", "504"])
+def test_sec_error_pages_are_html_responses_not_missing_filings(page):
+    # Filing.sgml() re-raises a FilingNotFoundError without trying anything else.
+    with pytest.raises(SECHTMLResponseError):
+        sgml_common.parse_submission_text(page)
+
+
+def test_an_html_page_from_sec_is_not_a_network_failure():
+    assert not is_unreachable(SECHTMLResponseError("SEC returned HTML"))
+
+
+@pytest.mark.vcr
+def test_a_homepage_fallback_is_not_kept_on_the_filing(monkeypatch):
+    monkeypatch.setattr("edgar._filings.is_using_local_storage", lambda: False)
+    monkeypatch.setattr("edgar.storage.datamule.is_using_datamule_storage", lambda: False)
+    filing = Filing(
+        form="4",
+        company="Ueda Tatsuro",
+        cik=2119451,
+        filing_date="2026-11-30",
+        accession_no="0000947871-26-001066",
+    )
+    reads = []
+
+    def error_page(source, *args, **kwargs):
+        reads.append(source)
+        return SEC_502_PAGE
+
+    # Every read of the .txt gets the page: the filing falls back to its homepage.
+    monkeypatch.setattr(sgml_common, "read_content_as_string", error_page)
+    monkeypatch.setattr(sgml_common, "_fetch_url_directly", lambda source: SEC_502_PAGE)
+
+    fallback = filing.sgml()
+    filing.sgml()
+
+    assert "ownership.xml" in [attachment.document for attachment in fallback.attachments]
+    assert filing._sgml is None
+    assert reads == [filing.text_url, filing.text_url]
