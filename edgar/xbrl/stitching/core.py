@@ -21,8 +21,15 @@ from edgar.xbrl.stitching.presentation import VirtualPresentationTree
 # in the standardization map (e.g., balance sheet vs cash flow variants of "cash").
 # Groups containing concepts from equivalent standards are merged without the
 # variant-name check — value agreement on overlapping periods is still enforced.
+#
+# CashCashEquivalentsAndShortTermInvestments has its own concept (GH #1436), so
+# Microsoft's $75,543M total no longer shares one with its $18,315M cash line.
+# It stays in the group because a filer with no short-term investments can tag
+# its one cash line either way: IESC moved between the two tags with the same
+# $75,770,000 at 2023-09-30 (GH #610). The common-period agreement check keeps
+# a total and its component apart.
 _EQUIVALENT_STANDARD_CONCEPTS = [
-    ('CashAndCashEquivalents', 'CashAndMarketableSecurities'),
+    ('CashAndCashEquivalents', 'CashAndMarketableSecurities', 'CashCashEquivalentsAndShortTermInvestments'),
 ]
 
 # Build a lookup for fast access: standard_concept -> canonical representative

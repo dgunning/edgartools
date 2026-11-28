@@ -4855,9 +4855,9 @@
   },
   "CashCashEquivalentsAndShortTermInvestments": {
     "standard_tags": [
-      "CashAndMarketableSecurities"
+      "CashCashEquivalentsAndShortTermInvestments"
     ],
-    "display_name": "Cash and Cash Equivalents",
+    "display_name": "Cash, Cash Equivalents and Short-Term Investments",
     "statement": "BalanceSheet",
     "section": "Current Assets",
     "is_total": true,
