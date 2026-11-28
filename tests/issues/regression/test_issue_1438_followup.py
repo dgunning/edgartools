@@ -32,7 +32,7 @@ from edgar.httprequests import download_file
 from edgar.xbrl import XBRL
 from edgar.xbrl.standardization import reverse_index as reverse_index_module
 from edgar.xbrl.standardization.core import ConceptMapper, MappingStore, standardize_statement
-from edgar.xbrl.standardization.reverse_index import get_reverse_index
+from edgar.xbrl.standardization.reverse_index import REQUIRE_SECTION_EVIDENCE, get_reverse_index
 from edgar.xbrl.standardization.sections import get_section_for_concept
 from edgar.xbrl.standardization.sic_industry import _FF48_SIC_RANGES
 
@@ -166,6 +166,12 @@ def test_public_context_paths_keep_the_corrected_concept(index, tag, statement_t
     if EXPECTED[tag] is None:
         assert concept is None
         assert index.get_display_name(tag, context) is None
+    elif tag in REQUIRE_SECTION_EVIDENCE:
+        # No first-candidate fallback: only a section on this element's own
+        # side of the balance sheet resolves it (GH #1438 scope decision).
+        sides = {get_section_for_concept(c, "BalanceSheet"): c for c in EXPECTED[tag]}
+        assert concept == sides.get(section)
+        assert index.get_display_name(tag, context) == (DISPLAY_NAMES[concept] if concept else None)
     else:
         assert concept in EXPECTED[tag]
         assert index.get_display_name(tag, context) == DISPLAY_NAMES[concept]
@@ -177,7 +183,8 @@ def test_standardization_preserves_filed_data(mapper, tag):
     result = standardize_statement([item], mapper)
     assert len(result) == 1
     assert {key: value for key, value in result[0].items() if key != "standard_concept"} == item
-    if EXPECTED[tag] is None:
+    if EXPECTED[tag] is None or tag in REQUIRE_SECTION_EVIDENCE:
+        # A lone row has no section, so a require-evidence element keeps only its filed data.
         assert "standard_concept" not in result[0]
     else:
         assert result[0]["standard_concept"] in EXPECTED[tag]

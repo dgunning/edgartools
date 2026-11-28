@@ -48,6 +48,39 @@ def _canonical_ifrs_key(tag: str) -> str:
     return tag
 
 
+# Elements that say nothing about whether the amount is current or noncurrent,
+# and whose candidates are one current and one noncurrent concept. For these,
+# candidate order is not evidence: OtherBorrowings is short-term borrowing at a
+# bank and a five-year term loan at a REIT (BXP FY2025 tags its $797,053,000
+# "Unsecured term loans, net" with it). A side is taken only from the row's own
+# section or a classified ancestor; without one, get_standard_concept() returns
+# None and the row keeps its filed caption (GH #1438). lookup() still lists the
+# candidates.
+REQUIRE_SECTION_EVIDENCE = frozenset({
+    "OtherBorrowings",
+    "AdvancesFromFederalHomeLoanBanks",
+    "RestrictedCashAndCashEquivalents",
+})
+
+
+def section_side(section: Optional[str]) -> Optional[str]:
+    """'current' or 'noncurrent' when a section name states a balance sheet side.
+
+    'Assets', 'Liabilities', 'Totals' and 'Equity' state none. A name that says
+    both ('Current and Noncurrent ...') states none either.
+    """
+    if not section or not isinstance(section, str):
+        return None
+    compact = section.lower().replace('-', '').replace(' ', '').replace('_', '')
+    if 'currentandnoncurrent' in compact:
+        return None
+    if 'noncurrent' in compact or 'longterm' in compact:
+        return 'noncurrent'
+    if 'current' in compact or 'shortterm' in compact:
+        return 'current'
+    return None
+
+
 def _denotes_total(display_name: Optional[str]) -> bool:
     """Whether a standard concept's display name claims to be a statement total.
 
@@ -587,6 +620,11 @@ class ReverseIndex:
         resolution_method = "fallback"
         resolved = None
 
+        if result.mapping_key in REQUIRE_SECTION_EVIDENCE:
+            # No fallback, no entry-level section, no name hint: only the
+            # row's own classified section decides (GH #1438).
+            return self._resolve_from_section_evidence(result.standard_concepts, context)
+
         if context and len(result.standard_concepts) > 1:
             resolved = self._disambiguate_by_context(
                 xbrl_tag, result.standard_concepts, context
@@ -629,6 +667,29 @@ class ReverseIndex:
                 logger.debug("Failed to log ambiguous resolution: %s", e)
 
         return resolved
+
+    def _resolve_from_section_evidence(self, candidates: List[str], context: Optional[Dict]) -> Optional[str]:
+        """The one candidate whose section is the side the row's section states.
+
+        None when the context has no section, the section states no side, or
+        no single candidate sits in that section (a liability candidate never
+        matches a 'Current Assets' section).
+        """
+        if context is not None and not isinstance(context, dict):
+            raise ValidationError(
+                "context must be a dict such as {'section': 'Current Assets'}, "
+                f"not {type(context).__name__}",
+                parameter="context", invalid_value=context)
+        section = (context or {}).get('section')
+        if section_side(section) is None:
+            return None
+        from .sections import get_section_for_concept
+        matches = [
+            candidate for candidate in candidates
+            if self._sections_match(section, get_section_for_concept(candidate, 'BalanceSheet')
+                                    or get_section_for_concept(candidate))
+        ]
+        return matches[0] if len(matches) == 1 else None
 
     def _disambiguate_by_context(
         self,
@@ -859,6 +920,12 @@ class ReverseIndex:
         # Non-ambiguous tags: return primary display name
         if not result.is_ambiguous:
             return result.primary_display_name
+
+        # The display name must agree with get_standard_concept(): no "Short-Term
+        # Debt" on a row that has no side (GH #1438).
+        if result.mapping_key in REQUIRE_SECTION_EVIDENCE:
+            resolved = self._resolve_from_section_evidence(result.standard_concepts, context)
+            return self.concept_to_display_name(resolved) if resolved else None
 
         # Ambiguous tags: try to disambiguate using context
         if context and len(result.standard_concepts) > 1:

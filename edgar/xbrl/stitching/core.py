@@ -636,6 +636,37 @@ class StatementStitcher:
         return a in b or b in a
 
     @staticmethod
+    def _restricted_cash_scope(bare_name: str) -> Optional[str]:
+        """'aggregate', 'current' or 'noncurrent' for a restricted-cash element, else None.
+
+        us-gaap RestrictedCashAndCashEquivalentsAtCarryingValue is the current
+        portion ("Restricted Cash and Cash Equivalents, Current"); RestrictedCash
+        and RestrictedCashAndCashEquivalents carry no classification.
+        """
+        if not bare_name.startswith('RestrictedCash'):
+            return None
+        lower = bare_name.lower()
+        if 'noncurrent' in lower:
+            return 'noncurrent'
+        if lower.endswith('current') or bare_name == 'RestrictedCashAndCashEquivalentsAtCarryingValue':
+            return 'current'
+        if bare_name in ('RestrictedCash', 'RestrictedCashAndCashEquivalents'):
+            return 'aggregate'
+        return None
+
+    @classmethod
+    def _restricted_cash_scopes_differ(cls, key_a: str, key_b: str) -> bool:
+        """True when both keys are restricted cash of different scope (GH #1438).
+
+        Their names contain each other and they can share a standard concept,
+        but an aggregate and its current portion are different amounts: equal
+        values in a common period do not make them one line.
+        """
+        a = cls._restricted_cash_scope(cls._bare_concept_name(key_a))
+        b = cls._restricted_cash_scope(cls._bare_concept_name(key_b))
+        return a is not None and b is not None and a != b
+
+    @staticmethod
     def _values_agree(pv, sv) -> bool:
         """Equal, or within the 0.1% rounding tolerance."""
         return pv == sv or (pv != 0 and abs((pv - sv) / pv) < 0.001)
@@ -765,6 +796,8 @@ class StatementStitcher:
         concept from being incorrectly merged (Issue #642). A continuing-operations
         amount is not merged into its total where the filing reports nonzero
         discontinued-operations cash for that activity and period (GH #1690).
+        A restricted-cash aggregate and its current or noncurrent portion never
+        merge on name containment, whatever their values (GH #1438).
 
         Additionally, concepts whose standard concepts are declared equivalent
         (via _EQUIVALENT_STANDARD_CONCEPTS) are grouped together and merged
@@ -811,6 +844,8 @@ class StatementStitcher:
                         # is the identity signal; skip the variant name check.
                         # For regular groups, require name containment (Issue #642).
                         if not skip_variant_check and not self._are_concept_name_variants(a_key, b_key):
+                            continue
+                        if not skip_variant_check and self._restricted_cash_scopes_differ(a_key, b_key):
                             continue
                         if skip_variant_check and not self._shown_to_be_same_amount(a_key, b_key):
                             continue

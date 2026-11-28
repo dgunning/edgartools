@@ -12,8 +12,8 @@ definition-linkbase answer) as `filing.xbrl()` on the live filing. This was chec
 2026-11-22 before the files were committed.
 
 Each directory holds the filing's instance (`*_htm.xml`), schema (`*.xsd`) and linkbases
-(`_cal`, `_def`, `_lab`, `_pre`), plus a plain-text `filing_metadata.txt`. SLB embeds its
-linkbases in the schema, so its directory has only the instance and the schema. The
+(`_cal`, `_def`, `_lab`, `_pre`), plus a plain-text `filing_metadata.txt`. SLB and PBHC embed their
+linkbases in the schema, so their directories have only the instance and the schema. The
 directory name is the fiscal year of the report's period end, taken from the instance
 filename.
 
@@ -21,12 +21,14 @@ Used by `tests/issues/regression/test_issue_68lp_gh577_validation.py` and
 `tests/issues/regression/test_issue_683_vale_cashflow.py` (VALE: three consecutive 20-Fs, for
 stitching; checked against `filing.xbrl()` on 2026-11-23 by comparing the stitched cash flow
 statement on both stitching paths).
+BXP and PBHC are used by `tests/issues/regression/test_issue_1438_classification_evidence.py`.
 
 ## Filings
 
 | Ticker | Company | Form | Filed | Accession | Directory |
 |---|---|---|---|---|---|
 | BA | BOEING CO | 10-K | 2026-01-30 | `0001628280-26-004357` | `ba/10k_2025` |
+| BXP | BXP, Inc. | 10-K | 2026-02-27 | `0001037540-26-000006` | `bxp/10k_2025` |
 | BSX | BOSTON SCIENTIFIC CORP | 10-K | 2026-02-17 | `0000885725-26-000010` | `bsx/10k_2025` |
 | CARR | CARRIER GLOBAL Corp | 10-K | 2026-02-05 | `0001783180-26-000008` | `carr/10k_2025` |
 | CSX | CSX CORP | 10-K | 2026-02-12 | `0000277948-26-000006` | `csx/10k_2025` |
@@ -37,6 +39,7 @@ statement on both stitching paths).
 | INTU | INTUIT INC. | 10-K | 2026-09-09 | `0000896878-26-000037` | `intu/10k_2026` |
 | JKHY | JACK HENRY & ASSOCIATES INC | 10-K | 2026-08-28 | `0000779152-26-000067` | `jkhy/10k_2026` |
 | NOC | NORTHROP GRUMMAN CORP /DE/ | 10-K | 2026-01-27 | `0001133421-26-000003` | `noc/10k_2025` |
+| PBHC | Pathfinder Bancorp, Inc. | 10-K | 2025-03-31 | `0000950170-25-047820` | `pbhc/10k_2024` |
 | RTX | RTX Corp | 10-K | 2026-02-06 | `0000101829-26-000006` | `rtx/10k_2025` |
 | SLB | SLB LIMITED/NV | 10-K | 2026-01-23 | `0001193125-26-021017` | `slb/10k_2025` |
 | WDAY | Workday, Inc. | 10-K | 2026-03-06 | `0001327811-26-000014` | `wday/10k_2026` |
@@ -147,4 +150,12 @@ a392d0a8f9f478f6686b0585df32666d1aff2c39243df830751158e37cbda170  vale/20f_2024/
 b5890c854f43be48f985eb69be8de7324d01ff4d40e4817a333ab5f83204af85  vale/20f_2025/vale-20251231_pre.xml
 cf7bf0bd9d15e72cf6c4c6ecb7d2cd82b6aacce70386cd1afd7c2d2105bd991e  vale/20f_2025/vale-20251231.xsd
 a5c9e5d99174340def207213349b8aed36bfb8b3e2692632b2e2c9da1fff22d0  vale/20f_2025/valeform20f_2025_htm.xml
+323e54cf42a14d16b625a8ca5346b789ee9d061e42f4b170501e0227e283c8c8  bxp/10k_2025/bxp-20251231.xsd
+7c199ff6c8b4bd34d3255f489847a95b03f235825d4e68514a85ca54c8a53da7  bxp/10k_2025/bxp-20251231_cal.xml
+49d65c4692d794389f6ae248ef073baabed878be71dd150851b902c6befeee5b  bxp/10k_2025/bxp-20251231_def.xml
+d1f1a796bb0646a773a89622700a42c284112ed14f4e1f8cbdfbc4b3d034cc13  bxp/10k_2025/bxp-20251231_htm.xml
+34a78044827fd634d8e2d4b334430f3086e8ff3b126231ff6e0b73d136be6aa0  bxp/10k_2025/bxp-20251231_lab.xml
+f8163cd980afcd6e868ce621f4aeb9f2fe467778e2ac14b3d5723b1cf2446973  bxp/10k_2025/bxp-20251231_pre.xml
+9778267ae769b50ba2d25469ab445dc1d50057da00bc5a3f9dd383f6c194e800  pbhc/10k_2024/pbhc-20241231.xsd
+75f74e1fc39e58cfdf6127d409552e898ae5af5b0c6415a0a8724853c4572d1a  pbhc/10k_2024/pbhc-20241231_htm.xml
 ```
