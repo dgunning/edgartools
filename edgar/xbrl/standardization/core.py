@@ -9,11 +9,14 @@ statements regardless of the filing entity.
 import json
 import logging
 import os
+from collections import defaultdict
 from difflib import SequenceMatcher
 from enum import Enum
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 import pandas as pd
+
+from .reverse_index import section_side
 
 # Module-level logger (avoid creating logger inside hot paths)
 logger = logging.getLogger(__name__)
@@ -771,19 +774,109 @@ def _should_preserve_label(original_label: str, standardized_label: str) -> bool
     return False
 
 
-def _derive_section_from_parent(calculation_parent: str, statement_type: str) -> Optional[str]:
+# Parent totals that state a section. The generic totals (Assets, Liabilities,
+# LiabilitiesAndStockholdersEquity) name a section but no side, so they never
+# decide current vs noncurrent for a child.
+_PARENT_TO_SECTION = {
+    "assetscurrent": "Current Assets",
+    "currentassets": "Current Assets",
+    "assetsnoncurrent": "Non-Current Assets",
+    "noncurrentassets": "Non-Current Assets",
+    "liabilitiescurrent": "Current Liabilities",
+    "currentliabilities": "Current Liabilities",
+    "liabilitiesnoncurrent": "Non-Current Liabilities",
+    "noncurrentliabilities": "Non-Current Liabilities",
+    "stockholdersequity": "Equity",
+    "stockholdersequityincludingportionattributabletononcontrollinginterest": "Equity",
+    "equity": "Equity",
+    "assets": "Assets",
+    "liabilities": "Liabilities",
+    "liabilitiesandstockholdersequity": "Liabilities and Equity",
+}
+
+# Substring patterns, noncurrent first: 'othernoncurrentassets' contains
+# 'currentassets', so testing the current spelling first read it as current.
+_PARENT_SECTION_PATTERNS = (
+    ("assetsnoncurrent", "Non-Current Assets"),
+    ("noncurrentassets", "Non-Current Assets"),
+    ("liabilitiesnoncurrent", "Non-Current Liabilities"),
+    ("noncurrentliabilities", "Non-Current Liabilities"),
+    ("assetscurrent", "Current Assets"),
+    ("currentassets", "Current Assets"),
+    ("liabilitiescurrent", "Current Liabilities"),
+    ("currentliabilities", "Current Liabilities"),
+    ("stockholdersequity", "Equity"),
+    ("equity", "Equity"),
+    ("liabilitiesandstockholdersequity", "Liabilities and Equity"),
+    ("assets", "Assets"),
+    ("liabilities", "Liabilities"),
+)
+
+
+def _bare_parent_name(concept: str) -> str:
+    name = concept.lower()
+    if ":" in name:
+        name = name.split(":")[-1]
+    if "_" in name:
+        name = name.split("_")[-1]
+    return name
+
+
+def _section_from_parent_name(calculation_parent: str, statement_type: str) -> Optional[str]:
+    """The section one parent concept states by itself, without its own parents."""
+    name = _bare_parent_name(calculation_parent)
+    if name in _PARENT_TO_SECTION:
+        return _PARENT_TO_SECTION[name]
+
+    # An ...CurrentAndNoncurrent element is on neither side; 'Current' inside
+    # its name is not a section (GH #1438).
+    unclassified = "currentandnoncurrent" in name
+    for pattern, section in _PARENT_SECTION_PATTERNS:
+        if unclassified and section_side(section):
+            continue
+        if pattern in name:
+            return section
+
+    # A parent with a single standard concept states that concept's section.
+    # A parent with several does not: its context-free answer is only the
+    # first candidate, which is not evidence for the child (GH #1438).
+    try:
+        reverse_index = _get_reverse_index()
+        result = reverse_index.lookup(calculation_parent)
+        if result is None or result.is_ambiguous or len(result.standard_concepts) != 1:
+            return None
+        from .sections import get_section_for_concept
+        section = get_section_for_concept(result.primary_concept, statement_type)
+        if section and section != "Totals":
+            return section
+        # A debt note is not a balance sheet role, but LongTermDebtNoncurrent
+        # is noncurrent there too. Only a section that states a side is taken
+        # from the untyped lookup.
+        section = get_section_for_concept(result.primary_concept)
+        if section_side(section):
+            return section
+    except Exception as e:
+        logger.debug("Could not derive section from parent %s: %s", calculation_parent, e)
+
+    return None
+
+
+def _derive_section_from_parent(calculation_parent: str, statement_type: str,
+                                parents_of: Optional[Dict[str, Set[str]]] = None) -> Optional[str]:
     """
     Derive the balance sheet section from a calculation parent concept.
 
-    Phase 3: Uses the calculation parent to determine which section an item
-    belongs to, enabling disambiguation of ambiguous tags.
-
-    The key insight is that if an item's calculation parent is "AssetsCurrent",
-    then the item belongs to the "Current Assets" section.
+    If an item's calculation parent is "AssetsCurrent", the item belongs to the
+    "Current Assets" section. A parent that states no side by itself (an
+    ambiguous element such as OtherBorrowings, or a generic total) passes on
+    the side of its own classified ancestor, found through `parents_of`
+    (concept -> its calculation parents in the same statement). Ancestors that
+    disagree, or a cycle, give no side.
 
     Args:
         calculation_parent: The calculation parent concept (e.g., "us-gaap:AssetsCurrent")
         statement_type: The statement type (e.g., "BalanceSheet")
+        parents_of: Calculation parents of each concept in the same statement
 
     Returns:
         Section name (e.g., "Current Assets") or None if not determinable
@@ -791,68 +884,27 @@ def _derive_section_from_parent(calculation_parent: str, statement_type: str) ->
     if not calculation_parent:
         return None
 
-    # Normalize the parent concept name
-    parent_normalized = calculation_parent.lower()
-    # Remove namespace prefix
-    if ":" in parent_normalized:
-        parent_normalized = parent_normalized.split(":")[-1]
-    if "_" in parent_normalized:
-        parent_normalized = parent_normalized.split("_")[-1]
+    own = _section_from_parent_name(calculation_parent, statement_type)
+    if section_side(own) or not parents_of:
+        return own
 
-    # Map parent totals to their sections
-    # Items under AssetsCurrent belong to "Current Assets" section
-    parent_to_section = {
-        # Current Assets - items rolling up to AssetsCurrent
-        "assetscurrent": "Current Assets",
-        "currentassets": "Current Assets",
-
-        # Non-Current Assets - items rolling up to AssetsNoncurrent
-        "assetsnoncurrent": "Non-Current Assets",
-        "noncurrentassets": "Non-Current Assets",
-
-        # Current Liabilities - items rolling up to LiabilitiesCurrent
-        "liabilitiescurrent": "Current Liabilities",
-        "currentliabilities": "Current Liabilities",
-
-        # Non-Current Liabilities - items rolling up to LiabilitiesNoncurrent
-        "liabilitiesnoncurrent": "Non-Current Liabilities",
-        "noncurrentliabilities": "Non-Current Liabilities",
-
-        # Equity - items rolling up to StockholdersEquity
-        "stockholdersequity": "Equity",
-        "stockholdersequityincludingportionattributabletononcontrollinginterest": "Equity",
-        "equity": "Equity",
-
-        # Top-level totals (less specific)
-        "assets": "Assets",
-        "liabilities": "Liabilities",
-        "liabilitiesandstockholdersequity": "Liabilities and Equity",
-    }
-
-    # Direct lookup
-    if parent_normalized in parent_to_section:
-        return parent_to_section[parent_normalized]
-
-    # Partial match fallback
-    for pattern, section in parent_to_section.items():
-        if pattern in parent_normalized:
-            return section
-
-    # Try reverse index as last resort
-    try:
-        reverse_index = _get_reverse_index()
-        parent_standard = reverse_index.get_standard_concept(calculation_parent)
-
-        if parent_standard:
-            from .sections import get_section_for_concept
-            section = get_section_for_concept(parent_standard, statement_type)
-            if section and section != "Totals":
-                return section
-
-    except Exception as e:
-        logger.debug("Could not derive section from parent %s: %s", calculation_parent, e)
-
-    return None
+    # Walk up to the nearest ancestors that state a side.
+    sides: Set[str] = set()
+    seen = {calculation_parent}
+    frontier = list(parents_of.get(calculation_parent, ()))
+    while frontier:
+        ancestor = frontier.pop()
+        if ancestor in seen:
+            continue
+        seen.add(ancestor)
+        section = _section_from_parent_name(ancestor, statement_type)
+        if section_side(section):
+            sides.add(section)
+        else:
+            frontier.extend(parents_of.get(ancestor, ()))
+    if len(sides) == 1:
+        return sides.pop()
+    return own
 
 
 def _assign_sections_bottom_up(
@@ -1007,6 +1059,13 @@ def standardize_statement(statement_data: List[Dict[str, Any]], mapper: ConceptM
     items_to_standardize = []
     statement_type = statement_data[0].get("statement_type", "") if statement_data else ""
 
+    # Calculation parents of each concept in this statement, so a parent that
+    # states no side can pass on its own classified ancestor's (GH #1438).
+    parents_of: Dict[str, Set[str]] = defaultdict(set)
+    for item in statement_data:
+        if item.get("concept") and item.get("calculation_parent") and not item.get("is_dimension", False):
+            parents_of[item["concept"]].add(item["calculation_parent"])
+
     # First pass - identify which items need standardization and prepare context
     for i, item in enumerate(statement_data):
         # Skip abstract elements and dimensions as they don't need standardization
@@ -1034,7 +1093,7 @@ def standardize_statement(statement_data: List[Dict[str, Any]], mapper: ConceptM
 
         # Phase 3: Derive section from calculation parent if available
         if calculation_parent:
-            context["section"] = _derive_section_from_parent(calculation_parent, statement_type)
+            context["section"] = _derive_section_from_parent(calculation_parent, statement_type, parents_of)
 
         items_to_standardize.append((i, concept, label, context))
 
