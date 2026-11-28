@@ -28,7 +28,7 @@ from edgar.httprequests import download_file
 from edgar.xbrl import XBRL
 from edgar.xbrl.standardization import reverse_index as reverse_index_module
 from edgar.xbrl.standardization.core import ConceptMapper, MappingStore, standardize_statement
-from edgar.xbrl.standardization.reverse_index import get_reverse_index
+from edgar.xbrl.standardization.reverse_index import REQUIRE_SECTION_EVIDENCE, get_reverse_index
 from edgar.xbrl.standardization.sections import get_section_for_concept
 from edgar.xbrl.standardization.sic_industry import _FF48_SIC_RANGES
 
@@ -208,11 +208,15 @@ def test_cash_concept_excludes_the_corrected_securities(index):
 @pytest.mark.parametrize("statement_type", STATEMENT_TYPES)
 @pytest.mark.parametrize("section", [None, "Current Assets", "Non-Current Assets"])
 def test_public_context_paths_exclude_cash_and_asset_totals(index, tag, statement_type, section):
-    """All statement-type forms retain investment candidates and their labels."""
+    """All statement-type forms retain investment candidates and their labels.
+
+    AvailableForSaleSecurities and HeldToMaturitySecurities state no side, so without
+    a section they resolve to nothing rather than to the first candidate.
+    """
     context = {"statement_type": statement_type, "section": section}
     concept = index.get_standard_concept(tag, context)
     display = index.get_display_name(tag, context)
-    if EXPECTED[tag] is None:
+    if EXPECTED[tag] is None or (tag in REQUIRE_SECTION_EVIDENCE and section is None):
         assert concept is None
         assert display is None
     else:
@@ -244,7 +248,8 @@ def test_standardization_preserves_filed_data_on_all_statement_type_paths(mapper
     assert len(result) == 1
     assert "standard_concept" not in item
     assert {key: value for key, value in result[0].items() if key != "standard_concept"} == item
-    if EXPECTED[tag] is None:
+    # A lone item has no section, so the two side-less tags get no concept.
+    if EXPECTED[tag] is None or tag in REQUIRE_SECTION_EVIDENCE:
         assert "standard_concept" not in result[0]
     else:
         assert result[0]["standard_concept"] in EXPECTED[tag]
@@ -375,13 +380,18 @@ def test_cash_concept_keeps_its_label(index):
 
 
 def test_only_cash_entries_remain_on_the_cash_concept():
-    """After the follow-up, exactly 22 entries lead with the cash concept, all labelled as cash."""
+    """Exactly 21 entries lead with the cash concept, all labelled as cash.
+
+    The 22nd, CashCashEquivalentsAndShortTermInvestments, has its own concept since
+    the decision on GH #1436 of 2026-11-27.
+    """
     led_by_cash = {
         tag: entry["display_name"]
         for tag, entry in GAAP_MAPPINGS.items()
         if isinstance(entry, dict) and entry.get("standard_tags", [None])[0] == "CashAndMarketableSecurities"
     }
-    assert len(led_by_cash) == 22
+    assert len(led_by_cash) == 21
+    assert "CashCashEquivalentsAndShortTermInvestments" not in led_by_cash
     assert set(led_by_cash.values()) == {"Cash and Cash Equivalents"}
 
 

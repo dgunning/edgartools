@@ -55,11 +55,15 @@ def _canonical_ifrs_key(tag: str) -> str:
 # "Unsecured term loans, net" with it). A side is taken only from the row's own
 # section or a classified ancestor; without one, get_standard_concept() returns
 # None and the row keeps its filed caption (GH #1438). lookup() still lists the
-# candidates.
+# candidates. The securities carrying values join for the same reason: a bank's
+# unclassified balance sheet says nothing about whether its available-for-sale
+# or held-to-maturity portfolio is short- or long-term (GH #1436).
 REQUIRE_SECTION_EVIDENCE = frozenset({
     "OtherBorrowings",
     "AdvancesFromFederalHomeLoanBanks",
     "RestrictedCashAndCashEquivalents",
+    "AvailableForSaleSecurities",
+    "HeldToMaturitySecurities",
 })
 
 

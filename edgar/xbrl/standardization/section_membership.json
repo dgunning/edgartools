@@ -2,13 +2,14 @@
   "_metadata": {
     "description": "Maps standard concepts to their statement sections for context-aware disambiguation",
     "version": "2.0.0",
-    "total_concepts": 229
+    "total_concepts": 230
   },
   "BalanceSheet": {
     "Current Assets": [
       "AccountsReceivableGross",
       "AllowanceForDoubtfulAccounts",
       "CashAndMarketableSecurities",
+      "CashCashEquivalentsAndShortTermInvestments",
       "ContractAssets",
       "CryptoAssetsCurrent",
       "DeferredTaxCurrentAssets",
