@@ -1702,12 +1702,17 @@ def _classify_statement(table_node, df: pd.DataFrame) -> StatementType:
     labels_text = ' '.join(labels)
 
     # Weighted scoring: strong keywords score 2, regular score 1. Threshold = 2.
+    # A strong keyword counts whether or not the regular list also has it. Only
+    # the regular list used to be scanned, so the ten cash-flow strong keywords
+    # (none on that list) never scored, and Microsoft's FY2024 Q4 cash flow
+    # table lost 3 to 4 to its working-capital rows' balance-sheet words
+    # (GH #2075).
     best_type = None
     best_score = 0
     for stmt_type, keywords in _STATEMENT_KEYWORDS.items():
         strong = _STRONG_KEYWORDS.get(stmt_type, [])
         score = 0
-        for kw in keywords:
+        for kw in dict.fromkeys([*keywords, *strong]):
             if kw in labels_text:
                 score += 2 if kw in strong else 1
         if score >= 2 and score > best_score:

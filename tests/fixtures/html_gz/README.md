@@ -17,3 +17,15 @@ Do not edit these files; re-fetch instead.
 | `form10k20231230.htm.gz` | 0001000228-24-000011 | 2024-02-28 | 3.58 MB | `c3bd12fbd12c9b38135651c251be18f5616b0d03d114d56bd404e6c2a77dd83e` |
 
 Read by `tests/issues/regression/test_issue_107.py`.
+
+## msft/8k_2024: Microsoft Corporation (CIK 789019), saved 2026-11-28
+
+The EX-99.1 press release of an earnings 8-K, not a primary document. The file
+holds the exhibit's bytes exactly as SEC serves them at
+`https://www.sec.gov/Archives/edgar/data/789019/000095017024087835/msft-ex99_1.htm`.
+
+| File | Accession | Filed | Raw size | SHA-256 (decompressed) |
+|---|---|---|---|---|
+| `msft-ex99_1.htm.gz` | 0000950170-24-087835 | 2024-07-30 | 688,044 bytes | `06b207a023bc1efc4d1a8b4bbcf77d5547d390a85c7ba2f2dd88bc1a5c0bb503` |
+
+Read by `tests/issues/regression/test_issue_2075.py`.
