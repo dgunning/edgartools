@@ -60,7 +60,9 @@ def test_issue_1780_home_bancorp_year_ago_column():
     # Total interest income 47,201 / 47,804 / (1)% / 44,126 / 7%; Net income 10,964 / 9,673 / 13% / 9,199 / 19%
     earnings = find("0001436425-25-000016").obj().earnings
     df = earnings.income_statement.dataframe
-    assert list(df.columns) == ["3/31/2025", "12/31/2024", "% Change", "3/31/2024", "% Change"]
+    # The "Quarter Ended" row above the dates is part of each label since GH #2076
+    assert list(df.columns) == ["Quarter Ended - 3/31/2025", "Quarter Ended - 12/31/2024", "Quarter Ended - % Change",
+                                "Quarter Ended - 3/31/2024", "Quarter Ended - % Change"]
     assert df.loc["Total interest income"].tolist() == [47201.0, 47804.0, -1.0, 44126.0, 7.0]
     assert df.loc["Net income"].tolist() == [10964.0, 9673.0, 13.0, 9199.0, 19.0]
 
