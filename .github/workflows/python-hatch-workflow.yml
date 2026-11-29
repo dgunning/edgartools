@@ -161,7 +161,9 @@ jobs:
     # run instead of skipping: 4 of the 9 skips on 2026-11-22. The 3.11 floor
     # leg keeps the bare `.[ai]` install, so the library is still tested
     # without them. 3.15 does too: zstandard has no 3.15 wheel yet (0.25.0), and
-    # building it from source there is not what that leg is for.
+    # building it from source there is not what that leg is for. For the same
+    # reason the 3.15 leg skips lxml 6.2.1, which was published without 3.15
+    # wheels (6.2.0 has them); drop that exclusion once a later lxml ships them.
     - name: Install dependencies
       env:
         PYTHON_VERSION: ${{ matrix.python-version }}
@@ -169,6 +171,8 @@ jobs:
         python -m pip install --upgrade pip
         if [ "$PYTHON_VERSION" = "3.13" ]; then
           python -m pip install -e ".[ai,cloud,data]"
+        elif [ "$PYTHON_VERSION" = "3.15" ]; then
+          python -m pip install -e ".[ai]" "lxml!=6.2.1"
         else
           python -m pip install -e ".[ai]"
         fi
