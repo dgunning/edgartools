@@ -386,7 +386,8 @@ def test_render_statement_preserves_types(tsla_xbrl):
     # This same local Tesla fixture declares a real parenthetical balance sheet.
     paren_statement = tsla_xbrl.render_statement("BalanceSheet", parenthetical=True)
     assert paren_statement is not None
-    assert paren_statement.title == "ConsolidatedBalanceSheetsParenthetical"
+    # The title is the schema's role definition, read since GH #2070
+    assert paren_statement.title == "Consolidated Balance Sheets (Parenthetical)"
     assert paren_statement.statement_type == "BalanceSheetParenthetical"
     assert [period.key for period in paren_statement.periods] == [
         "instant_2024-06-30", "instant_2023-12-31"
