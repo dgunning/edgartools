@@ -244,7 +244,9 @@ class XBRLParser:
             log.debug(f"Parsing XBRL directory: {directory}")
 
             # Parse schema files first to build element catalog
-            schema_files = list(directory.glob('*.xsd'))
+            schema_files = sorted(
+                {f for pattern in ('*.xsd', '*.xsd.xml') for f in directory.glob(pattern)}
+            )
             for schema_file in schema_files:
                 log.debug(f"Parsing schema: {schema_file}")
                 self.schema_parser.parse_schema(schema_file)
@@ -265,9 +267,9 @@ class XBRLParser:
 
             # Parse instance files last (they depend on schemas and linkbases)
             instance_files = list(directory.glob('*.xml'))
-            # Filter out linkbase files
+            # Filter out schema (.xsd.xml) and linkbase files
             instance_files = [f for f in instance_files if not any(
-                f.name.endswith(suffix) for suffix in ['_lab.xml', '_pre.xml', '_cal.xml', '_def.xml']
+                f.name.endswith(suffix) for suffix in ['.xsd.xml', '_lab.xml', '_pre.xml', '_cal.xml', '_def.xml']
             )]
 
             for instance_file in instance_files:

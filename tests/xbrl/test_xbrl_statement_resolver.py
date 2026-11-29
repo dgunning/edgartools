@@ -122,7 +122,7 @@ def test_render_statement_with_parenthetical(tsla_xbrl):
 
     assert regular_stmt is not None
     assert paren_stmt is not None
-    assert paren_stmt.title == "ConsolidatedBalanceSheetsParenthetical"
+    assert paren_stmt.title == "Consolidated Balance Sheets (Parenthetical)"
     assert paren_stmt.statement_type == "BalanceSheetParenthetical"
     assert [period.key for period in paren_stmt.periods] == [
         "instant_2024-06-30", "instant_2023-12-31"
