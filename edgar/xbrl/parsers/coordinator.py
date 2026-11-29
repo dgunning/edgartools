@@ -243,10 +243,15 @@ class XBRLParser:
 
             log.debug(f"Parsing XBRL directory: {directory}")
 
-            # Parse schema files first to build element catalog
-            schema_files = sorted(
-                {f for pattern in ('*.xsd', '*.xsd.xml') for f in directory.glob(pattern)}
-            )
+            # Parse schema files first to build element catalog.
+            # Prefer `name.xsd` when both `name.xsd` and `name.xsd.xml` exist.
+            xsd_files = list(directory.glob('*.xsd'))
+            xsd_stems = {f.name.removesuffix('.xsd') for f in xsd_files}
+            xsd_xml_files = [
+                f for f in directory.glob('*.xsd.xml')
+                if f.name.removesuffix('.xsd.xml') not in xsd_stems
+            ]
+            schema_files = sorted([*xsd_files, *xsd_xml_files])
             for schema_file in schema_files:
                 log.debug(f"Parsing schema: {schema_file}")
                 self.schema_parser.parse_schema(schema_file)
