@@ -34,10 +34,14 @@ DATA = Path(__file__).resolve().parents[3] / "data" / "xbrl" / "datafiles"
 
 # Pinned so a later change to the family rules cannot quietly move them.
 # Counts are (notes, concepts reachable through StatementLineItem.note).
+# gahc and tsla save their schemas as `.xsd.xml`, which from_directory() skipped until
+# GH #2070. With their role definitions loaded, gahc has all 12 of its filed notes (was 7)
+# and tsla 16 (was 12): its 13 filed notes, four of which were missing, plus the three
+# SEC executive-compensation roles it was already counting.
 UNCHANGED_FIXTURES = {
-    "gahc": (7, 92),
+    "gahc": (12, 154),
     "aapl": (16, 261),
-    "tsla": (12, 133),
+    "tsla": (16, 150),
     "aeon": (12, 252),
 }
 
