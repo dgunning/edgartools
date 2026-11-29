@@ -28,7 +28,7 @@ holds the exhibit's bytes exactly as SEC serves them at
 |---|---|---|---|---|
 | `msft-ex99_1.htm.gz` | 0000950170-24-087835 | 2024-07-30 | 688,044 bytes | `06b207a023bc1efc4d1a8b4bbcf77d5547d390a85c7ba2f2dd88bc1a5c0bb503` |
 
-Read by `tests/issues/regression/test_issue_2075.py`.
+Read by `tests/issues/regression/test_issue_2075.py` and `test_issue_2079.py`.
 
 ## aapl, cost, hd, jnj, mcd, nke/8k_2025: six earnings 8-Ks, saved 2026-11-28
 
@@ -45,4 +45,4 @@ holds the exhibit's bytes exactly as SEC serves them at
 | `mcd/8k_2025/exhibit991-12312024.htm.gz` | McDonald's Corp (63908) | 0000063908-25-000006 | 2025-02-10 | 236,425 bytes | `f1f0ff3978e5652fbb59fd28eb0975b2314b96e4a645b5e5883d3c08775a2d85` |
 | `nke/8k_2025/q2fy25exhibit991er.htm.gz` | NIKE, Inc. (320187) | 0000320187-24-000069 | 2024-12-19 | 286,429 bytes | `7885d1bfb9c15c539233e896a26c24e4f4747b41b43b6833ffc5457ccbec6ce9` |
 
-Read by `tests/issues/regression/test_issue_2076.py`.
+Read by `tests/issues/regression/test_issue_2076.py`; aapl, cost and nke by `test_issue_2079.py` too.

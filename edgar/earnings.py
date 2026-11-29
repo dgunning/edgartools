@@ -258,6 +258,43 @@ def _classify_row_type(label: str, parent_context: str = '') -> RowType:
     return RowType.AMOUNT
 
 
+# A thousands separator ("45,043"): a percentage never prints one
+_THOUSANDS_GROUP = re.compile(r'\d,\d{3}(?!\d)')
+_CURRENCY_SYMBOLS = ('$', '€', '£', '¥')
+
+
+def _row_marks(cells: List[str]) -> Optional[str]:
+    """What a row's value cells say about its unit, beside the label (GH #2079).
+
+    "percent" when every number carries a "%" and none a currency symbol (Nike's "% of
+    revenues" 32.4%); "amount" when no cell carries either and a number has a thousands
+    separator (Microsoft's "Gross margin" 45,043); otherwise None, and the label decides.
+    """
+    numbers = [c for c in cells if isinstance(_parse_numeric(c), float)]
+    if not numbers:
+        return None
+    percent = ['%' in c for c in numbers]
+    currency = any(sym in c for c in numbers for sym in _CURRENCY_SYMBOLS)
+    if all(percent) and not currency:
+        return "percent"
+    if not any(percent) and not currency and any(_THOUSANDS_GROUP.search(c) for c in numbers):
+        return "amount"
+    return None
+
+
+def _row_type_from_cells(row_type: RowType, marks: Optional[str]) -> RowType:
+    """Correct a label-based row type with the row's cell marks.
+
+    The label alone cannot settle "Gross margin", a dollar line at Apple and a percentage at
+    Nike, and "% of revenues" matched no percentage pattern, so it was scaled as dollars.
+    """
+    if marks == "percent":
+        return RowType.PERCENTAGE
+    if marks == "amount" and row_type == RowType.PERCENTAGE:
+        return RowType.AMOUNT
+    return row_type
+
+
 # ── Period header parsing ──────────────────────────────────────────────────
 
 # A period-end date: "June 30, 2025", "Dec 27, 2025" or "11/30/2024"
@@ -1544,10 +1581,13 @@ class EarningsRelease:
             # (list avoids collisions when duplicate labels like "Basic" appear
             # in both EPS and share-count sections)
             parent_contexts = df.attrs.get('_row_parent_contexts', [])
+            row_marks = df.attrs.get('_row_marks', [])
             row_types = []
             for i, idx_label in enumerate(df.index):
                 parent = parent_contexts[i] if i < len(parent_contexts) else ''
-                row_types.append(_classify_row_type(str(idx_label), parent))
+                row_type = _classify_row_type(str(idx_label), parent)
+                marks = row_marks[i] if i < len(row_marks) else None
+                row_types.append(_row_type_from_cells(row_type, marks))
 
             statement_type = _classify_statement(table_node, df)
             scale = _detect_table_scale(table_node, df, doc_scale, self._declared_scales, row_types)
@@ -2343,6 +2383,14 @@ def _finish_dataframe(df: pd.DataFrame, row_labels: List[str], row_parent_contex
     # Ensure object dtype so mixed types (str, float, None) can coexist after conversion.
     # Without this, pandas StringDtype columns reject non-string values on assignment.
     df = df.astype(object)
+
+    # The "%" and "$" printed beside each row's period values, read before parsing drops them.
+    # Change columns ("% Change") carry a "%" on every row, so they are left out.
+    periods = [i for i, col in enumerate(df.columns) if not _is_change_column(col)]
+    df.attrs['_row_marks'] = [
+        _row_marks([str(row[i]) for i in periods if row[i] is not None])
+        for row in df.itertuples(index=False)
+    ]
 
     # Convert numeric columns (using positional indexing to handle duplicate column names)
     for i, col in enumerate(df.columns):
