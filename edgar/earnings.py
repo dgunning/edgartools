@@ -261,34 +261,110 @@ def _classify_row_type(label: str, parent_context: str = '') -> RowType:
 
 # ── Period header parsing ──────────────────────────────────────────────────
 
-# Regex for "Three Months Ended June 30, 2025" style headers
+# A period-end date: "June 30, 2025", "Dec 27, 2025" or "11/30/2024"
+_DATE = (
+    r'(?:(?P<month>[A-Za-z]+)\.?\s+(?P<day>\d{1,2}),?\s*(?P<year>\d{4})'
+    r'|(?P<mm>\d{1,2})/(?P<dd>\d{1,2})/(?P<yyyy>\d{4}))'
+)
+
+# Regex for "Three Months Ended June 30, 2025" style headers. Plurals ("Quarters Ended",
+# "Years Ended"), "Fiscal Year Ended" and week counts ("12 Weeks Ended") are written too (GH #2076).
 _DURATION_HEADER = re.compile(
-    r'(?:(?P<word>Three|Six|Nine|Twelve)\s+Months|(?P<n>\d+)\s+Months|'
-    r'(?P<qy>Quarter|Year))\s+'
-    r'Ended\s*[-–—]?\s*'
-    r'(?P<month>\w+)\s+(?P<day>\d{1,2}),?\s*(?P<year>\d{4})',
+    r'(?:(?P<word>Three|Six|Nine|Twelve)\s+Months|(?P<n>\d+)\s+Months|(?P<weeks>\d+)\s+Weeks|'
+    r'(?P<qy>Quarters?|(?:Fiscal\s+)?Years?))\s+'
+    r'Ended\s*[-–—]?\s*' + _DATE,
     re.IGNORECASE,
 )
 
-# Regex for bare date headers like "December 31, 2024"
+# Regex for bare date headers like "December 31, 2024" or "11/30/2024"
 _BARE_DATE = re.compile(
-    r'^(?P<month>January|February|March|April|May|June|July|August|September|'
-    r'October|November|December)\s+(?P<day>\d{1,2}),?\s*(?P<year>\d{4})$',
+    r'^(?:(?P<month>January|February|March|April|May|June|July|August|September|'
+    r'October|November|December)\s+(?P<day>\d{1,2}),?\s*(?P<year>\d{4})'
+    r'|(?P<mm>\d{1,2})/(?P<dd>\d{1,2})/(?P<yyyy>\d{4}))$',
     re.IGNORECASE,
 )
+
+# A footnote marker between the words of a header: "Three Months Ended (1) - February 2, 2025"
+_FOOTNOTE_MARKER = re.compile(r'\s*\(\d{1,2}\)')
+
+# Headers that name a fiscal quarter or year without a date: "Q4 - 2024", "4Q24", "Q4 FY25",
+# "Fourth-Quarter - 2024", "Full Year - 2024", "Fiscal 2025 - Q2" (GH #2076). The whole header
+# must match, so "4Q23 - O/(U) %" or "Q4 - % Change" stays unparsed.
+_ORDINAL_QUARTERS = {'first': 1, 'second': 2, 'third': 3, 'fourth': 4,
+                     '1st': 1, '2nd': 2, '3rd': 3, '4th': 4}
+_FISCAL_LABELS = [
+    re.compile(r'^Q(?P<q>[1-4])\s*-?\s*(?:FY\s*)?(?P<y>\d{4}|\d{2})$', re.IGNORECASE),
+    re.compile(r'^(?P<q>[1-4])Q\s*-?\s*(?P<y>\d{4}|\d{2})$', re.IGNORECASE),
+    re.compile(r'^(?P<ordinal>First|Second|Third|Fourth|1st|2nd|3rd|4th)[\s-]+Quarter\s*-?\s*'
+               r'(?:Fiscal\s+|FY\s*)?(?P<y>\d{4}|\d{2})$', re.IGNORECASE),
+    re.compile(r'^Fiscal\s+(?P<y>\d{4})\s*-\s*Q(?P<q>[1-4])$', re.IGNORECASE),
+    re.compile(r'^(?:Full[\s-]+Year|Fiscal\s+Year)\s*-?\s*(?P<y>\d{4})$', re.IGNORECASE),
+]
 
 _MONTH_NUMBERS = {
     'january': 1, 'february': 2, 'march': 3, 'april': 4,
     'may': 5, 'june': 6, 'july': 7, 'august': 8,
     'september': 9, 'october': 10, 'november': 11, 'december': 12,
     'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4,
-    'jun': 6, 'jul': 7, 'aug': 8, 'sep': 9,
+    'jun': 6, 'jul': 7, 'aug': 8, 'sep': 9, 'sept': 9,
     'oct': 10, 'nov': 11, 'dec': 12,
 }
 
 _WORD_TO_MONTHS = {
     'three': 3, 'six': 6, 'nine': 9, 'twelve': 12,
 }
+
+
+def _match_date(m) -> Optional[date]:
+    """The period-end date a _DURATION_HEADER or _BARE_DATE match names, or None."""
+    try:
+        if m.group('mm'):
+            return date(int(m.group('yyyy')), int(m.group('mm')), int(m.group('dd')))
+        month_num = _MONTH_NUMBERS.get(m.group('month').lower())
+        if month_num is None:
+            return None
+        return date(int(m.group('year')), month_num, int(m.group('day')))
+    except ValueError:
+        return None
+
+
+def _weeks_to_months(weeks: int) -> int:
+    """The quarter count a week-based period stands for: 12-16 weeks is a quarter, 52-53 a year."""
+    for limit, months in ((17, 3), (28, 6), (41, 9), (54, 12)):
+        if weeks <= limit:
+            return months
+    return round(weeks / 4.345)
+
+
+def _parse_fiscal_label(header: str) -> Optional[Dict[str, object]]:
+    """A header that names a fiscal period without dates: fiscal year and period, no dates.
+
+    Turning "Q4 - 2024" into dates needs the company's fiscal calendar (GH #2074), so
+    period_start and period_end stay None.
+    """
+    for pattern in _FISCAL_LABELS:
+        m = pattern.match(header)
+        if not m:
+            continue
+        year = int(m.group('y'))
+        if year < 100:
+            year += 2000
+        groups = m.groupdict()
+        if groups.get('ordinal'):
+            quarter = _ORDINAL_QUARTERS[groups['ordinal'].lower()]
+        elif groups.get('q'):
+            quarter = int(groups['q'])
+        else:
+            quarter = None
+        return {
+            'period_type': 'duration',
+            'period_start': None,
+            'period_end': None,
+            'fiscal_year': year,
+            'fiscal_period': f'Q{quarter}' if quarter else 'FY',
+            'duration_months': 3 if quarter else 12,
+        }
+    return None
 
 
 def _parse_period_header(header: str) -> Dict[str, object]:
@@ -306,46 +382,50 @@ def _parse_period_header(header: str) -> Dict[str, object]:
     header = header.strip()
     if not header or header.startswith('Col_'):
         return empty
+    header = _FOOTNOTE_MARKER.sub('', header)
+    header = re.sub(r'\s+', ' ', header).strip()
     # A header built from stacked rows joins them with " - ": "September 30, - 2025"
-    header = re.sub(r'(\d{1,2}),?\s*-\s*((?:19|20)\d{2})\b', r'\1, \2', header)
+    # (the day must start a word, or "Q4 - 2024" would read as "Q4, 2024")
+    header = re.sub(r'\b(\d{1,2}),?\s*-\s*((?:19|20)\d{2})\b', r'\1, \2', header)
 
     # Try duration pattern first
     m = _DURATION_HEADER.search(header)
     if m:
-        month_name = m.group('month').lower()
-        month_num = _MONTH_NUMBERS.get(month_name)
-        if month_num is None:
+        period_end = _match_date(m)
+        if period_end is None:
             return empty
-        day = int(m.group('day'))
-        year = int(m.group('year'))
-        try:
-            period_end = date(year, month_num, day)
-        except ValueError:
-            return empty
+        month_num = period_end.month
+        year = period_end.year
 
         # Determine duration in months
         word = (m.group('word') or '').lower()
         qy = (m.group('qy') or '').lower()
         n_str = m.group('n')
+        weeks = int(m.group('weeks')) if m.group('weeks') else None
         if word in _WORD_TO_MONTHS:
             duration_months = _WORD_TO_MONTHS[word]
         elif n_str:
             duration_months = int(n_str)
-        elif qy == 'quarter':
+        elif weeks:
+            duration_months = _weeks_to_months(weeks)
+        elif qy.startswith('quarter'):
             duration_months = 3
-        elif qy == 'year':
+        elif qy:
             duration_months = 12
         else:
             duration_months = 3  # default
 
-        # Compute period_start: go back duration_months, day 1
-        # e.g. 3 months ended June 30 → start April 1
-        start_month = month_num - duration_months + 1
-        start_year = year
-        while start_month <= 0:
-            start_month += 12
-            start_year -= 1
-        period_start = date(start_year, start_month, 1)
+        if weeks:
+            # A week count is exact: 12 weeks ended February 16, 2025 began November 25, 2024
+            period_start = period_end - timedelta(days=7 * weeks - 1)
+        else:
+            # Go back duration_months, day 1: 3 months ended June 30 → start April 1
+            start_month = month_num - duration_months + 1
+            start_year = year
+            while start_month <= 0:
+                start_month += 12
+                start_year -= 1
+            period_start = date(start_year, start_month, 1)
 
         fiscal_year = period_end.year
         fiscal_period = _duration_to_fiscal_period(duration_months, month_num)
@@ -362,27 +442,19 @@ def _parse_period_header(header: str) -> Dict[str, object]:
     # Try bare date (instant / balance sheet)
     m = _BARE_DATE.match(header)
     if m:
-        month_name = m.group('month').lower()
-        month_num = _MONTH_NUMBERS.get(month_name)
-        if month_num is None:
+        period_end = _match_date(m)
+        if period_end is None:
             return empty
-        day = int(m.group('day'))
-        year = int(m.group('year'))
-        try:
-            period_end = date(year, month_num, day)
-        except ValueError:
-            return empty
-
         return {
             'period_type': 'instant',
             'period_start': None,
             'period_end': period_end,
-            'fiscal_year': year,
+            'fiscal_year': period_end.year,
             'fiscal_period': None,
             'duration_months': None,
         }
 
-    return empty
+    return _parse_fiscal_label(header) or empty
 
 
 def _duration_to_fiscal_period(duration_months: int, end_month: int) -> str:
@@ -2188,6 +2260,37 @@ def _joined_value(text: Optional[str]) -> Optional[str]:
     return text
 
 
+# A header cell that names a period's length but not its end: "Three Months Ended",
+# "SIX MONTHS ENDED", "Quarters Ended", "12 Weeks Ended (1)"
+_SPAN_PHRASE = re.compile(
+    r'^(?:(?:three|six|nine|twelve|thirteen|\d+)\s+(?:months|weeks)|quarters?|(?:fiscal\s+)?years?)'
+    r'\s+ended(?:\s*\(\d{1,2}\))?\s*:?$',
+    re.IGNORECASE,
+)
+
+
+def _is_span_row(cells) -> bool:
+    """A header row of period-length cells ("Three Months Ended"), with change columns beside them."""
+    texts = [re.sub(r'\s+', ' ', c.content).strip() for c in cells if c.content.strip()]
+    spans = [t for t in texts if _SPAN_PHRASE.match(t)]
+    return bool(spans) and all(t in spans or _is_change_column(t) for t in texts)
+
+
+def _span_rows_above(table_node, date_header_rows: List[int]) -> List[int]:
+    """Indices of the span rows directly above the first date row found among the data rows."""
+    if not date_header_rows:
+        return []
+    found = []
+    for i in range(date_header_rows[0] - 1, -1, -1):
+        cells = table_node.rows[i].cells
+        if not any(c.content.strip() for c in cells):
+            continue
+        if not _is_span_row(cells):
+            break
+        found.append(i)
+    return sorted(found)
+
+
 def _extract_clean_dataframe(table_node) -> pd.DataFrame:
     """
     Extract a clean DataFrame from a TableNode using Cell metadata.
@@ -2203,8 +2306,10 @@ def _extract_clean_dataframe(table_node) -> pd.DataFrame:
     # Fallback: try to extract date headers from early data rows
     date_headers_from_rows = []
     date_header_rows = []
+    span_header_rows = []
     if not header_cols:
         date_headers_from_rows, date_header_rows = _find_date_header_rows(table_node)
+        span_header_rows = _span_rows_above(table_node, date_header_rows)
 
     row_labels = []
     row_data = []
@@ -2219,7 +2324,7 @@ def _extract_clean_dataframe(table_node) -> pd.DataFrame:
     for row_idx, row in enumerate(table_node.rows):
         cells = row.cells
         non_empty = [c for c in cells if c.content.strip()]
-        if not non_empty or row_idx in date_header_rows:
+        if not non_empty or row_idx in date_header_rows or row_idx in span_header_rows:
             continue
 
         # Skip rows that only contain dates (already used as headers)
@@ -2289,7 +2394,12 @@ def _extract_clean_dataframe(table_node) -> pd.DataFrame:
     aligned = None
     # Header rows: the table's own, or the date row found among its data rows. A "% Change"
     # cell in that row is a column too, so its values stay out of the period columns (GH #1780).
+    # A "Three Months Ended" row above a date row found among the data rows names the
+    # period, so it stays part of the column label (GH #2076).
     header_rows = table_node.headers or [table_node.rows[i].cells for i in date_header_rows]
+    if date_header_rows:
+        spans = [row for row in table_node.headers if _is_span_row(row)]
+        header_rows = spans + [table_node.rows[i].cells for i in span_header_rows + date_header_rows]
     if header_rows:
         label_end = max(set(label_ends), key=label_ends.count)
         aligned = _align_by_position(header_rows, row_positions, label_end)

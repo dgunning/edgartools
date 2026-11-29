@@ -103,15 +103,16 @@ def _quarter(header, filing_year, fiscal_year_end='1231'):
     if _is_change_column(header) or re.search(r'\b(?:YTD|TTM|FY|annual|year.to.date)\b', header, re.I):
         return None
     info = _parse_period_header(header)
-    if info['duration_months'] == 3:
-        end = info['period_end']
+    end = info['period_end']
+    # A label such as "4Q24" parses with no dates (GH #2076); the compact match below reads it.
+    if info['duration_months'] == 3 and end is not None:
         # The same fiscal quarter must have one key regardless of header style.
         # This is an identity/sort key, never a fabricated source date.
         fiscal_month = int(fiscal_year_end[:2])
         quarter = ((end.month - fiscal_month - 1) % 12) // 3 + 1
         year = end.year + (end.month > fiscal_month)
         return year, quarter
-    if info['duration_months'] is not None:
+    if info['duration_months'] is not None and end is not None:
         return None
     # Compact fiscal-quarter labels need not imply calendar-quarter dates.
     match = re.search(r'\b(?:([1-4])Q\s*(\d{4}|\d{2})|Q([1-4])\s*(\d{4}|\d{2}))\b', header, re.I)
