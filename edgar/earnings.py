@@ -21,6 +21,7 @@ Features:
 import json
 import logging
 import re
+from calendar import monthrange
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -507,6 +508,64 @@ def _duration_to_fiscal_period(duration_months: int, end_month: int) -> str:
     return f'{duration_months}M'
 
 
+_FISCAL_YEAR_END = re.compile(r'(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])')
+
+# A 52/53-week year closes on the weekday nearest its nominal end, so it can close up to a
+# week after the month-day in the filing header: Costco's "0831" year closed on 2023-09-03.
+_YEAR_END_DRIFT = timedelta(days=7)
+_DAYS_PER_QUARTER = 365.25 / 4
+
+
+def _validate_fiscal_year_end(fiscal_year_end: Optional[str]) -> Optional[str]:
+    """The fiscal year end as "MMDD" (Microsoft: "0630"), or None; anything else raises."""
+    if fiscal_year_end is None:
+        return None
+    if not isinstance(fiscal_year_end, str) or not _FISCAL_YEAR_END.fullmatch(fiscal_year_end):
+        from edgar.exceptions import ValidationError
+        raise ValidationError(f"fiscal_year_end must be a 'MMDD' string such as '0630', got {fiscal_year_end!r}",
+                              parameter='fiscal_year_end', invalid_value=fiscal_year_end,
+                              suggestions=["'0630' (June 30)", "'1231' (December 31)"])
+    return fiscal_year_end
+
+
+def _nominal_year_end(year: int, fiscal_year_end: str) -> date:
+    """The fiscal year end's month-day in ``year`` ("0229" is February 28 outside leap years)."""
+    month, day = int(fiscal_year_end[:2]), int(fiscal_year_end[2:])
+    return date(year, month, min(day, monthrange(year, month)[1]))
+
+
+def _fiscal_labels(period_end: Optional[date], duration_months: Optional[int],
+                   fiscal_year_end: Optional[str]) -> Tuple[Optional[int], Optional[str]]:
+    """fiscal_year and fiscal_period of a period by the company's fiscal calendar (GH #2074).
+
+    The fiscal year is named by the calendar year it ends in, as in
+    ``edgar.dates.calculate_fiscal_year_for_label``: Oracle's quarter ended 2024-11-30
+    (year end "0531") is FY2025 Q2. The quarter comes from the days since the prior year
+    end, not from the end month, so a 52/53-week quarter that closes a few days from a
+    month end still counts. A period that doesn't line up with the fiscal calendar (a
+    trailing twelve months ending mid-year) keeps its fiscal year but no fiscal period.
+    Without a fiscal year end both are None: a calendar guess is not a fiscal label.
+    """
+    if period_end is None or fiscal_year_end is None:
+        return None, None
+    year_end = next(end for end in (_nominal_year_end(y, fiscal_year_end)
+                                    for y in (period_end.year - 1, period_end.year, period_end.year + 1))
+                    if period_end <= end + _YEAR_END_DRIFT)
+    prior_end = _nominal_year_end(year_end.year - 1, fiscal_year_end)
+    quarters = (period_end - prior_end).days / _DAYS_PER_QUARTER
+    quarter = round(quarters)
+    # 0.3 of a quarter (27 days) admits Costco's 12-12-12-16-week quarters
+    if abs(quarters - quarter) > 0.3 or not 1 <= quarter <= 4:
+        return year_end.year, None
+    if duration_months is None:
+        return year_end.year, None
+    periods = {3: f'Q{quarter}', 6: {2: 'H1', 4: 'H2'}.get(quarter), 9: '9M' if quarter == 3 else None,
+               12: 'FY' if quarter == 4 else None}
+    if duration_months in periods:
+        return year_end.year, periods[duration_months]
+    return year_end.year, f'{duration_months}M'
+
+
 # ── Label-to-concept mapping ──────────────────────────────────────────────
 
 _CONCEPT_REVERSE_MAP: Optional[Dict[str, str]] = None
@@ -971,7 +1030,7 @@ class FinancialTable:
     # Facts DataFrame (Use Case 4: Merge with XBRL facts)
     # =========================================================================
 
-    def to_facts_dataframe(self) -> pd.DataFrame:
+    def to_facts_dataframe(self, fiscal_year_end: Optional[str] = None) -> pd.DataFrame:
         """Convert table to a facts DataFrame matching the EntityFacts.to_dataframe() schema.
 
         Each row × column cell becomes one record with columns:
@@ -980,7 +1039,17 @@ class FinancialTable:
 
         AMOUNT rows are scaled by the table's scale factor; PER_SHARE,
         SHARES, and PERCENTAGE rows are left unscaled.
+
+        Args:
+            fiscal_year_end: The company's fiscal year end as "MMDD" ("0630" for
+                Microsoft). fiscal_year and fiscal_period follow that calendar; without
+                it they are None for dated columns (GH #2074).
+                ``EarningsRelease.to_facts_dataframe()`` passes the filer's.
+
+        Raises:
+            ValidationError: if fiscal_year_end is not a "MMDD" string.
         """
+        fiscal_year_end = _validate_fiscal_year_end(fiscal_year_end)
         records = []
         df = self.dataframe
 
@@ -990,6 +1059,11 @@ class FinancialTable:
             # A "% Change" column holds percentages, not amounts for a period (GH #1780)
             if _is_change_column(col):
                 continue
+            if period_info['period_end'] is not None:
+                # The header's calendar month says nothing about the fiscal quarter (GH #2074)
+                fiscal_year, fiscal_period = _fiscal_labels(
+                    period_info['period_end'], period_info['duration_months'], fiscal_year_end)
+                period_info = {**period_info, 'fiscal_year': fiscal_year, 'fiscal_period': fiscal_period}
 
             for pos, idx_label in enumerate(df.index):
                 label = str(idx_label)
@@ -1254,6 +1328,22 @@ def _income_statement_rank(table: 'FinancialTable') -> tuple:
     return (has_revenue + has_net_income, not reconciliation, not split_by_segment, df.shape[0])
 
 
+def _filing_fiscal_year_end(filing) -> Optional[str]:
+    """The filer's fiscal year end ("MMDD") from the filing's SGML header, or None.
+
+    The header is part of the SGML the exhibits come from, so this makes no request.
+    """
+    try:
+        for filer in filing.header.filers or []:
+            info = filer.company_information
+            value = info.fiscal_year_end if info else None
+            if value and _FISCAL_YEAR_END.fullmatch(value):
+                return value
+    except Exception as e:  # a header that can't be read leaves the fiscal labels None
+        logger.debug("No fiscal year end in the header of %s: %s", getattr(filing, 'accession_no', filing), e)
+    return None
+
+
 class EarningsRelease:
     """
     Parser for 8-K earnings release exhibits.
@@ -1277,8 +1367,19 @@ class EarningsRelease:
         ...     print(earnings.income_statement)
     """
 
-    def __init__(self, attachment: 'Attachment'):
+    def __init__(self, attachment: 'Attachment', fiscal_year_end: Optional[str] = None):
+        """
+        Args:
+            attachment: The earnings exhibit.
+            fiscal_year_end: The company's fiscal year end as "MMDD" ("0630"), used for
+                the fiscal_year and fiscal_period of facts. ``from_filing()`` reads it from
+                the filing header.
+
+        Raises:
+            ValidationError: if fiscal_year_end is not a "MMDD" string.
+        """
         self.attachment = attachment
+        self.fiscal_year_end = _validate_fiscal_year_end(fiscal_year_end)
         self._document = None
         self._tables: Optional[List[FinancialTable]] = None
         self._scale: Optional[Scale] = None
@@ -1301,9 +1402,10 @@ class EarningsRelease:
         exhibits = find_earnings_exhibits(filing.attachments)
         if not exhibits:
             return None
+        fiscal_year_end = _filing_fiscal_year_end(filing)
 
         # Try first exhibit (common case — EX-99.1)
-        first = cls(exhibits[0])
+        first = cls(exhibits[0], fiscal_year_end)
         if len(exhibits) == 1:
             return first
 
@@ -1313,7 +1415,7 @@ class EarningsRelease:
 
         # Try remaining exhibits for one with an income statement
         for exhibit in exhibits[1:]:
-            candidate = cls(exhibit)
+            candidate = cls(exhibit, fiscal_year_end)
             if candidate.income_statement is not None:
                 return candidate
 
@@ -1552,7 +1654,7 @@ class EarningsRelease:
         """
         frames = []
         for table in self.financial_tables:
-            df = table.to_facts_dataframe()
+            df = table.to_facts_dataframe(fiscal_year_end=self.fiscal_year_end)
             if not df.empty:
                 df['source_statement'] = table.statement_type.value
                 frames.append(df)
