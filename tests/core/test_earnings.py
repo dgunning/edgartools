@@ -4,6 +4,7 @@ Unit tests for edgar.earnings — data accuracy fixes (#633).
 All tests are fast (no network, no VCR cassettes).
 """
 from dataclasses import dataclass, field
+from datetime import date
 from typing import List, Optional
 
 import pandas as pd
@@ -844,31 +845,37 @@ class TestFinancialTableToFactsDataframe:
         # Revenue should be scaled: 100.0 * 1_000_000
         rev_val = facts_df[
             (facts_df['label'] == 'Revenue') &
-            (facts_df['fiscal_year'] == 2025)
+            (facts_df['period_end'] == date(2025, 6, 30))
         ]['numeric_value'].iloc[0]
         assert rev_val == 100.0 * 1_000_000
 
         # EPS should NOT be scaled
         eps_val = facts_df[
             (facts_df['label'] == 'Diluted earnings per share') &
-            (facts_df['fiscal_year'] == 2025)
+            (facts_df['period_end'] == date(2025, 6, 30))
         ]['numeric_value'].iloc[0]
         assert eps_val == 0.46
 
         # Shares should NOT be scaled
         shares_val = facts_df[
             (facts_df['label'] == 'Weighted average diluted shares outstanding') &
-            (facts_df['fiscal_year'] == 2025)
+            (facts_df['period_end'] == date(2025, 6, 30))
         ]['numeric_value'].iloc[0]
         assert shares_val == 50_000_000.0
 
     def test_period_info_populated(self):
-        """Period columns are populated from column headers."""
+        """Period columns are populated from column headers, fiscal labels from the year end."""
         table = self._make_table()
-        facts_df = table.to_facts_dataframe()
+        facts_df = table.to_facts_dataframe(fiscal_year_end='1231')
         assert all(facts_df['period_type'] == 'duration')
         assert set(facts_df['fiscal_year'].unique()) == {2024, 2025}
         assert all(facts_df['fiscal_period'] == 'Q2')
+
+    def test_fiscal_labels_need_the_fiscal_year_end(self):
+        """Without a fiscal year end, the calendar quarter is not passed off as a fiscal one (GH #2074)."""
+        facts_df = self._make_table().to_facts_dataframe()
+        assert facts_df['fiscal_year'].isna().all() and facts_df['fiscal_period'].isna().all()
+        assert set(facts_df['period_end']) == {date(2025, 6, 30), date(2024, 6, 30)}
 
     def test_empty_table(self):
         """Empty table returns empty DataFrame with correct columns."""

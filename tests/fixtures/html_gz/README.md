@@ -28,7 +28,7 @@ holds the exhibit's bytes exactly as SEC serves them at
 |---|---|---|---|---|
 | `msft-ex99_1.htm.gz` | 0000950170-24-087835 | 2024-07-30 | 688,044 bytes | `06b207a023bc1efc4d1a8b4bbcf77d5547d390a85c7ba2f2dd88bc1a5c0bb503` |
 
-Read by `tests/issues/regression/test_issue_2075.py`.
+Read by `tests/issues/regression/test_issue_2075.py` and `test_issue_2074.py`.
 
 ## aapl, cost, hd, jnj, mcd, nke/8k_2025: six earnings 8-Ks, saved 2026-11-28
 
@@ -46,3 +46,15 @@ holds the exhibit's bytes exactly as SEC serves them at
 | `nke/8k_2025/q2fy25exhibit991er.htm.gz` | NIKE, Inc. (320187) | 0000320187-24-000069 | 2024-12-19 | 286,429 bytes | `7885d1bfb9c15c539233e896a26c24e4f4747b41b43b6833ffc5457ccbec6ce9` |
 
 Read by `tests/issues/regression/test_issue_2076.py`.
+
+## orcl/8k_2024: Oracle Corporation (CIK 1341439), saved 2026-11-28
+
+The EX-99.1 press release of an earnings 8-K, not a primary document. The file
+holds the exhibit's bytes exactly as SEC serves them at
+`https://www.sec.gov/Archives/edgar/data/1341439/000095017024134537/orcl-ex99_1.htm`.
+
+| File | Accession | Filed | Raw size | SHA-256 (decompressed) |
+|---|---|---|---|---|
+| `orcl-ex99_1.htm.gz` | 0000950170-24-134537 | 2024-12-09 | 1,482,351 bytes | `8710f5189fef2c8aa8cbe7ae189b09efe620c3512b72fbf19d3f35763a1bffd2` |
+
+Read by `tests/issues/regression/test_issue_2074.py`.
