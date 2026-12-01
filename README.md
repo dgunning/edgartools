@@ -175,7 +175,7 @@ eightk.earnings   # the EX-99.1 press release tables, parsed
 
 ## Library or hosted?
 
-**EdgarTools** is this library: free, MIT-licensed, running in your own Python process. **[edgar.tools](https://www.edgar.tools/?utm_source=edgartools&utm_campaign=readme&utm_content=library-or-hosted)** is the hosted platform built on it: the same parsing, kept running and current, with every answer cited to its filing. You are not paying for the parsing; you are paying for it to be run and answerable. No feature is ever removed from the library to sell the platform.
+**EdgarTools** is this library: free, MIT-licensed, running in your own Python process. **[edgar.tools](https://www.edgar.tools/?utm_source=edgartools&utm_campaign=readme&utm_content=library-or-hosted)** is the hosted platform built by the library's author: SEC filing data kept running and current, with every answer cited to its filing. The library stays free, and what the platform charges for is having that data run, kept current and answerable for you. No feature is ever removed from the library to sell the platform.
 
 | If you want to… | Use |
 |---|---|

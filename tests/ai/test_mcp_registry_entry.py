@@ -16,6 +16,7 @@ offline on every pull request; the end-to-end launch was verified by hand agains
 a locally built wheel with a real MCP client (13 tools, 7 prompts).
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -72,6 +73,56 @@ class TestServerJson:
     def test_name_matches_the_readme_ownership_marker(self, server_json):
         # The registry verifies PyPI ownership by finding this marker in the package description.
         assert f'<!-- mcp-name: {server_json["name"]} -->' in (ROOT / "README.md").read_text()
+
+
+class TestListing:
+    """How the entry reads in a registry search, next to the hosted edgar.tools server."""
+
+    def test_title_names_the_library(self, server_json):
+        # The hosted server is listed beside this one; the title is what tells them apart.
+        assert server_json["title"] == "EdgarTools (Python library)"
+
+    def test_description_leads_with_where_it_runs_and_fits_the_registry_limit(self, server_json):
+        description = server_json["description"]
+        assert description.startswith("Local open-source ")
+        assert len(description) <= 100  # maxLength in the registry's server.schema.json
+
+    def test_description_counts_match_the_server(self, server_json):
+        # The counts are typed by hand, so the server is the source of truth for them.
+        pytest.importorskip("mcp")
+        from edgar.ai.mcp.server import _import_tools
+        from edgar.ai.mcp.tools.base import TOOLS
+        from edgar.ai.mcp.tools.prompts import list_prompts
+
+        _import_tools()
+        tools, prompts = re.search(r"(\d+) tools, (\d+) prompts", server_json["description"]).groups()
+        assert (int(tools), int(prompts)) == (len(TOOLS), len(list_prompts()))
+
+    def test_website_is_the_setup_guide(self, server_json):
+        assert server_json["websiteUrl"] == "https://edgartools.readthedocs.io/en/latest/ai/mcp-setup/"
+        assert (ROOT / "docs" / "ai" / "mcp-setup.md").exists()
+
+    def test_setup_guide_does_not_rank_the_library_below_the_hosted_server(self):
+        # The listing links here. The guide once carried a feature table the library lost on
+        # every row, and a hosted price that had gone stale.
+        guide = (ROOT / "docs" / "ai" / "mcp-setup.md").read_text()
+        assert "Attach one per client, not both" in guide
+        assert "/mo" not in guide
+        assert "Local (edgartools) | Hosted (edgar.tools)" not in guide
+
+    def test_identity_description_says_it_is_not_an_account(self, package):
+        # The description promises "No account", and the first required field asks for a name and email.
+        env = {e["name"]: e for e in package["environmentVariables"]}
+        assert "creates no account" in env["EDGAR_IDENTITY"]["description"]
+
+    def test_server_instructions_say_it_is_the_local_server_and_count_its_tools(self):
+        pytest.importorskip("mcp")
+        from edgar.ai.mcp.server import SERVER_INSTRUCTIONS, _import_tools
+        from edgar.ai.mcp.tools.base import TOOLS
+
+        _import_tools()
+        assert SERVER_INSTRUCTIONS.startswith("EdgarTools is the local, open-source SEC EDGAR server")
+        assert f"{len(TOOLS)} tools organized by intent" in SERVER_INSTRUCTIONS
 
 
 @pytest.fixture(scope="module")
