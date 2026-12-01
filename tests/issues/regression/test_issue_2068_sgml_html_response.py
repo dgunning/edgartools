@@ -15,6 +15,7 @@ import pytest
 
 from edgar import Filing
 from edgar.httprequests import is_unreachable
+from edgar.ownership import Form4
 from edgar.sgml import sgml_common
 from edgar.sgml.sgml_parser import SECHTMLResponseError
 
@@ -44,6 +45,36 @@ def test_sec_error_pages_are_html_responses_not_missing_filings(page):
     # Filing.sgml() re-raises a FilingNotFoundError without trying anything else.
     with pytest.raises(SECHTMLResponseError):
         sgml_common.parse_submission_text(page)
+
+
+@pytest.mark.vcr
+def test_full_sgml_when_sec_first_answers_with_a_502_page(monkeypatch):
+    # Exercise the network-source path regardless of the developer's storage settings.
+    monkeypatch.setattr("edgar._filings.is_using_local_storage", lambda: False)
+    monkeypatch.setattr("edgar.storage.datamule.is_using_datamule_storage", lambda: False)
+    filing = Filing(
+        form="4",
+        company="Ueda Tatsuro",
+        cik=2119451,
+        filing_date="2026-11-30",
+        accession_no="0000947871-26-001066",
+    )
+    # The first read gets SEC's 502 page; the refetch goes to SEC.
+    monkeypatch.setattr(
+        sgml_common, "read_content_as_string", lambda source, *args, **kwargs: SEC_502_PAGE
+    )
+
+    sgml = filing.sgml()
+
+    # The values asserted are from the filing's submission text on SEC.
+    assert sgml.header.period_of_report == "2026-11-25"
+    assert filing.sgml() is sgml
+    form4 = filing.obj()
+    assert isinstance(form4, Form4)
+    assert form4.issuer.name == "TOYOTA MOTOR CORP/"
+    award = form4.non_derivative_table.transactions.data.iloc[0]
+    assert award["Shares"] == 87
+    assert award["Price"] == 21.13
 
 
 def test_an_html_page_from_sec_is_not_a_network_failure():
