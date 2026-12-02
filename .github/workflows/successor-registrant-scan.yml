@@ -10,7 +10,7 @@ name: Successor registrant scan
 
 on:
   schedule:
-    - cron: '0 9 * * 1'   # Mondays 09:00 UTC; SEC's form index has the previous week by then
+    - cron: '7 9 * * 1'   # Mondays 09:07 UTC, off the hour; SEC's form index has the previous week by then
   workflow_dispatch:
     inputs:
       days:
