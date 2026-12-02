@@ -133,8 +133,15 @@ class TenD:
 
     @property
     def filing_date(self) -> date:
-        """Filing date."""
-        return self._filing.filing_date
+        """Filing date.
+
+        ``Filing`` keeps whatever it was constructed with, and its constructor
+        takes the date as an ISO string, so a string is parsed here.
+        """
+        filing_date = self._filing.filing_date
+        if isinstance(filing_date, str):
+            return date.fromisoformat(filing_date)
+        return filing_date
 
     @property
     def accession_number(self) -> str:
