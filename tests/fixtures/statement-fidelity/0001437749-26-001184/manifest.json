@@ -1,0 +1,19 @@
+{
+ "accession": "0001437749-26-001184",
+ "filer": "PARK AEROSPACE CORP",
+ "form": "10-Q",
+ "filing_date": "2026-01-13",
+ "role": "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity",
+ "page": "R6.htm",
+ "short_name": "Condensed Consolidated Statements of Shareholders' Equity",
+ "sic": "3728",
+ "period_of_report": "2025-11-30",
+ "menu_categories": {
+  "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": "Statements",
+  "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited": "Statements",
+  "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity": "Statements",
+  "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": "Statements",
+  "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited": "Statements"
+ },
+ "access": "statement_of_equity()"
+}

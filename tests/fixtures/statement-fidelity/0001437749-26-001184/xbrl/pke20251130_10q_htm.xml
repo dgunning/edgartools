@@ -1,0 +1,1656 @@
+<?xml version='1.0' encoding='utf-8'?>
+<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:dei="http://xbrl.sec.gov/dei/2025" xmlns:ecd="http://xbrl.sec.gov/ecd/2025" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:pke="http://www.parkelectro.com/20251130" xmlns:srt="http://fasb.org/srt/2025" xmlns:us-gaap="http://fasb.org/us-gaap/2025" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <link:schemaRef xlink:href="pke-20251130.xsd" xlink:type="simple"/>
+    <context id="d_2025-03-03_2025-11-30">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <startDate>2025-03-03</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2025-09-01_2025-11-30">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <startDate>2025-09-01</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="i_2025-11-30">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <instant>2025-11-30</instant>
+        </period>
+    </context>
+    <context id="d_2024-03-04_2024-06-02">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <startDate>2024-03-04</startDate>
+            <endDate>2024-06-02</endDate>
+        </period>
+    </context>
+    <context id="d_2024-03-04_2024-12-01">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <startDate>2024-03-04</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2024-09-02_2024-12-01">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <startDate>2024-09-02</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2024-03-04_2024-12-01_StatementGeographicalAxis-EuropeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:EuropeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-03-04</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-03-03_2025-11-30_StatementGeographicalAxis-EuropeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:EuropeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-03-03</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2024-09-02_2024-12-01_StatementGeographicalAxis-EuropeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:EuropeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-09-02</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-09-01_2025-11-30_StatementGeographicalAxis-EuropeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:EuropeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-09-01</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2024-03-04_2024-12-01_StatementGeographicalAxis-AsiaMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-03-04</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-03-03_2025-11-30_StatementGeographicalAxis-AsiaMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-03-03</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2024-09-02_2024-12-01_StatementGeographicalAxis-AsiaMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-09-02</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-09-01_2025-11-30_StatementGeographicalAxis-AsiaMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-09-01</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2024-03-04_2024-12-01_StatementGeographicalAxis-NorthAmericaMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:NorthAmericaMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-03-04</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-03-03_2025-11-30_StatementGeographicalAxis-NorthAmericaMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:NorthAmericaMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-03-03</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2024-09-02_2024-12-01_StatementGeographicalAxis-NorthAmericaMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:NorthAmericaMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-09-02</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-09-01_2025-11-30_StatementGeographicalAxis-NorthAmericaMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:NorthAmericaMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-09-01</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="i_2025-03-02">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <instant>2025-03-02</instant>
+        </period>
+    </context>
+    <context id="i_2024-12-01">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <instant>2024-12-01</instant>
+        </period>
+    </context>
+    <context id="i_2024-03-03">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <instant>2024-03-03</instant>
+        </period>
+    </context>
+    <context id="i_2024-12-01_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-12-01</instant>
+        </period>
+    </context>
+    <context id="i_2024-12-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-12-01</instant>
+        </period>
+    </context>
+    <context id="i_2024-12-01_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-12-01</instant>
+        </period>
+    </context>
+    <context id="i_2024-12-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-12-01</instant>
+        </period>
+    </context>
+    <context id="i_2024-12-01_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-12-01</instant>
+        </period>
+    </context>
+    <context id="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-09-02</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-09-02</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-09-02</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-09-02</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-09-02</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="i_2024-09-01_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-09-01</instant>
+        </period>
+    </context>
+    <context id="i_2024-09-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-09-01</instant>
+        </period>
+    </context>
+    <context id="i_2024-09-01_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-09-01</instant>
+        </period>
+    </context>
+    <context id="i_2024-09-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-09-01</instant>
+        </period>
+    </context>
+    <context id="i_2024-09-01_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-09-01</instant>
+        </period>
+    </context>
+    <context id="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-03</startDate>
+            <endDate>2024-09-01</endDate>
+        </period>
+    </context>
+    <context id="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-03</startDate>
+            <endDate>2024-09-01</endDate>
+        </period>
+    </context>
+    <context id="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-03</startDate>
+            <endDate>2024-09-01</endDate>
+        </period>
+    </context>
+    <context id="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-03</startDate>
+            <endDate>2024-09-01</endDate>
+        </period>
+    </context>
+    <context id="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-03</startDate>
+            <endDate>2024-09-01</endDate>
+        </period>
+    </context>
+    <context id="d_2024-09-01_2024-09-01">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <startDate>2024-09-01</startDate>
+            <endDate>2024-09-01</endDate>
+        </period>
+    </context>
+    <context id="i_2024-06-02_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-06-02</instant>
+        </period>
+    </context>
+    <context id="i_2024-06-02_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-06-02</instant>
+        </period>
+    </context>
+    <context id="i_2024-06-02_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-06-02</instant>
+        </period>
+    </context>
+    <context id="i_2024-06-02_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-06-02</instant>
+        </period>
+    </context>
+    <context id="i_2024-06-02_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-06-02</instant>
+        </period>
+    </context>
+    <context id="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-03-04</startDate>
+            <endDate>2024-06-02</endDate>
+        </period>
+    </context>
+    <context id="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-03-04</startDate>
+            <endDate>2024-06-02</endDate>
+        </period>
+    </context>
+    <context id="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-03-04</startDate>
+            <endDate>2024-06-02</endDate>
+        </period>
+    </context>
+    <context id="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-03-04</startDate>
+            <endDate>2024-06-02</endDate>
+        </period>
+    </context>
+    <context id="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-03-04</startDate>
+            <endDate>2024-06-02</endDate>
+        </period>
+    </context>
+    <context id="i_2024-03-03_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-03-03</instant>
+        </period>
+    </context>
+    <context id="i_2024-03-03_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-03-03</instant>
+        </period>
+    </context>
+    <context id="i_2024-03-03_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-03-03</instant>
+        </period>
+    </context>
+    <context id="i_2024-03-03_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-03-03</instant>
+        </period>
+    </context>
+    <context id="i_2024-03-03_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2024-03-03</instant>
+        </period>
+    </context>
+    <context id="i_2025-11-30_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-11-30</instant>
+        </period>
+    </context>
+    <context id="i_2025-11-30_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-11-30</instant>
+        </period>
+    </context>
+    <context id="i_2025-11-30_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-11-30</instant>
+        </period>
+    </context>
+    <context id="i_2025-11-30_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-11-30</instant>
+        </period>
+    </context>
+    <context id="i_2025-11-30_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-11-30</instant>
+        </period>
+    </context>
+    <context id="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-09-01</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-09-01</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-09-01</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-09-01</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-09-01</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="i_2025-08-31_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-08-31</instant>
+        </period>
+    </context>
+    <context id="i_2025-08-31_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-08-31</instant>
+        </period>
+    </context>
+    <context id="i_2025-08-31_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-08-31</instant>
+        </period>
+    </context>
+    <context id="i_2025-08-31_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-08-31</instant>
+        </period>
+    </context>
+    <context id="i_2025-08-31_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-08-31</instant>
+        </period>
+    </context>
+    <context id="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-02</startDate>
+            <endDate>2025-08-31</endDate>
+        </period>
+    </context>
+    <context id="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-02</startDate>
+            <endDate>2025-08-31</endDate>
+        </period>
+    </context>
+    <context id="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-02</startDate>
+            <endDate>2025-08-31</endDate>
+        </period>
+    </context>
+    <context id="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-02</startDate>
+            <endDate>2025-08-31</endDate>
+        </period>
+    </context>
+    <context id="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-02</startDate>
+            <endDate>2025-08-31</endDate>
+        </period>
+    </context>
+    <context id="d_2025-06-02_2025-08-31">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <startDate>2025-06-02</startDate>
+            <endDate>2025-08-31</endDate>
+        </period>
+    </context>
+    <context id="i_2025-06-01_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-06-01</instant>
+        </period>
+    </context>
+    <context id="i_2025-06-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-06-01</instant>
+        </period>
+    </context>
+    <context id="i_2025-06-01_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-06-01</instant>
+        </period>
+    </context>
+    <context id="i_2025-06-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-06-01</instant>
+        </period>
+    </context>
+    <context id="i_2025-06-01_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-06-01</instant>
+        </period>
+    </context>
+    <context id="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-03-03</startDate>
+            <endDate>2025-06-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-03-03</startDate>
+            <endDate>2025-06-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-03-03</startDate>
+            <endDate>2025-06-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-03-03</startDate>
+            <endDate>2025-06-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-03-03</startDate>
+            <endDate>2025-06-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-03-03_2025-06-01">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <startDate>2025-03-03</startDate>
+            <endDate>2025-06-01</endDate>
+        </period>
+    </context>
+    <context id="i_2025-03-02_StatementEquityComponentsAxis-TreasuryStockCommonMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:TreasuryStockCommonMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-03-02</instant>
+        </period>
+    </context>
+    <context id="i_2025-03-02_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AccumulatedOtherComprehensiveIncomeMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-03-02</instant>
+        </period>
+    </context>
+    <context id="i_2025-03-02_StatementEquityComponentsAxis-RetainedEarningsMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-03-02</instant>
+        </period>
+    </context>
+    <context id="i_2025-03-02_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:AdditionalPaidInCapitalMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-03-02</instant>
+        </period>
+    </context>
+    <context id="i_2025-03-02_StatementEquityComponentsAxis-CommonStockMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:CommonStockMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2025-03-02</instant>
+        </period>
+    </context>
+    <context id="d_2024-03-04_2024-12-01_StatementScenarioAxis-LossesOnMarketableSecuritiesMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementScenarioAxis">pke:LossesOnMarketableSecuritiesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-03-04</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-03-03_2025-11-30_StatementScenarioAxis-LossesOnMarketableSecuritiesMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementScenarioAxis">pke:LossesOnMarketableSecuritiesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-03-03</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2024-09-02_2024-12-01_StatementScenarioAxis-LossesOnMarketableSecuritiesMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementScenarioAxis">pke:LossesOnMarketableSecuritiesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-09-02</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-09-01_2025-11-30_StatementScenarioAxis-LossesOnMarketableSecuritiesMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementScenarioAxis">pke:LossesOnMarketableSecuritiesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-09-01</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2024-03-04_2024-12-01_StatementScenarioAxis-GainsOnMarketableSecuritiesMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementScenarioAxis">pke:GainsOnMarketableSecuritiesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-03-04</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-03-03_2025-11-30_StatementScenarioAxis-GainsOnMarketableSecuritiesMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementScenarioAxis">pke:GainsOnMarketableSecuritiesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-03-03</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="d_2024-09-02_2024-12-01_StatementScenarioAxis-GainsOnMarketableSecuritiesMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementScenarioAxis">pke:GainsOnMarketableSecuritiesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-09-02</startDate>
+            <endDate>2024-12-01</endDate>
+        </period>
+    </context>
+    <context id="d_2025-09-01_2025-11-30_StatementScenarioAxis-GainsOnMarketableSecuritiesMember">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementScenarioAxis">pke:GainsOnMarketableSecuritiesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-09-01</startDate>
+            <endDate>2025-11-30</endDate>
+        </period>
+    </context>
+    <context id="i_2026-01-07">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0000076267</identifier>
+        </entity>
+        <period>
+            <instant>2026-01-07</instant>
+        </period>
+    </context>
+    <unit id="USD">
+        <measure>iso4217:USD</measure>
+    </unit>
+    <unit id="USDPerShare">
+        <divide>
+            <unitNumerator>
+                <measure>iso4217:USD</measure>
+            </unitNumerator>
+            <unitDenominator>
+                <measure>shares</measure>
+            </unitDenominator>
+        </divide>
+    </unit>
+    <unit id="Share">
+        <measure>shares</measure>
+    </unit>
+    <dei:DocumentFiscalPeriodFocus contextRef="d_2025-03-03_2025-11-30" id="ixv-7857">Q3</dei:DocumentFiscalPeriodFocus>
+    <dei:DocumentFiscalYearFocus contextRef="d_2025-03-03_2025-11-30" id="ixv-7858">2025</dei:DocumentFiscalYearFocus>
+    <dei:CurrentFiscalYearEndDate contextRef="d_2025-03-03_2025-11-30" id="ixv-7859">--03-01</dei:CurrentFiscalYearEndDate>
+    <dei:AmendmentFlag contextRef="d_2025-03-03_2025-11-30" id="ixv-7860">false</dei:AmendmentFlag>
+    <dei:EntityCentralIndexKey contextRef="d_2025-03-03_2025-11-30" id="ixv-7861">0000076267</dei:EntityCentralIndexKey>
+    <dei:Security12bTitle contextRef="d_2025-03-03_2025-11-30" id="c17">Common Stock, par value $.10 per share</dei:Security12bTitle>
+    <dei:EntityAddressStateOrProvince contextRef="d_2025-03-03_2025-11-30" id="c13">NY</dei:EntityAddressStateOrProvince>
+    <dei:DocumentType contextRef="d_2025-03-03_2025-11-30" id="c3">10-Q</dei:DocumentType>
+    <dei:DocumentQuarterlyReport contextRef="d_2025-03-03_2025-11-30" id="c4">true</dei:DocumentQuarterlyReport>
+    <dei:DocumentPeriodEndDate contextRef="d_2025-03-03_2025-11-30" id="c5">2025-11-30</dei:DocumentPeriodEndDate>
+    <dei:DocumentTransitionReport contextRef="d_2025-03-03_2025-11-30" id="c6">false</dei:DocumentTransitionReport>
+    <dei:EntityFileNumber contextRef="d_2025-03-03_2025-11-30" id="c7">1-4415</dei:EntityFileNumber>
+    <dei:EntityRegistrantName contextRef="d_2025-03-03_2025-11-30" id="c8">PARK AEROSPACE CORP.</dei:EntityRegistrantName>
+    <dei:EntityIncorporationStateCountryCode contextRef="d_2025-03-03_2025-11-30" id="c9">NY</dei:EntityIncorporationStateCountryCode>
+    <dei:EntityTaxIdentificationNumber contextRef="d_2025-03-03_2025-11-30" id="c10">11-1734643</dei:EntityTaxIdentificationNumber>
+    <dei:EntityAddressAddressLine1 contextRef="d_2025-03-03_2025-11-30" id="c11">1400 Old Country Road</dei:EntityAddressAddressLine1>
+    <dei:EntityAddressCityOrTown contextRef="d_2025-03-03_2025-11-30" id="c12">Westbury</dei:EntityAddressCityOrTown>
+    <dei:EntityAddressPostalZipCode contextRef="d_2025-03-03_2025-11-30" id="c14">11590</dei:EntityAddressPostalZipCode>
+    <dei:CityAreaCode contextRef="d_2025-03-03_2025-11-30" id="c15">631</dei:CityAreaCode>
+    <dei:LocalPhoneNumber contextRef="d_2025-03-03_2025-11-30" id="c16">465-3600</dei:LocalPhoneNumber>
+    <dei:TradingSymbol contextRef="d_2025-03-03_2025-11-30" id="c18">PKE</dei:TradingSymbol>
+    <dei:SecurityExchangeName contextRef="d_2025-03-03_2025-11-30" id="c19">NYSE</dei:SecurityExchangeName>
+    <dei:EntityCurrentReportingStatus contextRef="d_2025-03-03_2025-11-30" id="c20">Yes</dei:EntityCurrentReportingStatus>
+    <dei:EntityInteractiveDataCurrent contextRef="d_2025-03-03_2025-11-30" id="c21">Yes</dei:EntityInteractiveDataCurrent>
+    <dei:EntityFilerCategory contextRef="d_2025-03-03_2025-11-30" id="c22">Non-accelerated Filer</dei:EntityFilerCategory>
+    <dei:EntitySmallBusiness contextRef="d_2025-03-03_2025-11-30" id="c23">true</dei:EntitySmallBusiness>
+    <dei:EntityEmergingGrowthCompany contextRef="d_2025-03-03_2025-11-30" id="c24">false</dei:EntityEmergingGrowthCompany>
+    <dei:EntityShellCompany contextRef="d_2025-03-03_2025-11-30" id="c25">false</dei:EntityShellCompany>
+    <dei:EntityCommonStockSharesOutstanding contextRef="i_2026-01-07" decimals="INF" id="c26" unitRef="Share">19925798</dei:EntityCommonStockSharesOutstanding>
+    <us-gaap:CashAndCashEquivalentsAtCarryingValue contextRef="i_2025-11-30" decimals="-3" id="c34" unitRef="USD">50498000</us-gaap:CashAndCashEquivalentsAtCarryingValue>
+    <us-gaap:CashAndCashEquivalentsAtCarryingValue contextRef="i_2025-03-02" decimals="-3" id="c35" unitRef="USD">21621000</us-gaap:CashAndCashEquivalentsAtCarryingValue>
+    <us-gaap:MarketableSecuritiesCurrent contextRef="i_2025-11-30" decimals="-4" id="c36" unitRef="USD">13060000</us-gaap:MarketableSecuritiesCurrent>
+    <us-gaap:MarketableSecuritiesCurrent contextRef="i_2025-03-02" decimals="-3" id="c37" unitRef="USD">47213000</us-gaap:MarketableSecuritiesCurrent>
+    <us-gaap:AccountsReceivableNetCurrent contextRef="i_2025-11-30" decimals="-3" id="c40" unitRef="USD">12143000</us-gaap:AccountsReceivableNetCurrent>
+    <us-gaap:AccountsReceivableNetCurrent contextRef="i_2025-03-02" decimals="-3" id="c41" unitRef="USD">12903000</us-gaap:AccountsReceivableNetCurrent>
+    <us-gaap:InventoryNet contextRef="i_2025-11-30" decimals="-3" id="c42" unitRef="USD">7636000</us-gaap:InventoryNet>
+    <us-gaap:InventoryNet contextRef="i_2025-03-02" decimals="-3" id="c43" unitRef="USD">7213000</us-gaap:InventoryNet>
+    <us-gaap:PrepaidExpenseAndOtherAssetsCurrent contextRef="i_2025-11-30" decimals="-3" id="c44" unitRef="USD">1287000</us-gaap:PrepaidExpenseAndOtherAssetsCurrent>
+    <us-gaap:PrepaidExpenseAndOtherAssetsCurrent contextRef="i_2025-03-02" decimals="-3" id="c45" unitRef="USD">1344000</us-gaap:PrepaidExpenseAndOtherAssetsCurrent>
+    <us-gaap:AssetsCurrent contextRef="i_2025-11-30" decimals="-3" id="c46" unitRef="USD">84624000</us-gaap:AssetsCurrent>
+    <us-gaap:AssetsCurrent contextRef="i_2025-03-02" decimals="-3" id="c47" unitRef="USD">90294000</us-gaap:AssetsCurrent>
+    <us-gaap:PropertyPlantAndEquipmentNet contextRef="i_2025-11-30" decimals="-3" id="c48" unitRef="USD">21764000</us-gaap:PropertyPlantAndEquipmentNet>
+    <us-gaap:PropertyPlantAndEquipmentNet contextRef="i_2025-03-02" decimals="-4" id="c49" unitRef="USD">21650000</us-gaap:PropertyPlantAndEquipmentNet>
+    <us-gaap:OperatingLeaseRightOfUseAsset contextRef="i_2025-11-30" decimals="-3" id="c50" unitRef="USD">269000</us-gaap:OperatingLeaseRightOfUseAsset>
+    <us-gaap:OperatingLeaseRightOfUseAsset contextRef="i_2025-03-02" decimals="-3" id="c51" unitRef="USD">308000</us-gaap:OperatingLeaseRightOfUseAsset>
+    <us-gaap:IntangibleAssetsNetIncludingGoodwill contextRef="i_2025-11-30" decimals="-3" id="c52" unitRef="USD">9776000</us-gaap:IntangibleAssetsNetIncludingGoodwill>
+    <us-gaap:IntangibleAssetsNetIncludingGoodwill contextRef="i_2025-03-02" decimals="-3" id="c53" unitRef="USD">9776000</us-gaap:IntangibleAssetsNetIncludingGoodwill>
+    <us-gaap:OtherAssetsNoncurrent contextRef="i_2025-11-30" decimals="-3" id="c54" unitRef="USD">1666000</us-gaap:OtherAssetsNoncurrent>
+    <us-gaap:OtherAssetsNoncurrent contextRef="i_2025-03-02" decimals="-4" id="c55" unitRef="USD">80000</us-gaap:OtherAssetsNoncurrent>
+    <us-gaap:Assets contextRef="i_2025-11-30" decimals="-3" id="c56" unitRef="USD">118099000</us-gaap:Assets>
+    <us-gaap:Assets contextRef="i_2025-03-02" decimals="-3" id="c57" unitRef="USD">122108000</us-gaap:Assets>
+    <us-gaap:AccountsPayableCurrent contextRef="i_2025-11-30" decimals="-3" id="c59" unitRef="USD">3259000</us-gaap:AccountsPayableCurrent>
+    <us-gaap:AccountsPayableCurrent contextRef="i_2025-03-02" decimals="-3" id="c60" unitRef="USD">2513000</us-gaap:AccountsPayableCurrent>
+    <us-gaap:OperatingLeaseLiabilityCurrent contextRef="i_2025-11-30" decimals="-3" id="c61" unitRef="USD">43000</us-gaap:OperatingLeaseLiabilityCurrent>
+    <us-gaap:OperatingLeaseLiabilityCurrent contextRef="i_2025-03-02" decimals="-4" id="c62" unitRef="USD">40000</us-gaap:OperatingLeaseLiabilityCurrent>
+    <us-gaap:AccruedLiabilitiesCurrent contextRef="i_2025-11-30" decimals="-3" id="c63" unitRef="USD">1347000</us-gaap:AccruedLiabilitiesCurrent>
+    <us-gaap:AccruedLiabilitiesCurrent contextRef="i_2025-03-02" decimals="-3" id="c64" unitRef="USD">1318000</us-gaap:AccruedLiabilitiesCurrent>
+    <us-gaap:AccruedIncomeTaxesCurrent contextRef="i_2025-11-30" decimals="-3" id="c65" unitRef="USD">694000</us-gaap:AccruedIncomeTaxesCurrent>
+    <us-gaap:AccruedIncomeTaxesCurrent contextRef="i_2025-03-02" decimals="-4" id="c66" unitRef="USD">5390000</us-gaap:AccruedIncomeTaxesCurrent>
+    <us-gaap:LiabilitiesCurrent contextRef="i_2025-11-30" decimals="-3" id="c67" unitRef="USD">5343000</us-gaap:LiabilitiesCurrent>
+    <us-gaap:LiabilitiesCurrent contextRef="i_2025-03-02" decimals="-3" id="c68" unitRef="USD">9261000</us-gaap:LiabilitiesCurrent>
+    <us-gaap:OperatingLeaseLiabilityNoncurrent contextRef="i_2025-11-30" decimals="-3" id="c69" unitRef="USD">285000</us-gaap:OperatingLeaseLiabilityNoncurrent>
+    <us-gaap:OperatingLeaseLiabilityNoncurrent contextRef="i_2025-03-02" decimals="-3" id="c70" unitRef="USD">318000</us-gaap:OperatingLeaseLiabilityNoncurrent>
+    <us-gaap:DeferredIncomeTaxLiabilitiesNet contextRef="i_2025-11-30" decimals="-3" id="c71" unitRef="USD">5802000</us-gaap:DeferredIncomeTaxLiabilitiesNet>
+    <us-gaap:DeferredIncomeTaxLiabilitiesNet contextRef="i_2025-03-02" decimals="-3" id="c72" unitRef="USD">5304000</us-gaap:DeferredIncomeTaxLiabilitiesNet>
+    <us-gaap:OtherLiabilitiesNoncurrent contextRef="i_2025-11-30" decimals="-3" id="c73" unitRef="USD">77000</us-gaap:OtherLiabilitiesNoncurrent>
+    <us-gaap:OtherLiabilitiesNoncurrent contextRef="i_2025-03-02" decimals="-3" id="c74" unitRef="USD">71000</us-gaap:OtherLiabilitiesNoncurrent>
+    <us-gaap:Liabilities contextRef="i_2025-11-30" decimals="-3" id="c75" unitRef="USD">11507000</us-gaap:Liabilities>
+    <us-gaap:Liabilities contextRef="i_2025-03-02" decimals="-3" id="c76" unitRef="USD">14954000</us-gaap:Liabilities>
+    <us-gaap:CommonStockValue contextRef="i_2025-11-30" decimals="-3" id="c79" unitRef="USD">2096000</us-gaap:CommonStockValue>
+    <us-gaap:CommonStockValue contextRef="i_2025-03-02" decimals="-3" id="c80" unitRef="USD">2096000</us-gaap:CommonStockValue>
+    <us-gaap:AdditionalPaidInCapital contextRef="i_2025-11-30" decimals="-3" id="c81" unitRef="USD">169971000</us-gaap:AdditionalPaidInCapital>
+    <us-gaap:AdditionalPaidInCapital contextRef="i_2025-03-02" decimals="-3" id="c82" unitRef="USD">170265000</us-gaap:AdditionalPaidInCapital>
+    <us-gaap:RetainedEarningsAccumulatedDeficit contextRef="i_2025-11-30" decimals="-3" id="c83" unitRef="USD">-49585000</us-gaap:RetainedEarningsAccumulatedDeficit>
+    <us-gaap:RetainedEarningsAccumulatedDeficit contextRef="i_2025-03-02" decimals="-4" id="c84" unitRef="USD">-49550000</us-gaap:RetainedEarningsAccumulatedDeficit>
+    <us-gaap:AccumulatedOtherComprehensiveIncomeLossNetOfTax contextRef="i_2025-11-30" decimals="-3" id="c85" unitRef="USD">-101000</us-gaap:AccumulatedOtherComprehensiveIncomeLossNetOfTax>
+    <us-gaap:AccumulatedOtherComprehensiveIncomeLossNetOfTax contextRef="i_2025-03-02" decimals="-3" id="c86" unitRef="USD">-665000</us-gaap:AccumulatedOtherComprehensiveIncomeLossNetOfTax>
+    <pke:StockoldersEquityIncludingTreasuryStock contextRef="i_2025-11-30" decimals="-3" id="c87" unitRef="USD">122381000</pke:StockoldersEquityIncludingTreasuryStock>
+    <pke:StockoldersEquityIncludingTreasuryStock contextRef="i_2025-03-02" decimals="-3" id="c88" unitRef="USD">122146000</pke:StockoldersEquityIncludingTreasuryStock>
+    <us-gaap:TreasuryStockValue contextRef="i_2025-11-30" decimals="-3" id="c89" unitRef="USD">15789000</us-gaap:TreasuryStockValue>
+    <us-gaap:TreasuryStockValue contextRef="i_2025-03-02" decimals="-3" id="c90" unitRef="USD">14992000</us-gaap:TreasuryStockValue>
+    <us-gaap:StockholdersEquity contextRef="i_2025-11-30" decimals="-3" id="c91" unitRef="USD">106592000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-03-02" decimals="-3" id="c92" unitRef="USD">107154000</us-gaap:StockholdersEquity>
+    <us-gaap:LiabilitiesAndStockholdersEquity contextRef="i_2025-11-30" decimals="-3" id="c93" unitRef="USD">118099000</us-gaap:LiabilitiesAndStockholdersEquity>
+    <us-gaap:LiabilitiesAndStockholdersEquity contextRef="i_2025-03-02" decimals="-3" id="c94" unitRef="USD">122108000</us-gaap:LiabilitiesAndStockholdersEquity>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c98" unitRef="USD">17333000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c99" unitRef="USD">14408000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c100" unitRef="USD">49114000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c101" unitRef="USD">45087000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:CostOfGoodsAndServicesSold contextRef="d_2025-09-01_2025-11-30" decimals="-4" id="c102" unitRef="USD">11430000</us-gaap:CostOfGoodsAndServicesSold>
+    <us-gaap:CostOfGoodsAndServicesSold contextRef="d_2024-09-02_2024-12-01" decimals="-4" id="c103" unitRef="USD">10580000</us-gaap:CostOfGoodsAndServicesSold>
+    <us-gaap:CostOfGoodsAndServicesSold contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c104" unitRef="USD">33377000</us-gaap:CostOfGoodsAndServicesSold>
+    <us-gaap:CostOfGoodsAndServicesSold contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c105" unitRef="USD">32403000</us-gaap:CostOfGoodsAndServicesSold>
+    <us-gaap:GrossProfit contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c106" unitRef="USD">5903000</us-gaap:GrossProfit>
+    <us-gaap:GrossProfit contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c107" unitRef="USD">3828000</us-gaap:GrossProfit>
+    <us-gaap:GrossProfit contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c108" unitRef="USD">15737000</us-gaap:GrossProfit>
+    <us-gaap:GrossProfit contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c109" unitRef="USD">12684000</us-gaap:GrossProfit>
+    <us-gaap:SellingGeneralAndAdministrativeExpense contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c110" unitRef="USD">2259000</us-gaap:SellingGeneralAndAdministrativeExpense>
+    <us-gaap:SellingGeneralAndAdministrativeExpense contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c111" unitRef="USD">1982000</us-gaap:SellingGeneralAndAdministrativeExpense>
+    <us-gaap:SellingGeneralAndAdministrativeExpense contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c112" unitRef="USD">6829000</us-gaap:SellingGeneralAndAdministrativeExpense>
+    <us-gaap:SellingGeneralAndAdministrativeExpense contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c113" unitRef="USD">6139000</us-gaap:SellingGeneralAndAdministrativeExpense>
+    <us-gaap:OperatingIncomeLoss contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c114" unitRef="USD">3644000</us-gaap:OperatingIncomeLoss>
+    <us-gaap:OperatingIncomeLoss contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c115" unitRef="USD">1846000</us-gaap:OperatingIncomeLoss>
+    <us-gaap:OperatingIncomeLoss contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c116" unitRef="USD">8908000</us-gaap:OperatingIncomeLoss>
+    <us-gaap:OperatingIncomeLoss contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c117" unitRef="USD">6545000</us-gaap:OperatingIncomeLoss>
+    <pke:StormDamageCharges contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c118" unitRef="USD">-0</pke:StormDamageCharges>
+    <pke:StormDamageCharges contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c119" unitRef="USD">-0</pke:StormDamageCharges>
+    <pke:StormDamageCharges contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c120" unitRef="USD">-0</pke:StormDamageCharges>
+    <pke:StormDamageCharges contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c121" unitRef="USD">1098000</pke:StormDamageCharges>
+    <us-gaap:InterestAndOtherIncome contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c122" unitRef="USD">343000</us-gaap:InterestAndOtherIncome>
+    <us-gaap:InterestAndOtherIncome contextRef="d_2024-09-02_2024-12-01" decimals="-4" id="c123" unitRef="USD">290000</us-gaap:InterestAndOtherIncome>
+    <us-gaap:InterestAndOtherIncome contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c124" unitRef="USD">1088000</us-gaap:InterestAndOtherIncome>
+    <us-gaap:InterestAndOtherIncome contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c125" unitRef="USD">874000</us-gaap:InterestAndOtherIncome>
+    <us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c126" unitRef="USD">3987000</us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest>
+    <us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c127" unitRef="USD">2136000</us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest>
+    <us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c128" unitRef="USD">9996000</us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest>
+    <us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c129" unitRef="USD">6321000</us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest>
+    <us-gaap:IncomeTaxExpenseBenefit contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c130" unitRef="USD">1037000</us-gaap:IncomeTaxExpenseBenefit>
+    <us-gaap:IncomeTaxExpenseBenefit contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c131" unitRef="USD">559000</us-gaap:IncomeTaxExpenseBenefit>
+    <us-gaap:IncomeTaxExpenseBenefit contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c132" unitRef="USD">2562000</us-gaap:IncomeTaxExpenseBenefit>
+    <us-gaap:IncomeTaxExpenseBenefit contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c133" unitRef="USD">1685000</us-gaap:IncomeTaxExpenseBenefit>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-09-01_2025-11-30" decimals="-4" id="c134" unitRef="USD">2950000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c135" unitRef="USD">1577000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c136" unitRef="USD">7434000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c137" unitRef="USD">4636000</us-gaap:NetIncomeLoss>
+    <us-gaap:EarningsPerShareBasic contextRef="d_2025-09-01_2025-11-30" decimals="INF" id="c139" unitRef="USDPerShare">0.15</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareBasic contextRef="d_2024-09-02_2024-12-01" decimals="INF" id="c140" unitRef="USDPerShare">0.08</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareBasic contextRef="d_2025-03-03_2025-11-30" decimals="INF" id="c141" unitRef="USDPerShare">0.37</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareBasic contextRef="d_2024-03-04_2024-12-01" decimals="INF" id="c142" unitRef="USDPerShare">0.23</us-gaap:EarningsPerShareBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c143" unitRef="Share">19911000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c144" unitRef="Share">19982000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c145" unitRef="Share">19902000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="d_2024-03-04_2024-12-01" decimals="-4" id="c146" unitRef="Share">20150000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:EarningsPerShareDiluted contextRef="d_2025-09-01_2025-11-30" decimals="INF" id="c148" unitRef="USDPerShare">0.15</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:EarningsPerShareDiluted contextRef="d_2024-09-02_2024-12-01" decimals="INF" id="c149" unitRef="USDPerShare">0.08</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:EarningsPerShareDiluted contextRef="d_2025-03-03_2025-11-30" decimals="INF" id="c150" unitRef="USDPerShare">0.37</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:EarningsPerShareDiluted contextRef="d_2024-03-04_2024-12-01" decimals="INF" id="c151" unitRef="USDPerShare">0.23</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c152" unitRef="Share">20095000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c153" unitRef="Share">20077000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c154" unitRef="Share">20016000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c155" unitRef="Share">20246000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-09-01_2025-11-30" decimals="-4" id="c159" unitRef="USD">2950000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c160" unitRef="USD">1577000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c161" unitRef="USD">7434000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c162" unitRef="USD">4636000</us-gaap:NetIncomeLoss>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-09-01_2025-11-30_StatementScenarioAxis-GainsOnMarketableSecuritiesMember" decimals="-3" id="c164" unitRef="USD">115000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-09-02_2024-12-01_StatementScenarioAxis-GainsOnMarketableSecuritiesMember" decimals="-3" id="c165" unitRef="USD">295000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-03-03_2025-11-30_StatementScenarioAxis-GainsOnMarketableSecuritiesMember" decimals="-3" id="c166" unitRef="USD">544000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-03-04_2024-12-01_StatementScenarioAxis-GainsOnMarketableSecuritiesMember" decimals="-3" id="c167" unitRef="USD">1311000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-09-01_2025-11-30_StatementScenarioAxis-LossesOnMarketableSecuritiesMember" decimals="-3" id="c168" unitRef="USD">-1000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-09-02_2024-12-01_StatementScenarioAxis-LossesOnMarketableSecuritiesMember" decimals="-3" id="c169" unitRef="USD">-11000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-03-03_2025-11-30_StatementScenarioAxis-LossesOnMarketableSecuritiesMember" decimals="-3" id="c170" unitRef="USD">-16000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-03-04_2024-12-01_StatementScenarioAxis-LossesOnMarketableSecuritiesMember" decimals="-3" id="c171" unitRef="USD">-46000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIForSaleOfSecuritiesNetOfTax contextRef="d_2025-09-01_2025-11-30_StatementScenarioAxis-LossesOnMarketableSecuritiesMember" decimals="-3" id="c172" unitRef="USD">-0</us-gaap:OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIForSaleOfSecuritiesNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIForSaleOfSecuritiesNetOfTax contextRef="d_2024-09-02_2024-12-01_StatementScenarioAxis-LossesOnMarketableSecuritiesMember" decimals="-3" id="c173" unitRef="USD">-1000</us-gaap:OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIForSaleOfSecuritiesNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIForSaleOfSecuritiesNetOfTax contextRef="d_2025-03-03_2025-11-30_StatementScenarioAxis-LossesOnMarketableSecuritiesMember" decimals="-3" id="c174" unitRef="USD">-36000</us-gaap:OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIForSaleOfSecuritiesNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIForSaleOfSecuritiesNetOfTax contextRef="d_2024-03-04_2024-12-01_StatementScenarioAxis-LossesOnMarketableSecuritiesMember" decimals="-3" id="c175" unitRef="USD">-41000</us-gaap:OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIForSaleOfSecuritiesNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c176" unitRef="USD">114000</us-gaap:OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent>
+    <us-gaap:OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c177" unitRef="USD">285000</us-gaap:OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent>
+    <us-gaap:OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c178" unitRef="USD">564000</us-gaap:OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent>
+    <us-gaap:OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c179" unitRef="USD">1306000</us-gaap:OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent>
+    <us-gaap:ComprehensiveIncomeNetOfTax contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c180" unitRef="USD">3064000</us-gaap:ComprehensiveIncomeNetOfTax>
+    <us-gaap:ComprehensiveIncomeNetOfTax contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c181" unitRef="USD">1862000</us-gaap:ComprehensiveIncomeNetOfTax>
+    <us-gaap:ComprehensiveIncomeNetOfTax contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c182" unitRef="USD">7998000</us-gaap:ComprehensiveIncomeNetOfTax>
+    <us-gaap:ComprehensiveIncomeNetOfTax contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c183" unitRef="USD">5942000</us-gaap:ComprehensiveIncomeNetOfTax>
+    <us-gaap:SharesOutstanding contextRef="i_2025-03-02_StatementEquityComponentsAxis-CommonStockMember" decimals="INF" id="c187" unitRef="Share">20965144</us-gaap:SharesOutstanding>
+    <us-gaap:StockholdersEquity contextRef="i_2025-03-02_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c188" unitRef="USD">2096000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-03-02_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c189" unitRef="USD">170265000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-03-02_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-4" id="c190" unitRef="USD">-49550000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-03-02_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c191" unitRef="USD">-665000</us-gaap:StockholdersEquity>
+    <us-gaap:TreasuryStockCommonShares contextRef="i_2025-03-02_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c192" unitRef="Share">962476</us-gaap:TreasuryStockCommonShares>
+    <us-gaap:StockholdersEquity contextRef="i_2025-03-02_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c193" unitRef="USD">-14992000</us-gaap:StockholdersEquity>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c195" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c196" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-4" id="c197" unitRef="USD">2080000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c198" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c202" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c203" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c204" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c205" unitRef="USD">215000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c207" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-CommonStockMember" decimals="INF" id="c208" unitRef="Share">-0</us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c209" unitRef="USD">0</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-4" id="c210" unitRef="USD">-150000</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c211" unitRef="USD">0</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c212" unitRef="USD">0</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c213" unitRef="Share">15000</us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c214" unitRef="USD">228000</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c216" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c217" unitRef="USD">88000</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c218" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c219" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c221" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c223" unitRef="USD">-0</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c224" unitRef="USD">-0</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c225" unitRef="USD">-0</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c226" unitRef="USD">-0</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:TreasuryStockSharesAcquired contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c227" unitRef="Share">166955</us-gaap:TreasuryStockSharesAcquired>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c228" unitRef="USD">2165000</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:CommonStockDividendsPerShareCashPaid contextRef="d_2025-03-03_2025-06-01" decimals="INF" id="c229" unitRef="USDPerShare">0.125</us-gaap:CommonStockDividendsPerShareCashPaid>
+    <us-gaap:DividendsCash contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c231" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c232" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c233" unitRef="USD">2499000</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c234" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2025-03-03_2025-06-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c236" unitRef="USD">0</us-gaap:DividendsCash>
+    <us-gaap:SharesOutstanding contextRef="i_2025-06-01_StatementEquityComponentsAxis-CommonStockMember" decimals="INF" id="c237" unitRef="Share">20965144</us-gaap:SharesOutstanding>
+    <us-gaap:StockholdersEquity contextRef="i_2025-06-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c238" unitRef="USD">2096000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-06-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c239" unitRef="USD">170203000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-06-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c240" unitRef="USD">-49969000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-06-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-4" id="c241" unitRef="USD">-450000</us-gaap:StockholdersEquity>
+    <us-gaap:TreasuryStockCommonShares contextRef="i_2025-06-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c242" unitRef="Share">1114431</us-gaap:TreasuryStockCommonShares>
+    <us-gaap:StockholdersEquity contextRef="i_2025-06-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c243" unitRef="USD">-16929000</us-gaap:StockholdersEquity>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c245" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c246" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c247" unitRef="USD">2404000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c248" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c250" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c252" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c253" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c254" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c255" unitRef="USD">235000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c257" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-CommonStockMember" decimals="INF" id="c258" unitRef="Share">0</us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c259" unitRef="USD">0</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c260" unitRef="USD">-251000</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c261" unitRef="USD">0</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c262" unitRef="USD">0</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c263" unitRef="Share">-55110</us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c264" unitRef="USD">837000</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c266" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c267" unitRef="USD">101000</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c268" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c269" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c271" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:CommonStockDividendsPerShareCashPaid contextRef="d_2025-06-02_2025-08-31" decimals="INF" id="c272" unitRef="USDPerShare">0.125</us-gaap:CommonStockDividendsPerShareCashPaid>
+    <us-gaap:DividendsCash contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c274" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c275" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c276" unitRef="USD">2482000</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c277" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2025-06-02_2025-08-31_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c279" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:SharesOutstanding contextRef="i_2025-08-31_StatementEquityComponentsAxis-CommonStockMember" decimals="INF" id="c280" unitRef="Share">20965144</us-gaap:SharesOutstanding>
+    <us-gaap:StockholdersEquity contextRef="i_2025-08-31_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c281" unitRef="USD">2096000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-08-31_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c282" unitRef="USD">170053000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-08-31_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c283" unitRef="USD">-50047000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-08-31_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c284" unitRef="USD">-215000</us-gaap:StockholdersEquity>
+    <us-gaap:TreasuryStockCommonShares contextRef="i_2025-08-31_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c285" unitRef="Share">1059321</us-gaap:TreasuryStockCommonShares>
+    <us-gaap:StockholdersEquity contextRef="i_2025-08-31_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c286" unitRef="USD">-16092000</us-gaap:StockholdersEquity>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c288" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c289" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-4" id="c290" unitRef="USD">2950000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c291" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c293" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c295" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c296" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c297" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c298" unitRef="USD">114000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c300" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-CommonStockMember" decimals="INF" id="c301" unitRef="Share">0</us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c302" unitRef="USD">0</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c303" unitRef="USD">-187000</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c304" unitRef="USD">0</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c305" unitRef="USD">0</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c306" unitRef="Share">-19975</us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c307" unitRef="USD">303000</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c309" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c310" unitRef="USD">105000</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c311" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c312" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c314" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:CommonStockDividendsPerShareCashPaid contextRef="d_2025-09-01_2025-11-30" decimals="INF" id="c315" unitRef="USDPerShare">0.125</us-gaap:CommonStockDividendsPerShareCashPaid>
+    <us-gaap:DividendsCash contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c317" unitRef="USD">0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c318" unitRef="USD">0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c319" unitRef="USD">2488000</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c320" unitRef="USD">0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2025-09-01_2025-11-30_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c322" unitRef="USD">0</us-gaap:DividendsCash>
+    <us-gaap:SharesOutstanding contextRef="i_2025-11-30_StatementEquityComponentsAxis-CommonStockMember" decimals="INF" id="c323" unitRef="Share">20965144</us-gaap:SharesOutstanding>
+    <us-gaap:StockholdersEquity contextRef="i_2025-11-30_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c324" unitRef="USD">2096000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-11-30_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c325" unitRef="USD">169971000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-11-30_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c326" unitRef="USD">-49585000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2025-11-30_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c327" unitRef="USD">-101000</us-gaap:StockholdersEquity>
+    <us-gaap:TreasuryStockCommonShares contextRef="i_2025-11-30_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c328" unitRef="Share">1039346</us-gaap:TreasuryStockCommonShares>
+    <us-gaap:StockholdersEquity contextRef="i_2025-11-30_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c329" unitRef="USD">-15789000</us-gaap:StockholdersEquity>
+    <us-gaap:SharesOutstanding contextRef="i_2024-03-03_StatementEquityComponentsAxis-CommonStockMember" decimals="INF" id="c333" unitRef="Share">20965144</us-gaap:SharesOutstanding>
+    <us-gaap:StockholdersEquity contextRef="i_2024-03-03_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c334" unitRef="USD">2096000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2024-03-03_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c335" unitRef="USD">170445000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2024-03-03_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c336" unitRef="USD">-45374000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2024-03-03_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c337" unitRef="USD">-2271000</us-gaap:StockholdersEquity>
+    <us-gaap:TreasuryStockCommonShares contextRef="i_2024-03-03_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c338" unitRef="Share">711783</us-gaap:TreasuryStockCommonShares>
+    <us-gaap:StockholdersEquity contextRef="i_2024-03-03_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c339" unitRef="USD">-11982000</us-gaap:StockholdersEquity>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c341" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c342" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c343" unitRef="USD">993000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c344" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c346" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c348" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c349" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c350" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c351" unitRef="USD">223000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c353" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c355" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c356" unitRef="USD">89000</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c357" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c358" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c360" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:CommonStockDividendsPerShareCashPaid contextRef="d_2024-03-04_2024-06-02" decimals="INF" id="c361" unitRef="USDPerShare">0.125</us-gaap:CommonStockDividendsPerShareCashPaid>
+    <us-gaap:DividendsCash contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c363" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c364" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c365" unitRef="USD">2532000</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c366" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c368" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:SharesOutstanding contextRef="i_2024-06-02_StatementEquityComponentsAxis-CommonStockMember" decimals="INF" id="c369" unitRef="Share">20965144</us-gaap:SharesOutstanding>
+    <us-gaap:StockholdersEquity contextRef="i_2024-06-02_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c370" unitRef="USD">2096000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2024-06-02_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c371" unitRef="USD">170534000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2024-06-02_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c372" unitRef="USD">-46913000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2024-06-02_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c373" unitRef="USD">-2048000</us-gaap:StockholdersEquity>
+    <us-gaap:TreasuryStockCommonShares contextRef="i_2024-06-02_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c374" unitRef="Share">711783</us-gaap:TreasuryStockCommonShares>
+    <us-gaap:StockholdersEquity contextRef="i_2024-06-02_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c375" unitRef="USD">-11982000</us-gaap:StockholdersEquity>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c377" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c378" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c379" unitRef="USD">2066000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c380" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c382" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c384" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c385" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c386" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c387" unitRef="USD">798000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c389" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-CommonStockMember" decimals="INF" id="c390" unitRef="Share">0</us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c391" unitRef="USD">0</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c392" unitRef="USD">-9000</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c393" unitRef="USD">0</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c394" unitRef="USD">0</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c395" unitRef="Share">-2062</us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised>
+    <us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c396" unitRef="USD">35000</us-gaap:StockIssuedDuringPeriodValueStockOptionsExercised>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c398" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c399" unitRef="USD">101000</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c400" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c401" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c403" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c405" unitRef="USD">0</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c406" unitRef="USD">0</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c407" unitRef="USD">0</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c408" unitRef="USD">0</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:TreasuryStockSharesAcquired contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c409" unitRef="Share">149633</us-gaap:TreasuryStockSharesAcquired>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c410" unitRef="USD">1888000</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:CommonStockDividendsPerShareCashPaid contextRef="d_2024-09-01_2024-09-01" decimals="INF" id="c411" unitRef="USDPerShare">0.125</us-gaap:CommonStockDividendsPerShareCashPaid>
+    <us-gaap:DividendsCash contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c413" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c414" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c415" unitRef="USD">2532000</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c416" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2024-06-03_2024-09-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c418" unitRef="USD">-0</us-gaap:DividendsCash>
+    <us-gaap:SharesOutstanding contextRef="i_2024-09-01_StatementEquityComponentsAxis-CommonStockMember" decimals="INF" id="c419" unitRef="Share">20965144</us-gaap:SharesOutstanding>
+    <us-gaap:StockholdersEquity contextRef="i_2024-09-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c420" unitRef="USD">2096000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2024-09-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c421" unitRef="USD">170626000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2024-09-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c422" unitRef="USD">-47379000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2024-09-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-4" id="c423" unitRef="USD">-1250000</us-gaap:StockholdersEquity>
+    <us-gaap:TreasuryStockCommonShares contextRef="i_2024-09-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c424" unitRef="Share">859354</us-gaap:TreasuryStockCommonShares>
+    <us-gaap:StockholdersEquity contextRef="i_2024-09-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c425" unitRef="USD">-13835000</us-gaap:StockholdersEquity>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c427" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c428" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c429" unitRef="USD">1577000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c430" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c432" unitRef="USD">0</us-gaap:NetIncomeLoss>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c434" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c435" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c436" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c437" unitRef="USD">285000</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c439" unitRef="USD">0</us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c441" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c442" unitRef="USD">105000</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c443" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c444" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c446" unitRef="USD">0</us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c448" unitRef="USD">0</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c449" unitRef="USD">0</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c450" unitRef="USD">0</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c451" unitRef="USD">0</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:TreasuryStockSharesAcquired contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c452" unitRef="Share">180547</us-gaap:TreasuryStockSharesAcquired>
+    <us-gaap:TreasuryStockValueAcquiredCostMethod contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c453" unitRef="USD">2364000</us-gaap:TreasuryStockValueAcquiredCostMethod>
+    <us-gaap:CommonStockDividendsPerShareCashPaid contextRef="d_2024-09-02_2024-12-01" decimals="INF" id="c454" unitRef="USDPerShare">0.125</us-gaap:CommonStockDividendsPerShareCashPaid>
+    <us-gaap:DividendsCash contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c456" unitRef="USD">0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c457" unitRef="USD">0</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c458" unitRef="USD">2503000</us-gaap:DividendsCash>
+    <us-gaap:DividendsCash contextRef="d_2024-09-02_2024-12-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c459" unitRef="USD">0</us-gaap:DividendsCash>
+    <us-gaap:SharesOutstanding contextRef="i_2024-12-01_StatementEquityComponentsAxis-CommonStockMember" decimals="INF" id="c462" unitRef="Share">20965144</us-gaap:SharesOutstanding>
+    <us-gaap:StockholdersEquity contextRef="i_2024-12-01_StatementEquityComponentsAxis-CommonStockMember" decimals="-3" id="c463" unitRef="USD">2096000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2024-12-01_StatementEquityComponentsAxis-AdditionalPaidInCapitalMember" decimals="-3" id="c464" unitRef="USD">170731000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2024-12-01_StatementEquityComponentsAxis-RetainedEarningsMember" decimals="-3" id="c465" unitRef="USD">-48305000</us-gaap:StockholdersEquity>
+    <us-gaap:StockholdersEquity contextRef="i_2024-12-01_StatementEquityComponentsAxis-AccumulatedOtherComprehensiveIncomeMember" decimals="-3" id="c466" unitRef="USD">-965000</us-gaap:StockholdersEquity>
+    <us-gaap:TreasuryStockCommonShares contextRef="i_2024-12-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="INF" id="c467" unitRef="Share">1039901</us-gaap:TreasuryStockCommonShares>
+    <us-gaap:StockholdersEquity contextRef="i_2024-12-01_StatementEquityComponentsAxis-TreasuryStockCommonMember" decimals="-3" id="c468" unitRef="USD">-16199000</us-gaap:StockholdersEquity>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c473" unitRef="USD">7434000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c474" unitRef="USD">4636000</us-gaap:NetIncomeLoss>
+    <pke:NoncashStormDamageCharge contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c476" unitRef="USD">0</pke:NoncashStormDamageCharge>
+    <pke:NoncashStormDamageCharge contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c477" unitRef="USD">887000</pke:NoncashStormDamageCharge>
+    <us-gaap:DepreciationDepletionAndAmortization contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c478" unitRef="USD">1388000</us-gaap:DepreciationDepletionAndAmortization>
+    <us-gaap:DepreciationDepletionAndAmortization contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c479" unitRef="USD">1391000</us-gaap:DepreciationDepletionAndAmortization>
+    <us-gaap:ShareBasedCompensation contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c480" unitRef="USD">294000</us-gaap:ShareBasedCompensation>
+    <us-gaap:ShareBasedCompensation contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c481" unitRef="USD">295000</us-gaap:ShareBasedCompensation>
+    <us-gaap:ProvisionForDoubtfulAccounts contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c482" unitRef="USD">19000</us-gaap:ProvisionForDoubtfulAccounts>
+    <us-gaap:ProvisionForDoubtfulAccounts contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c483" unitRef="USD">12000</us-gaap:ProvisionForDoubtfulAccounts>
+    <us-gaap:DeferredIncomeTaxExpenseBenefit contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c484" unitRef="USD">498000</us-gaap:DeferredIncomeTaxExpenseBenefit>
+    <us-gaap:DeferredIncomeTaxExpenseBenefit contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c485" unitRef="USD">-188000</us-gaap:DeferredIncomeTaxExpenseBenefit>
+    <us-gaap:AmortizationOfDebtDiscountPremium contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c486" unitRef="USD">15000</us-gaap:AmortizationOfDebtDiscountPremium>
+    <us-gaap:AmortizationOfDebtDiscountPremium contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c487" unitRef="USD">115000</us-gaap:AmortizationOfDebtDiscountPremium>
+    <us-gaap:MarketableSecuritiesRealizedGainLossExcludingOtherThanTemporaryImpairments contextRef="d_2025-03-03_2025-11-30" decimals="-4" id="c488" unitRef="USD">-50000</us-gaap:MarketableSecuritiesRealizedGainLossExcludingOtherThanTemporaryImpairments>
+    <us-gaap:MarketableSecuritiesRealizedGainLossExcludingOtherThanTemporaryImpairments contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c489" unitRef="USD">-57000</us-gaap:MarketableSecuritiesRealizedGainLossExcludingOtherThanTemporaryImpairments>
+    <us-gaap:IncreaseDecreaseInOperatingCapital contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c490" unitRef="USD">5117000</us-gaap:IncreaseDecreaseInOperatingCapital>
+    <us-gaap:IncreaseDecreaseInOperatingCapital contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c491" unitRef="USD">3457000</us-gaap:IncreaseDecreaseInOperatingCapital>
+    <us-gaap:NetCashProvidedByUsedInOperatingActivities contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c492" unitRef="USD">4581000</us-gaap:NetCashProvidedByUsedInOperatingActivities>
+    <us-gaap:NetCashProvidedByUsedInOperatingActivities contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c493" unitRef="USD">3748000</us-gaap:NetCashProvidedByUsedInOperatingActivities>
+    <us-gaap:PaymentsToAcquirePropertyPlantAndEquipment contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c495" unitRef="USD">1502000</us-gaap:PaymentsToAcquirePropertyPlantAndEquipment>
+    <us-gaap:PaymentsToAcquirePropertyPlantAndEquipment contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c496" unitRef="USD">258000</us-gaap:PaymentsToAcquirePropertyPlantAndEquipment>
+    <us-gaap:PaymentsToAcquireMarketableSecurities contextRef="d_2025-03-03_2025-11-30" decimals="-4" id="c497" unitRef="USD">2440000</us-gaap:PaymentsToAcquireMarketableSecurities>
+    <us-gaap:PaymentsToAcquireMarketableSecurities contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c498" unitRef="USD">7772000</us-gaap:PaymentsToAcquireMarketableSecurities>
+    <us-gaap:ProceedsFromSaleAndMaturityOfMarketableSecurities contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c499" unitRef="USD">37092000</us-gaap:ProceedsFromSaleAndMaturityOfMarketableSecurities>
+    <us-gaap:ProceedsFromSaleAndMaturityOfMarketableSecurities contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c500" unitRef="USD">22262000</us-gaap:ProceedsFromSaleAndMaturityOfMarketableSecurities>
+    <us-gaap:NetCashProvidedByUsedInInvestingActivities contextRef="d_2025-03-03_2025-11-30" decimals="-4" id="c501" unitRef="USD">33150000</us-gaap:NetCashProvidedByUsedInInvestingActivities>
+    <us-gaap:NetCashProvidedByUsedInInvestingActivities contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c502" unitRef="USD">14232000</us-gaap:NetCashProvidedByUsedInInvestingActivities>
+    <us-gaap:PaymentsOfDividendsCommonStock contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c504" unitRef="USD">7469000</us-gaap:PaymentsOfDividendsCommonStock>
+    <us-gaap:PaymentsOfDividendsCommonStock contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c505" unitRef="USD">7567000</us-gaap:PaymentsOfDividendsCommonStock>
+    <us-gaap:ProceedsFromStockOptionsExercised contextRef="d_2025-03-03_2025-11-30" decimals="-4" id="c506" unitRef="USD">780000</us-gaap:ProceedsFromStockOptionsExercised>
+    <us-gaap:ProceedsFromStockOptionsExercised contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c507" unitRef="USD">26000</us-gaap:ProceedsFromStockOptionsExercised>
+    <us-gaap:PaymentsForRepurchaseOfCommonStock contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c508" unitRef="USD">2165000</us-gaap:PaymentsForRepurchaseOfCommonStock>
+    <us-gaap:PaymentsForRepurchaseOfCommonStock contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c509" unitRef="USD">4252000</us-gaap:PaymentsForRepurchaseOfCommonStock>
+    <us-gaap:NetCashProvidedByUsedInFinancingActivities contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c510" unitRef="USD">-8854000</us-gaap:NetCashProvidedByUsedInFinancingActivities>
+    <us-gaap:NetCashProvidedByUsedInFinancingActivities contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c511" unitRef="USD">-11793000</us-gaap:NetCashProvidedByUsedInFinancingActivities>
+    <us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c512" unitRef="USD">28877000</us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect>
+    <us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c513" unitRef="USD">6187000</us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect>
+    <us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations contextRef="i_2025-03-02" decimals="-3" id="c514" unitRef="USD">21621000</us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations>
+    <us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations contextRef="i_2024-03-03" decimals="-3" id="c515" unitRef="USD">6567000</us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations>
+    <us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations contextRef="i_2025-11-30" decimals="-3" id="c516" unitRef="USD">50498000</us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations>
+    <us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations contextRef="i_2024-12-01" decimals="-3" id="c517" unitRef="USD">12754000</us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations>
+    <pke:AdditionToOperatingRightofuseAssetFromNewOperatingLeaseLiability contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c519" unitRef="USD">0</pke:AdditionToOperatingRightofuseAssetFromNewOperatingLeaseLiability>
+    <pke:AdditionToOperatingRightofuseAssetFromNewOperatingLeaseLiability contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c520" unitRef="USD">267000</pke:AdditionToOperatingRightofuseAssetFromNewOperatingLeaseLiability>
+    <us-gaap:IncomeTaxesPaidNet contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c522" unitRef="USD">6828000</us-gaap:IncomeTaxesPaidNet>
+    <us-gaap:IncomeTaxesPaidNet contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c523" unitRef="USD">5748000</us-gaap:IncomeTaxesPaidNet>
+    <us-gaap:InventoryNet contextRef="i_2025-11-30" decimals="-3" id="c627" unitRef="USD">7636000</us-gaap:InventoryNet>
+    <us-gaap:InventoryNet contextRef="i_2025-03-02" decimals="-3" id="c628" unitRef="USD">7213000</us-gaap:InventoryNet>
+    <us-gaap:OperatingLeaseRightOfUseAsset contextRef="i_2025-11-30" decimals="-3" id="c666" unitRef="USD">269000</us-gaap:OperatingLeaseRightOfUseAsset>
+    <us-gaap:OperatingLeaseLiabilityCurrent contextRef="i_2025-11-30" decimals="-3" id="c667" unitRef="USD">43000</us-gaap:OperatingLeaseLiabilityCurrent>
+    <us-gaap:OperatingLeaseLiabilityNoncurrent contextRef="i_2025-11-30" decimals="-3" id="c668" unitRef="USD">285000</us-gaap:OperatingLeaseLiabilityNoncurrent>
+    <us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised contextRef="d_2025-03-03_2025-11-30" decimals="INF" id="c713" unitRef="Share">90085</us-gaap:StockIssuedDuringPeriodSharesStockOptionsExercised>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-09-01_2025-11-30" decimals="-4" id="c759" unitRef="USD">2950000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c760" unitRef="USD">1577000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c761" unitRef="USD">7434000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c762" unitRef="USD">4636000</us-gaap:NetIncomeLoss>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c763" unitRef="Share">19911000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c764" unitRef="Share">19982000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c765" unitRef="Share">19902000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="d_2024-03-04_2024-12-01" decimals="-4" id="c766" unitRef="Share">20150000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c771" unitRef="Share">20095000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c772" unitRef="Share">20077000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c773" unitRef="Share">20016000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c774" unitRef="Share">20246000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:EarningsPerShareBasic contextRef="d_2025-09-01_2025-11-30" decimals="INF" id="c775" unitRef="USDPerShare">0.15</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareBasic contextRef="d_2024-09-02_2024-12-01" decimals="INF" id="c776" unitRef="USDPerShare">0.08</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareBasic contextRef="d_2025-03-03_2025-11-30" decimals="INF" id="c777" unitRef="USDPerShare">0.37</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareBasic contextRef="d_2024-03-04_2024-12-01" decimals="INF" id="c778" unitRef="USDPerShare">0.23</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareDiluted contextRef="d_2025-09-01_2025-11-30" decimals="INF" id="c779" unitRef="USDPerShare">0.15</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:EarningsPerShareDiluted contextRef="d_2024-09-02_2024-12-01" decimals="INF" id="c780" unitRef="USDPerShare">0.08</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:EarningsPerShareDiluted contextRef="d_2025-03-03_2025-11-30" decimals="INF" id="c781" unitRef="USDPerShare">0.37</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:EarningsPerShareDiluted contextRef="d_2024-03-04_2024-12-01" decimals="INF" id="c782" unitRef="USDPerShare">0.23</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:IncomeTaxExpenseBenefit contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c795" unitRef="USD">1037000</us-gaap:IncomeTaxExpenseBenefit>
+    <us-gaap:IncomeTaxExpenseBenefit contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c796" unitRef="USD">2562000</us-gaap:IncomeTaxExpenseBenefit>
+    <us-gaap:IncomeTaxExpenseBenefit contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c799" unitRef="USD">559000</us-gaap:IncomeTaxExpenseBenefit>
+    <us-gaap:IncomeTaxExpenseBenefit contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c800" unitRef="USD">1685000</us-gaap:IncomeTaxExpenseBenefit>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2025-09-01_2025-11-30_StatementGeographicalAxis-NorthAmericaMember" decimals="-3" id="c833" unitRef="USD">16787000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2024-09-02_2024-12-01_StatementGeographicalAxis-NorthAmericaMember" decimals="-3" id="c834" unitRef="USD">13316000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2025-03-03_2025-11-30_StatementGeographicalAxis-NorthAmericaMember" decimals="-3" id="c835" unitRef="USD">46913000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2024-03-04_2024-12-01_StatementGeographicalAxis-NorthAmericaMember" decimals="-3" id="c836" unitRef="USD">40586000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2025-09-01_2025-11-30_StatementGeographicalAxis-AsiaMember" decimals="-3" id="c837" unitRef="USD">147000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2024-09-02_2024-12-01_StatementGeographicalAxis-AsiaMember" decimals="-3" id="c838" unitRef="USD">491000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2025-03-03_2025-11-30_StatementGeographicalAxis-AsiaMember" decimals="-3" id="c839" unitRef="USD">607000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2024-03-04_2024-12-01_StatementGeographicalAxis-AsiaMember" decimals="-3" id="c840" unitRef="USD">1386000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2025-09-01_2025-11-30_StatementGeographicalAxis-EuropeMember" decimals="-3" id="c841" unitRef="USD">399000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2024-09-02_2024-12-01_StatementGeographicalAxis-EuropeMember" decimals="-3" id="c842" unitRef="USD">601000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2025-03-03_2025-11-30_StatementGeographicalAxis-EuropeMember" decimals="-3" id="c843" unitRef="USD">1594000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2024-03-04_2024-12-01_StatementGeographicalAxis-EuropeMember" decimals="-3" id="c844" unitRef="USD">3115000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2025-09-01_2025-11-30" decimals="-3" id="c845" unitRef="USD">17333000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2024-09-02_2024-12-01" decimals="-3" id="c846" unitRef="USD">14408000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2025-03-03_2025-11-30" decimals="-3" id="c847" unitRef="USD">49114000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c848" unitRef="USD">45087000</us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax>
+    <pke:StormDamageCharges contextRef="d_2024-03-04_2024-12-01" decimals="-3" id="c852" unitRef="USD">1098000</pke:StormDamageCharges>
+    </xbrl>

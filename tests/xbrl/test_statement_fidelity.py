@@ -102,18 +102,34 @@ def test_clean_statement_good_times_cash_flows():
 # Findings the check must keep reporting. When a bead is fixed, its test changes to
 # assert the matched outcome; it must not be deleted.
 
-def test_finding_entergy_second_row_of_a_concept_is_dropped():
+OTHER_INVESTING = 'us-gaap:PaymentsForProceedsFromOtherInvestingActivities'
+
+
+def test_entergy_second_arc_to_a_concept_is_a_collapsed_repeat():
     """Entergy 10-Q (0000065984-24-000112), cash flows: the page shows
     PaymentsForProceedsFromOtherInvestingActivities twice in every entity's
-    section (two presentation arcs); the library shows it once.
-    Bead: edgartools-auvk1.7."""
+    section, through two presentation arcs (negatedLabel, terseLabel); the
+    library presents the concept once by design (GH #825). The check used to
+    report the second row as row_dropped."""
     res = results(ENTERGY)
     for surface in ('dataframe', 'rendered'):
-        dropped = find(res, 'row_dropped', surface, concept='us-gaap:PaymentsForProceedsFromOtherInvestingActivities')
-        assert len(dropped) == 7
-        assert {r.occurrence for r in dropped} == {1}
-        assert {} in [r.dimensions for r in dropped]
-        assert {'dei:LegalEntityAxis': 'etr:EntergyNewOrleansMember'} in [r.dimensions for r in dropped]
+        repeats = find(res, 'repeat_arc_collapsed', surface, concept=OTHER_INVESTING)
+        assert len(repeats) == 7
+        assert {r.occurrence for r in repeats} == {1}
+        assert {} in [r.dimensions for r in repeats]
+        assert {'dei:LegalEntityAxis': 'etr:EntergyNewOrleansMember'} in [r.dimensions for r in repeats]
+        assert not find(res, 'row_dropped', surface, concept=OTHER_INVESTING)
+
+
+def test_mutation_a_collapsed_concept_the_library_drops_is_still_row_dropped(monkeypatch):
+    """Remove the library's consolidated row of the concept: both page rows have no library
+    row, so the repeat allowance does not apply and each is row_dropped."""
+    def mutate(rows, kind, period_filter):
+        rows.remove(rows_of(rows, OTHER_INVESTING)[0])
+    res, _ = mutated(monkeypatch, ENTERGY, mutate)
+    dropped = find(res, 'row_dropped', 'dataframe', concept=OTHER_INVESTING, dimensions={})
+    assert sorted(r.occurrence for r in dropped) == [0, 1]
+    assert not find(res, 'repeat_arc_collapsed', 'dataframe', concept=OTHER_INVESTING, dimensions={})
 
 
 def test_finding_entergy_negative_zero():
@@ -800,3 +816,53 @@ def test_mutation_equity_row_the_library_drops(monkeypatch):
     assert {r.period_key for r in unaligned} == {FY2021, FY2022}
     assert {r.reason for r in unaligned} == {"the cell's row is not aligned"}
     assert find(res, 'cell_matched', 'dataframe', concept='us-gaap:NetIncomeLoss')
+
+
+PARK = "0001437749-26-001184"
+PARK_Q1_FY2025 = 'duration_2024-03-04_2024-06-02'
+
+
+def test_park_equity_rows_repeated_through_arcs_are_collapsed_repeats():
+    """Park Aerospace 10-Q (0001437749-26-001184), R6 Shareholders' Equity: each quarter's
+    block prints Net earnings twice (label, verboseLabel arcs) and Cash dividends twice
+    (negatedLabel, label), in thousands. The library presents each concept once (GH #825):
+    the first page row is compared, the second is repeat_arc_collapsed. The check
+    used to report the page's 24 repeated rows as row_dropped."""
+    res = results(PARK)
+    for surface in ('dataframe', 'rendered'):
+        assert not res.of_kind('row_dropped', surface)
+        assert len(res.of_kind('repeat_arc_collapsed', surface)) == 24
+    for concept, first, second in (('us-gaap:NetIncomeLoss', 993.0, 993.0),
+                                   ('us-gaap:DividendsCash', -2532.0, 2532.0)):
+        [matched] = find(res, 'cell_matched', 'dataframe', concept=concept, dimensions=RETAINED,
+                         period_key=PARK_Q1_FY2025)
+        assert (matched.page_value, matched.library_value) == (first, first * 1000)
+        [repeat] = find(res, 'repeat_arc_collapsed', 'dataframe', concept=concept, dimensions=RETAINED)
+        assert repeat.occurrence == 1
+        [repeated_cell] = find(res, 'cell_not_comparable', 'dataframe', concept=concept, dimensions=RETAINED,
+                               period_key=PARK_Q1_FY2025)
+        assert repeated_cell.page_value == second
+        assert repeated_cell.reason == "the page repeats a row the library presents once"
+    # Repurchase of treasury shares has three arcs: two repeats beyond the library's one row
+    treasury = find(res, 'repeat_arc_collapsed', 'dataframe',
+                    concept='us-gaap:TreasuryStockValueAcquiredCostMethod', dimensions=RETAINED)
+    assert sorted(r.occurrence for r in treasury) == [1, 2]
+
+
+def test_collapsed_arcs_count_only_references_the_library_tree_left_out():
+    """Arcs filed beyond the parent node's references count; a parent outside the tree, or a
+    concept the parent never references, counts nothing."""
+    rel = lambda parent, child: SimpleNamespace(parent_id=parent, child_id=child)  # noqa: E731
+    tree = SimpleNamespace(
+        relationships=[rel('p', 'us-gaap_A'), rel('p', 'us-gaap_A'), rel('p', 'us-gaap_A'),
+                       rel('p', 'us-gaap_B'), rel('p', 'us-gaap_B'),
+                       rel('orphan', 'us-gaap_C'), rel('orphan', 'us-gaap_C'),
+                       rel('q', 'us-gaap_D'), rel('q', 'us-gaap_D')],
+        all_nodes={'p': SimpleNamespace(children=['us-gaap_A', 'us-gaap_B', 'us-gaap_B']),
+                   'q': SimpleNamespace(children=[])})
+    assert sf._collapsed_arcs(tree) == Counter({'us-gaap:A': 2})
+    assert sf._collapsed_arcs(None) == Counter()
+    ctx = SimpleNamespace(collapsed=Counter({'us-gaap:A': 2}))
+    assert [sf._repeat_collapsed(ctx, 'us-gaap:A', k, 1) for k in range(4)] == [False, True, True, False]
+    assert not sf._repeat_collapsed(ctx, 'us-gaap:A', 0, 0)
+    assert not sf._repeat_collapsed(ctx, 'us-gaap:B', 1, 1)
