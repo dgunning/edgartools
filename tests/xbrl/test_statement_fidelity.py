@@ -849,6 +849,44 @@ def test_park_equity_rows_repeated_through_arcs_are_collapsed_repeats():
     assert sorted(r.occurrence for r in treasury) == [1, 2]
 
 
+GOODRX = "0001809519-26-000230"
+GOODRX_Q3_2026 = 'duration_2026-07-01_2026-09-30'
+INCOME_LOCATION = 'us-gaap:StatementOfIncomeLocationBalanceAxis'
+
+
+def test_goodrx_typed_members_that_are_qnames_align_with_the_library_rows():
+    """GoodRx 10-Q (0001809519-26-000230), R7 Statements of Operations (Parenthetical): Total
+    stock-based compensation under four values of the typed axis StatementOfIncomeLocationBalanceAxis,
+    each a QName (us-gaap:CostOfGoodsAndService...), in thousands. The library writes a QName typed
+    value with '_' (GH #1761); the check used to keep the filed ':' form for the library's row too,
+    found no library row and reported the page's four rows as row_dropped."""
+    res = results(GOODRX)
+    cost = {INCOME_LOCATION: 'us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization'}
+    general = {INCOME_LOCATION: 'us-gaap:GeneralAndAdministrativeExpense'}
+    for surface in ('dataframe', 'rendered'):
+        assert not res.of_kind('row_dropped', surface)
+        assert len(find(res, 'row_matched', surface, concept='us-gaap:AllocatedShareBasedCompensationExpense')) == 4
+        assert len(find(res, 'cell_matched', surface, concept='us-gaap:AllocatedShareBasedCompensationExpense')) == 16
+        for dims, page_value in ((cost, 58.0), (general, 7114.0)):
+            [cell] = find(res, 'cell_matched', surface, concept='us-gaap:AllocatedShareBasedCompensationExpense',
+                          dimensions=dims, period_key=GOODRX_Q3_2026)
+            assert (cell.page_value, cell.library_value) == (page_value, page_value * 1000)
+    [row] = find(res, 'row_matched', 'dataframe', dimensions=cost)
+    assert row.library_label == 'Cost of revenue, exclusive of depreciation and amortization presented separately below'
+
+
+def test_typed_member_is_recovered_from_the_filed_values_never_guessed():
+    """A typed value the library rewrote is looked up among the axis's filed values; one the
+    library kept as filed, or one no filed value explains, is returned unchanged."""
+    filed = {'us-gaap:CostOfRevenue', 'Series_A', 'abc:X', 'abc_X'}
+    assert sf._typed_as_filed(filed, 'us-gaap_CostOfRevenue') == 'us-gaap:CostOfRevenue'
+    assert sf._typed_as_filed(filed, 'Series_A') == 'Series_A'      # filed as written, not Series:A
+    assert sf._typed_as_filed(filed, 'abc_X') == 'abc_X'            # filed as written wins
+    assert sf._typed_as_filed(filed, 'other_Y') == 'other_Y'        # no filed value rewrites to it
+    assert sf._typed_as_filed({'a:X_Y', 'a_X:Y'}, 'a_X_Y') == 'a_X_Y'  # two filed values could: not guessed
+    assert sf._typed_as_filed((), 'us-gaap_CostOfRevenue') == 'us-gaap_CostOfRevenue'
+
+
 def test_collapsed_arcs_count_only_references_the_library_tree_left_out():
     """Arcs filed beyond the parent node's references count; a parent outside the tree, or a
     concept the parent never references, counts nothing."""

@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!--XBRL Document Created with the Workiva Platform--><!--Copyright 2026 Workiva--><!--r:019ff2da-9abd-768b-ac86-2855192b4507,g:9b5a48b7-7f7f-44e2-8e9c-742435831fe0--><link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xbrldt="http://xbrl.org/2005/xbrldt" xsi:schemaLocation="http://www.xbrl.org/2003/linkbase http://www.xbrl.org/2003/xbrl-linkbase-2003-12-31.xsd">
+  <link:arcroleRef arcroleURI="http://xbrl.org/int/dim/arcrole/all" xlink:type="simple" xlink:href="http://www.xbrl.org/2005/xbrldt-2005.xsd#all"/>
+  <link:arcroleRef arcroleURI="http://xbrl.org/int/dim/arcrole/hypercube-dimension" xlink:type="simple" xlink:href="http://www.xbrl.org/2005/xbrldt-2005.xsd#hypercube-dimension"/>
+  <link:arcroleRef arcroleURI="http://xbrl.org/int/dim/arcrole/dimension-default" xlink:type="simple" xlink:href="http://www.xbrl.org/2005/xbrldt-2005.xsd#dimension-default"/>
+  <link:arcroleRef arcroleURI="http://xbrl.org/int/dim/arcrole/dimension-domain" xlink:type="simple" xlink:href="http://www.xbrl.org/2005/xbrldt-2005.xsd#dimension-domain"/>
+  <link:arcroleRef arcroleURI="http://xbrl.org/int/dim/arcrole/domain-member" xlink:type="simple" xlink:href="http://www.xbrl.org/2005/xbrldt-2005.xsd#domain-member"/>
+  <link:roleRef roleURI="http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnauditedParenthetical" xlink:type="simple" xlink:href="gdrx-20260930.xsd#CondensedConsolidatedStatementsofOperationsUnauditedParenthetical"/>
+  <link:definitionLink xlink:role="http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnauditedParenthetical" xlink:type="extended">
+    <link:loc xlink:type="locator" xlink:label="loc_us-gaap_StatementLineItems_019ff2da-9b92-77a0-8c37-479fdcd62252" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_StatementLineItems"/>
+    <link:loc xlink:type="locator" xlink:label="loc_us-gaap_StatementTable_019ff2da-9b92-753f-9d78-3e8571c5514f" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_StatementTable"/>
+    <link:definitionArc xlink:arcrole="http://xbrl.org/int/dim/arcrole/all" xlink:from="loc_us-gaap_StatementLineItems_019ff2da-9b92-77a0-8c37-479fdcd62252" xlink:to="loc_us-gaap_StatementTable_019ff2da-9b92-753f-9d78-3e8571c5514f" xlink:type="arc" order="1" xbrldt:closed="true" xbrldt:contextElement="segment"/>
+    <link:loc xlink:type="locator" xlink:label="loc_us-gaap_StatementOfIncomeLocationBalanceAxis_019ff2da-9b92-798a-a449-8b196daeb789" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_StatementOfIncomeLocationBalanceAxis"/>
+    <link:definitionArc xlink:arcrole="http://xbrl.org/int/dim/arcrole/hypercube-dimension" xlink:from="loc_us-gaap_StatementTable_019ff2da-9b92-753f-9d78-3e8571c5514f" xlink:to="loc_us-gaap_StatementOfIncomeLocationBalanceAxis_019ff2da-9b92-798a-a449-8b196daeb789" xlink:type="arc" order="1"/>
+    <link:loc xlink:type="locator" xlink:label="loc_us-gaap_AllocatedShareBasedCompensationExpense_019ff2da-9b92-7fbf-ae03-128827947163" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_AllocatedShareBasedCompensationExpense"/>
+    <link:definitionArc xlink:arcrole="http://xbrl.org/int/dim/arcrole/domain-member" xlink:from="loc_us-gaap_StatementLineItems_019ff2da-9b92-77a0-8c37-479fdcd62252" xlink:to="loc_us-gaap_AllocatedShareBasedCompensationExpense_019ff2da-9b92-7fbf-ae03-128827947163" xlink:type="arc" order="0"/>
+  </link:definitionLink>
+  </link:linkbase>

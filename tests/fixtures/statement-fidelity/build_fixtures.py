@@ -50,6 +50,8 @@ CASES = {
     '0001477932-25-008029': 'http://scientist.com/role/CondensedConsolidatedStatementOfStockholdersEquityUnaudited',
     # Repeated arcs to one concept the library presents once (GH #825).
     '0001437749-26-001184': 'http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity',
+    # Members of a typed axis whose values are QNames, which the library writes with '_' (GH #1761).
+    '0001809519-26-000230': 'http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnauditedParenthetical',
 }
 # Further roles whose statements are kept (without their pages) so that the typed getters
 # resolve offline as they do live: without BHE's comprehensive income statement,
@@ -64,6 +66,7 @@ EXTRA_ROLES = {
         'http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited',
         'http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows',
     ],
+    '0001809519-26-000230': ['http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited'],
 }
 XLINK = 'http://www.w3.org/1999/xlink'
 LINK = 'http://www.xbrl.org/2003/linkbase'
