@@ -10,7 +10,7 @@ name: Fidelity sweep
 
 on:
   schedule:
-    - cron: '0 9 * * 3'   # Wednesdays 09:00 UTC
+    - cron: '17 9 * * 3'  # Wednesdays 09:17 UTC; off the hour, when GitHub delays or drops scheduled runs
   workflow_dispatch:
     inputs:
       days:
