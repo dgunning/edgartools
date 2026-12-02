@@ -132,7 +132,15 @@ def value_members(pf: PeriodFacts, members: List[str], total: Optional[float],
     for f in seg_facts:
         by_member.setdefault(f.segment, {}).setdefault(f.signature, f.value)
 
-    # Subsegment children (JNJ): facts on segment + SubsegmentsAxis, otherwise acceptable.
+    _collect_subsegments(by_member, out)
+    _value_on_basis(by_member, out)
+    _value_by_splits(pf, by_member, out, total, close)
+    out.unvalued = [m for m, sigs in by_member.items() if sigs and m not in out.amounts]
+    return out
+
+
+def _collect_subsegments(by_member: Dict[str, Dict[Signature, float]], out: MemberValues) -> None:
+    """Subsegment children (JNJ): facts on segment + SubsegmentsAxis, otherwise acceptable."""
     for m, sigs in by_member.items():
         for sig, v in sigs.items():
             sub = dict(sig).get(SUBSEGMENT_AXIS)
@@ -142,7 +150,10 @@ def value_members(pf: PeriodFacts, members: List[str], total: Optional[float],
             if out.acceptable(rest):
                 out.subsegments.setdefault(m, {}).setdefault(sub, v)
 
-    # The basis: the acceptable signature shared by the most members.
+
+def _value_on_basis(by_member: Dict[str, Dict[Signature, float]], out: MemberValues) -> None:
+    """Value members on the basis (the acceptable signature shared by the most members), or
+    else on their shortest acceptable signature, recorded as a mixed basis."""
     counts: Dict[Signature, int] = {}
     for sigs in by_member.values():
         for sig in sigs:
@@ -162,21 +173,34 @@ def value_members(pf: PeriodFacts, members: List[str], total: Optional[float],
             out.amounts[m] = sigs[alternatives[0]]
             out.methods[m] = f"mixed basis: {describe_signature(alternatives[0])}"
 
-    # Members with no acceptable signature: sum over one extra axis whose members split it.
+
+def _split_parts(sigs: Dict[Signature, float], out: MemberValues) -> Optional[Tuple[str, Dict[str, float]]]:
+    """The extra axis, and its parts, that best splits a member with no acceptable signature:
+    signatures that differ from an acceptable one by exactly one member of one axis."""
+    groups: Dict[Tuple[str, Signature], Dict[str, float]] = {}
+    for sig, v in sigs.items():
+        extra = [p for p in sig if not out.acceptable(frozenset([p]))]
+        if len(extra) != 1 or extra[0][0] in (CONSOLIDATION_AXIS, SUBSEGMENT_AXIS):
+            continue
+        shape = frozenset(p for p in sig if p != extra[0])
+        groups.setdefault((extra[0][0], shape), {}).setdefault(extra[0][1], v)
+    if not groups:
+        return None
+    (axis, _shape), parts = max(groups.items(), key=lambda kv: (len(kv[1]), -len(kv[0][1])))
+    return axis, parts
+
+
+def _value_by_splits(pf: PeriodFacts, by_member: Dict[str, Dict[Signature, float]], out: MemberValues,
+                     total: Optional[float], close: Callable[[float, float, int], bool]) -> None:
+    """Members with no acceptable signature: sum over one extra axis whose members split it."""
     rejected_axes = set()
     for m, sigs in by_member.items():
         if m in out.amounts or not sigs:
             continue
-        groups: Dict[Tuple[str, Signature], Dict[str, float]] = {}
-        for sig, v in sigs.items():
-            extra = [p for p in sig if not out.acceptable(frozenset([p]))]
-            if len(extra) != 1 or extra[0][0] in (CONSOLIDATION_AXIS, SUBSEGMENT_AXIS):
-                continue
-            shape = frozenset(p for p in sig if p != extra[0])
-            groups.setdefault((extra[0][0], shape), {}).setdefault(extra[0][1], v)
-        if not groups:
+        found = _split_parts(sigs, out)
+        if found is None:
             continue
-        (axis, shape), parts = max(groups.items(), key=lambda kv: (len(kv[1]), -len(kv[0][1])))
+        axis, parts = found
         if len(parts) < 2 or axis in rejected_axes:
             continue
         if not _is_split(pf, axis, out, total, close):
@@ -190,9 +214,6 @@ def value_members(pf: PeriodFacts, members: List[str], total: Optional[float],
                           + (f", {dropped} alias dropped)" if dropped else ")"))
         out.split_axis = axis
         out.split_valued.append(m)
-
-    out.unvalued = [m for m, sigs in by_member.items() if sigs and m not in out.amounts]
-    return out
 
 
 def _dedupe_aliases(parts: Dict[str, float]) -> Tuple[Dict[str, float], int]:

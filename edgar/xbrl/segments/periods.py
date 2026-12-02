@@ -118,53 +118,14 @@ def reporting_periods(concept_facts: pd.DataFrame, consolidated: pd.DataFrame,
     reconciliation target. A concept with no consolidated fact falls back to the periods for
     which at least half of the segment members have a value.
     """
-    source = consolidated if len(consolidated) else segment_facts
-    if source.empty:
-        return {"default": [], "ytd": [], "all": []}
-    frame = source[["period_type", "period_start", "period_end", "period_instant"]].drop_duplicates()
-
-    if not len(consolidated):
-        member_col = "_segment_member"
-        counts = segment_facts.groupby(["period_start", "period_end", "period_instant"],
-                                       dropna=False)[member_col].nunique()
-        if counts.empty:
-            return {"default": [], "ytd": [], "all": []}
-        threshold = max(1, counts.max() / 2)
-        keep = set(counts[counts >= threshold].index)
-        frame = frame[[(s, e, i) in keep for s, e, i in
-                       zip(frame.period_start, frame.period_end, frame.period_instant, strict=True)]]
-
-    # Only periods that also carry segment facts can have a column.
-    seg_keys = set(zip(segment_facts.period_start.fillna(""), segment_facts.period_end.fillna(""),
-                       segment_facts.period_instant.fillna(""), strict=True))
-    durations, instants = [], []
-    for row in frame.itertuples(index=False):
-        if (row.period_start if isinstance(row.period_start, str) else "",
-                row.period_end if isinstance(row.period_end, str) else "",
-                row.period_instant if isinstance(row.period_instant, str) else "") not in seg_keys:
-            continue
-        if row.period_type == "instant" or (isinstance(row.period_instant, str) and row.period_instant):
-            end = _as_date(row.period_instant)
-            if end and (doc.end is None or end <= doc.end):
-                instants.append(end)
-        else:
-            start, end = _as_date(row.period_start), _as_date(row.period_end)
-            if start and end and (doc.end is None or end <= doc.end):
-                durations.append((start, end))
-
     result: Dict[str, List[ReportingPeriod]] = {"default": [], "ytd": [], "all": []}
+    frame = _candidate_periods(consolidated, segment_facts)
+    if frame is None:
+        return result
+    durations, instants = _period_dates(frame, segment_facts, doc)
     if durations:
-        groups = _group_durations([(e - s).days for s, e in durations])
-        if doc.is_annual:
-            kinds = {d: ("annual" if gi == len(groups) - 1 else "duration")
-                     for gi, g in enumerate(groups) for d in g}
-            default_kind, ytd_kind = "annual", None
-        else:
-            kinds = {}
-            for gi, g in enumerate(groups):
-                kind = "quarter" if gi == 0 else ("ytd" if gi == len(groups) - 1 else "duration")
-                kinds.update({d: kind for d in g})
-            default_kind, ytd_kind = "quarter", "ytd"
+        kinds, default_kind, ytd_kind = _duration_kinds(
+            _group_durations([(e - s).days for s, e in durations]), doc.is_annual)
         for s, e in sorted(set(durations), key=lambda p: (p[1], p[0]), reverse=True):
             kind = kinds[(e - s).days]
             column = e.isoformat()
@@ -183,3 +144,66 @@ def reporting_periods(concept_facts: pd.DataFrame, consolidated: pd.DataFrame,
         result["all"].append(period)
         result["default"].append(period)
     return result
+
+
+def _candidate_periods(consolidated: pd.DataFrame,
+                       segment_facts: pd.DataFrame) -> Optional[pd.DataFrame]:
+    """Distinct periods of the consolidated facts, or, without any, the periods for which at
+    least half of the segment members have a value. None when there are none."""
+    source = consolidated if len(consolidated) else segment_facts
+    if source.empty:
+        return None
+    frame = source[["period_type", "period_start", "period_end", "period_instant"]].drop_duplicates()
+    if len(consolidated):
+        return frame
+    counts = segment_facts.groupby(["period_start", "period_end", "period_instant"],
+                                   dropna=False)["_segment_member"].nunique()
+    if counts.empty:
+        return None
+    threshold = max(1, counts.max() / 2)
+    keep = set(counts[counts >= threshold].index)
+    return frame[[(s, e, i) in keep for s, e, i in
+                  zip(frame.period_start, frame.period_end, frame.period_instant, strict=True)]]
+
+
+def _str_or_empty(value) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _period_dates(frame: pd.DataFrame, segment_facts: pd.DataFrame, doc: DocumentContext):
+    """(durations as (start, end), instants) that carry segment facts and end by the document
+    period end."""
+    # Only periods that also carry segment facts can have a column.
+    seg_keys = set(zip(segment_facts.period_start.fillna(""), segment_facts.period_end.fillna(""),
+                       segment_facts.period_instant.fillna(""), strict=True))
+    durations, instants = [], []
+    for row in frame.itertuples(index=False):
+        if (_str_or_empty(row.period_start), _str_or_empty(row.period_end),
+                _str_or_empty(row.period_instant)) not in seg_keys:
+            continue
+        if row.period_type == "instant" or _str_or_empty(row.period_instant):
+            end = _as_date(row.period_instant)
+            if end and (doc.end is None or end <= doc.end):
+                instants.append(end)
+        else:
+            start, end = _as_date(row.period_start), _as_date(row.period_end)
+            if start and end and (doc.end is None or end <= doc.end):
+                durations.append((start, end))
+    return durations, instants
+
+
+def _duration_kinds(groups, is_annual: bool):
+    """(kind per duration in days, the default kind, the year-to-date kind or None).
+
+    Groups are ordered shortest first. A 10-K's longest group is annual; a 10-Q's shortest is
+    the quarter and its longest the year to date.
+    """
+    last = len(groups) - 1
+    if is_annual:
+        kinds = {d: ("annual" if gi == last else "duration") for gi, g in enumerate(groups) for d in g}
+        return kinds, "annual", None
+    kinds = {}
+    for gi, g in enumerate(groups):
+        kind = "quarter" if gi == 0 else ("ytd" if gi == last else "duration")
+        kinds.update({d: kind for d in g})
+    return kinds, "quarter", "ytd"

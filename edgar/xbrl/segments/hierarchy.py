@@ -79,13 +79,13 @@ def classify_tops(tree: Dict[str, Optional[str]], mv: MemberValues, order: List[
         return p
 
     # Members under a standard reconciling member (detail of "all other") are not rows.
-    for m in order:
-        if m not in vals:
-            continue
-        p = valued_parent(m)
+    valued = [m for m in order if m in vals]
+    parents = {m: valued_parent(m) for m in valued}
+    for m in valued:
+        p = parents[m]
         if p is not None and p not in STANDARD_RECONCILING_MEMBERS:
             out.children.setdefault(p, []).append(m)
-    tops = [m for m in order if m in vals and valued_parent(m) is None]
+    tops = [m for m in valued if parents[m] is None]
     has_kids = {m for m in tops if out.children.get(m) or mv.subsegments.get(m)}
 
     for m in tops:
@@ -100,31 +100,44 @@ def classify_tops(tree: Dict[str, Optional[str]], mv: MemberValues, order: List[
         out.split_only = [m for m in plain if m in mv.split_valued]
         plain = direct
 
-    # Aliases: a childless top with the same non-zero value as a parent or an earlier top.
+    kept = _drop_aliases(plain, has_kids, vals, out.aliases)
+    out.segments = _drop_subtotals(kept, has_kids, vals, close, out.subtotals)
+    return out
+
+
+def _drop_aliases(plain: List[str], has_kids: set, vals: Dict[str, float],
+                  aliases: Dict[str, str]) -> List[str]:
+    """Drop a childless top with the same non-zero value as a parent or an earlier top,
+    recording it in `aliases`; return the tops kept."""
     kept: List[str] = []
     for m in plain:
         if m not in has_kids and vals[m] != 0:
             twin = next((o for o in plain if o != m and vals[o] == vals[m]
                          and (o in has_kids or (o in kept))), None)
             if twin is not None:
-                out.aliases[m] = twin
+                aliases[m] = twin
                 continue
         kept.append(m)
+    return kept
 
-    # Value subtotals: a childless top equal to the sum of two or more other tops.
+
+def _drop_subtotals(kept: List[str], has_kids: set, vals: Dict[str, float],
+                    close: Callable[[float, float, int], bool],
+                    subtotals: Dict[str, List[str]]) -> List[str]:
+    """Drop a childless top equal to the sum of two or more other tops, recording it in
+    `subtotals`; return the remaining tops."""
     final: List[str] = []
     for m in kept:
         if m in has_kids:
             final.append(m)
             continue
-        others = [o for o in kept if o != m and o not in out.subtotals][:_MAX_SUBTOTAL_CANDIDATES]
+        others = [o for o in kept if o != m and o not in subtotals][:_MAX_SUBTOTAL_CANDIDATES]
         parts = _sum_of(others, vals, vals[m], close)
         if parts:
-            out.subtotals[m] = parts
+            subtotals[m] = parts
         else:
             final.append(m)
-    out.segments = final
-    return out
+    return final
 
 
 def _sum_of(others: List[str], vals: Dict[str, float], target: float,

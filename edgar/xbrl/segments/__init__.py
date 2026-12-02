@@ -222,12 +222,35 @@ def _method(mv, m: str) -> str:
 
 
 def _period_rows_and_reconciliation(pf, mv, tree, order, total, tol, p, labels, warnings):
-    vals = mv.amounts
     tops = classify_tops(tree, mv, order, tol)
 
     def warn(message: str) -> None:
         warnings.append((p.label, message))
 
+    _warn_dropped(tops, mv, labels, warn)
+    base = sum(mv.amounts[m] for m in tops.segments)
+    candidates = top_candidates(pf, mv, tops.reconciling)
+    status, residual, used = _reconcile_top(base, len(tops.segments), total, candidates, tol)
+
+    emitter = _RowEmitter(pf, mv, tops, labels, tol, warn,
+                          remaining=[c for c in candidates if c not in used])
+    for m in tops.segments:
+        emitter.emit(m, None, 0)
+    rows = emitter.rows
+    for c in used:
+        rows.append(_row(("rec", c.member, None, c.source), labels.member(c.member), c.member, None,
+                         0, "reconciling", c.source, c.value))
+    if status == "unexplained":
+        rows.append(_row(("unexplained",), "Unexplained difference", None, None, 0, "unexplained",
+                         "consolidated total less segments", total - base))
+    rec = Reconciliation(period=p.column, status=status, consolidated=total, segment_sum=base,
+                         rows_used=tuple(c.member for c in used),
+                         residual=residual, tolerance=tol.allowed(len(tops.segments) + len(used)))
+    return rows, rec
+
+
+def _warn_dropped(tops, mv, labels, warn) -> None:
+    """Say which members were left out of the rows, or valued differently, and why."""
     for alias_, twin in tops.aliases.items():
         a, b = labels.member(alias_), labels.member(twin)
         if a == b:
@@ -248,72 +271,63 @@ def _period_rows_and_reconciliation(pf, mv, tree, order, total, tol, p, labels, 
     if unvalued:
         warn(f"no comparable value for {', '.join(labels.member(m) for m in unvalued)}")
 
-    # Top-level reconciliation.
-    base = sum(vals[m] for m in tops.segments)
-    candidates = top_candidates(pf, mv, tops.reconciling)
-    used: List[Candidate] = []
+
+def _reconcile_top(base, n_segments, total, candidates, tol):
+    """(status, residual, reconciling rows used) for the top level against the total."""
     if total is None:
-        status, residual = "not_checkable", None
-    else:
-        found, residual = search(base, len(tops.segments), total, candidates, tol)
-        if found is None:
-            status = "unexplained"
-        else:
-            used = found
-            status = "tie_with_reconciling" if used else "tie"
-    remaining = [c for c in candidates if c not in used]
+        return "not_checkable", None, []
+    found, residual = search(base, n_segments, total, candidates, tol)
+    if found is None:
+        return "unexplained", residual, []
+    return ("tie_with_reconciling" if found else "tie"), residual, found
 
-    rows: list = []
 
-    def emit(m: str, parent: Optional[str], level: int) -> None:
-        kids = tops.children.get(m) or []
-        subs = mv.subsegments.get(m, {}) if not kids else {}
+class _RowEmitter:
+    """Emits a segment's row and, when its parts add up to it, the rows beneath it."""
+
+    def __init__(self, pf, mv, tops, labels, tol, warn, remaining: List[Candidate]):
+        self.pf, self.mv, self.tops, self.labels, self.tol, self.warn = pf, mv, tops, labels, tol, warn
+        self.remaining = remaining   # top-level candidates not used there; a parent may claim them
+        self.rows: list = []
+
+    def emit(self, m: str, parent: Optional[str], level: int) -> None:
+        vals = self.mv.amounts
+        kids = self.tops.children.get(m) or []
+        subs = self.mv.subsegments.get(m, {}) if not kids else {}
         child_vals = {k: vals[k] for k in kids} if kids else dict(subs)
-        nested: List[Candidate] = []
-        accepted = False
-        if child_vals:
-            base_c = sum(child_vals.values())
-            if tol(base_c, vals[m], len(child_vals)):
-                accepted = True
-            else:
-                pool = parent_candidates(pf, mv, m) + [c for c in remaining if c not in nested]
-                found_c, gap = search(base_c, len(child_vals), vals[m], pool, tol)
-                if found_c is not None:
-                    accepted, nested = True, found_c
-                    for c in found_c:
-                        if c in remaining:
-                            remaining.remove(c)
-                else:
-                    warn(f"the parts of {labels.member(m)} do not add up to it; "
-                         f"shown without its parts")
+        accepted, nested = self._parts_add_up(m, child_vals)
         role = "subtotal" if accepted else "segment"
-        rows.append(_row(("seg", m, parent), labels.member(m), m, parent, level, role,
-                         _method(mv, m), vals[m]))
+        self.rows.append(_row(("seg", m, parent), self.labels.member(m), m, parent, level, role,
+                              _method(self.mv, m), vals[m]))
         if not accepted:
             return
-        if kids:
-            for k in kids:
-                emit(k, m, level + 1)
-        else:
-            for k, v in subs.items():
-                rows.append(_row(("seg", k, m), labels.member(k), k, m, level + 1, "segment",
-                                 "subsegment axis", v))
+        for k in kids:
+            self.emit(k, m, level + 1)
+        for k, v in subs.items():
+            self.rows.append(_row(("seg", k, m), self.labels.member(k), k, m, level + 1, "segment",
+                                  "subsegment axis", v))
         for c in nested:
-            rows.append(_row(("rec", c.member, m, c.source), labels.member(c.member), c.member, m,
-                             level + 1, "reconciling", c.source, c.value))
+            self.rows.append(_row(("rec", c.member, m, c.source), self.labels.member(c.member),
+                                  c.member, m, level + 1, "reconciling", c.source, c.value))
 
-    for m in tops.segments:
-        emit(m, None, 0)
-    for c in used:
-        rows.append(_row(("rec", c.member, None, c.source), labels.member(c.member), c.member, None,
-                         0, "reconciling", c.source, c.value))
-    if status == "unexplained":
-        rows.append(_row(("unexplained",), "Unexplained difference", None, None, 0, "unexplained",
-                         "consolidated total less segments", total - base))
-    rec = Reconciliation(period=p.column, status=status, consolidated=total, segment_sum=base,
-                         rows_used=tuple(c.member for c in used),
-                         residual=residual, tolerance=tol.allowed(len(tops.segments) + len(used)))
-    return rows, rec
+    def _parts_add_up(self, m: str, child_vals: Dict[str, float]) -> Tuple[bool, List[Candidate]]:
+        """Whether m's parts add up to it, and the reconciling rows needed to make them."""
+        if not child_vals:
+            return False, []
+        target = self.mv.amounts[m]
+        base = sum(child_vals.values())
+        if self.tol(base, target, len(child_vals)):
+            return True, []
+        pool = parent_candidates(self.pf, self.mv, m) + list(self.remaining)
+        found, _gap = search(base, len(child_vals), target, pool, self.tol)
+        if found is None:
+            self.warn(f"the parts of {self.labels.member(m)} do not add up to it; "
+                      f"shown without its parts")
+            return False, []
+        for c in found:
+            if c in self.remaining:
+                self.remaining.remove(c)
+        return True, found
 
 
 def _group_warnings(warnings, period_labels) -> Tuple[str, ...]:
