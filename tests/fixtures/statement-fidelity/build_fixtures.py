@@ -48,6 +48,8 @@ CASES = {
     # Statements of equity (edgartools-auvk1.22): member columns, period blocks in rows.
     '0001437749-23-006914': 'http://www.ricebrantech.com/20221231/role/statement-consolidated-statements-of-changes-in-shareholders-equity',
     '0001477932-25-008029': 'http://scientist.com/role/CondensedConsolidatedStatementOfStockholdersEquityUnaudited',
+    # Repeated arcs to one concept the library presents once (GH #825, edgartools-auvk1.23).
+    '0001437749-26-001184': 'http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity',
 }
 # Further roles whose statements are kept (without their pages) so that the typed getters
 # resolve offline as they do live: without BHE's comprehensive income statement,
@@ -56,6 +58,12 @@ CASES = {
 EXTRA_ROLES = {
     '0001081316-24-000016': ['http://www.brkenergy.com/role/ConsolidatedStatementsofComprehensiveIncomeUnaudited'],
     '0001298946-24-000052': ['http://www.drhc.com/role/CONSOLIDATEDBALANCESHEETS'],
+    '0001437749-26-001184': [
+        'http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited',
+        'http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited',
+        'http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited',
+        'http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows',
+    ],
 }
 XLINK = 'http://www.w3.org/1999/xlink'
 LINK = 'http://www.xbrl.org/2003/linkbase'
