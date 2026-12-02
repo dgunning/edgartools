@@ -48,7 +48,7 @@ CASES = {
     # Statements of equity (edgartools-auvk1.22): member columns, period blocks in rows.
     '0001437749-23-006914': 'http://www.ricebrantech.com/20221231/role/statement-consolidated-statements-of-changes-in-shareholders-equity',
     '0001477932-25-008029': 'http://scientist.com/role/CondensedConsolidatedStatementOfStockholdersEquityUnaudited',
-    # Repeated arcs to one concept the library presents once (GH #825, edgartools-auvk1.23).
+    # Repeated arcs to one concept the library presents once (GH #825).
     '0001437749-26-001184': 'http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity',
 }
 # Further roles whose statements are kept (without their pages) so that the typed getters

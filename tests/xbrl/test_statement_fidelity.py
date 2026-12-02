@@ -109,8 +109,8 @@ def test_entergy_second_arc_to_a_concept_is_a_collapsed_repeat():
     """Entergy 10-Q (0000065984-24-000112), cash flows: the page shows
     PaymentsForProceedsFromOtherInvestingActivities twice in every entity's
     section, through two presentation arcs (negatedLabel, terseLabel); the
-    library presents the concept once by design (GH #825). Until
-    edgartools-auvk1.23 this was row_dropped."""
+    library presents the concept once by design (GH #825). The check used to
+    report the second row as row_dropped."""
     res = results(ENTERGY)
     for surface in ('dataframe', 'rendered'):
         repeats = find(res, 'repeat_arc_collapsed', surface, concept=OTHER_INVESTING)
@@ -826,8 +826,8 @@ def test_park_equity_rows_repeated_through_arcs_are_collapsed_repeats():
     """Park Aerospace 10-Q (0001437749-26-001184), R6 Shareholders' Equity: each quarter's
     block prints Net earnings twice (label, verboseLabel arcs) and Cash dividends twice
     (negatedLabel, label), in thousands. The library presents each concept once (GH #825):
-    the first page row is compared, the second is repeat_arc_collapsed. Until
-    edgartools-auvk1.23 the page's 24 repeated rows were row_dropped."""
+    the first page row is compared, the second is repeat_arc_collapsed. The check
+    used to report the page's 24 repeated rows as row_dropped."""
     res = results(PARK)
     for surface in ('dataframe', 'rendered'):
         assert not res.of_kind('row_dropped', surface)
