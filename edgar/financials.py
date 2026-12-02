@@ -325,6 +325,41 @@ class Financials:
             return None
         return self.xb.statements.cover_page()
 
+    def breakdown(self, concept: str = "Revenue", by: str = "segment", period: Optional[str] = None):
+        """Break a concept down by reportable segment, reconciled to the consolidated total.
+
+        Args:
+            concept: 'Revenue' (the first revenue concept the filing tags by segment) or a
+                QName such as 'us-gaap:Revenues'.
+            by: 'segment' (or its axis QName, 'us-gaap:StatementBusinessSegmentsAxis').
+            period: None for every reporting period (fiscal years of a 10-K, quarters of a
+                10-Q), 'YTD' for a 10-Q's year-to-date, or one period such as 'FY2025'.
+
+        Returns:
+            Breakdown: rows for segments, subtotals, reconciling items and any unexplained
+            gap, one column per period. Its level-0 rows add up to `total()`.
+
+        Raises:
+            SegmentDataNotFoundError: the filing tags no segment facts for the concept.
+            ValidationError: an unknown `by=` or `period=`.
+
+        Example (UnitedHealth FY2025 10-K, 0000731766-26-000062):
+            bd = fin.breakdown("Revenue", by="segment")
+            consolidated = bd.total("FY2025")             # 447,567,000,000
+            rows = bd.to_dataframe()                       # every row, segments to reconciling
+            segments = bd.to_dataframe(roles="segment")    # reportable segments only
+            status = bd.reconciliation["2025-12-31"].status   # 'tie_with_reconciling'
+        """
+        from edgar.exceptions import SegmentDataNotFoundError
+        from edgar.xbrl.segments import breakdown as _breakdown
+        if self.xb is None:
+            raise SegmentDataNotFoundError(filing=self._accession, reason="the filing has no XBRL")
+        filing = None
+        if self._accession:
+            from edgar.xbrl.segments.periods import document_context
+            filing = f"{document_context(self.xb).describe()} ({self._accession})"
+        return _breakdown(self.xb, concept, by=by, period=period, filing=filing)
+
     # Standardized Financial Data Accessor Methods
     # These methods provide easy access to common financial metrics
     # using standardized labels across different companies

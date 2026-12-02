@@ -1,0 +1,6 @@
+ticker=UNH
+accession=0000731766-26-000062
+form=10-K
+filing_date=2026-03-02
+cik=731766
+company=UNITEDHEALTH GROUP INC

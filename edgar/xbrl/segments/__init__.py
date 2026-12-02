@@ -1,0 +1,375 @@
+"""Segment and breakdown engine: a concept broken down by reportable segment, reconciled.
+
+    from edgar.xbrl.segments import breakdown
+    bd = breakdown(xbrl, "Revenue", by="segment")
+
+The engine is a pure function of one filing's `XBRL` object. `Financials.breakdown()` is the
+user-facing wrapper. Design: edgar/xbrl/design/segments-breakdown-design.md.
+"""
+from __future__ import annotations
+
+import re
+from typing import Dict, List, Optional, Tuple
+
+import pandas as pd
+
+from edgar.exceptions import SegmentDataNotFoundError, ValidationError
+from edgar.xbrl.core import element_catalog_key
+from edgar.xbrl.segments.axes import SEGMENT_AXIS, axis_from_column, dim_column, local_name, resolve_axis
+from edgar.xbrl.segments.discovery import REVENUE_FAMILY, resolve_concept, segment_role
+from edgar.xbrl.segments.hierarchy import classify_tops, member_tree
+from edgar.xbrl.segments.models import Breakdown, BreakdownRow, Reconciliation, _frozen
+from edgar.xbrl.segments.periods import ReportingPeriod, document_context, reporting_periods
+from edgar.xbrl.segments.reconcile import Candidate, Tolerance, parent_candidates, search, top_candidates
+from edgar.xbrl.segments.values import PeriodFacts, describe_signature, value_members
+
+__all__ = ["breakdown", "Breakdown", "BreakdownRow", "Reconciliation", "SegmentDataNotFoundError"]
+
+_LABEL_ROLES = ("http://www.xbrl.org/2003/role/terseLabel",
+                "http://www.xbrl.org/2003/role/label",
+                "http://www.xbrl.org/2003/role/verboseLabel")
+
+
+def breakdown(xbrl, concept: str = "Revenue", by="segment", period: Optional[str] = None,
+              *, filing: Optional[str] = None) -> Breakdown:
+    """Break a concept down by reportable segment for every reporting period of a filing.
+
+    Args:
+        xbrl: the filing's XBRL object.
+        concept: a QName such as 'us-gaap:Revenues', or 'Revenue' for the first revenue
+            concept the filing tags by segment.
+        by: 'segment' or its axis QName 'us-gaap:StatementBusinessSegmentsAxis'.
+        period: None for every reporting period (the fiscal years of a 10-K, the quarters
+            of a 10-Q); 'YTD' for a 10-Q's year-to-date periods; or one period as a label
+            ('FY2025'), a period key or an end date.
+        filing: how to name the filing in errors; defaults to the entity and period.
+
+    Raises:
+        ValidationError: unknown `by=` or `period=`.
+        SegmentDataNotFoundError: the filing tags no segment facts for the concept.
+    """
+    doc = document_context(xbrl)
+    filing_name = filing or doc.describe()
+    frame = xbrl.facts.query().with_dimensions().to_dataframe()
+    dim_cols = [c for c in frame.columns if c.startswith("dim_")]
+    axis, alias = resolve_axis(by, [axis_from_column(c) for c in dim_cols])
+    seg_col = dim_column(axis)
+    if frame.empty:
+        raise SegmentDataNotFoundError(filing=filing_name, reason="the filing has no XBRL facts")
+    ndims = frame[dim_cols].notna().sum(axis=1) if dim_cols else pd.Series(0, index=frame.index)
+
+    qname, note = resolve_concept(frame, concept, seg_col, ndims, xbrl=xbrl, axis=axis)
+    if qname is None:
+        revenue = frame[frame.concept.isin(REVENUE_FAMILY)]
+        views = sorted({axis_from_column(c) for c in dim_cols if revenue[c].notna().any()})
+        raise SegmentDataNotFoundError(
+            filing=filing_name, views=views,
+            reason=f"no revenue concept is tagged on the segment axis ({SEGMENT_AXIS}) "
+                   f"with a consolidated total")
+    numeric = frame.numeric_value.notna()
+    cf = frame[(frame.concept == qname) & numeric]
+    if cf.empty:
+        raise SegmentDataNotFoundError(filing=filing_name,
+                                       reason=f"{qname} has no numeric facts in this filing")
+    if seg_col not in cf or cf[seg_col].isna().all():
+        views = sorted({axis_from_column(c) for c in dim_cols if cf[c].notna().any()})
+        raise SegmentDataNotFoundError(
+            filing=filing_name, views=views,
+            reason=f"{qname} is not tagged on the segment axis ({SEGMENT_AXIS})")
+
+    cf = cf.copy()
+    cf["_ndims"] = ndims.loc[cf.index]
+    consolidated = cf[cf._ndims == 0]
+    seg_facts = cf[cf[seg_col].notna()].copy()
+    seg_facts["_segment_member"] = seg_facts[seg_col]
+    groups = reporting_periods(cf, consolidated, seg_facts, doc)
+    selected = _select_periods(groups, period, filing_name)
+
+    role = segment_role(xbrl, axis, qname)
+    tree = member_tree(role)
+    order = list(tree) + [m for m in dict.fromkeys(seg_facts[seg_col]) if m not in tree]
+    labels = _Labels(xbrl, frame)
+
+    used_dims = [c for c in dim_cols if cf[c].notna().any()]
+    per_period: List[Tuple[ReportingPeriod, list]] = []
+    reconciliation: Dict[str, Reconciliation] = {}
+    basis: Dict[str, str] = {}
+    warnings: List[Tuple[Optional[str], str]] = [(None, note)] if note else []
+
+    for p in selected:
+        pf = PeriodFacts(_period_rows(cf, p), used_dims)
+        cons = pf.consolidated()
+        total = cons.value if cons is not None else None
+        tol = Tolerance(pf.decimals())
+        mv = value_members(pf, order, total, tol)
+        if not mv.amounts:
+            warnings.append((p.label, "no segment member has a comparable value; period left out"))
+            continue
+        rows, rec = _period_rows_and_reconciliation(pf, mv, tree, order, total, tol, p, labels,
+                                                    warnings)
+        per_period.append((p, rows))
+        reconciliation[p.column] = rec
+        if mv.basis is not None:
+            basis[p.column] = describe_signature(mv.basis)
+        else:
+            basis[p.column] = f"sum over {local_name(mv.split_axis)}" if mv.split_axis else "mixed"
+        for n in mv.notes:
+            warnings.append((p.label, n))
+
+    if not per_period:
+        raise SegmentDataNotFoundError(filing=filing_name,
+                                       reason=f"no reporting period has comparable segment values "
+                                              f"for {qname}")
+    rows = _merge_rows(per_period)
+    columns = tuple(p.column for p, _ in per_period)
+    return Breakdown(
+        concept=qname,
+        concept_label=labels.concept(qname),
+        axis=axis,
+        by=alias,
+        rows=tuple(rows),
+        periods=columns,
+        period_labels=_frozen({p.column: p.label for p, _ in per_period}),
+        period_keys=_frozen({p.column: p.key for p, _ in per_period}),
+        basis=_frozen(basis),
+        reconciliation=_frozen(reconciliation),
+        warnings=_group_warnings(warnings, [p.label for p, _ in per_period]),
+        entity_name=doc.entity_name,
+        document=filing_name,
+    )
+
+
+# ---------------------------------------------------------------------------
+# periods
+# ---------------------------------------------------------------------------
+
+def _select_periods(groups, period, filing_name) -> List[ReportingPeriod]:
+    if period is None:
+        chosen = groups["default"]
+    elif isinstance(period, str) and period.strip().upper() == "YTD":
+        chosen = groups["ytd"]
+        if not chosen:
+            raise SegmentDataNotFoundError(filing=filing_name,
+                                           reason="no year-to-date period carries segment facts")
+    else:
+        text = str(period).strip().lower()
+        ordered = groups["default"] + [p for p in groups["all"] if p not in groups["default"]]
+        chosen = [next((p for p in ordered if text in (p.key.lower(), p.column, p.label.lower())), None)]
+        if chosen[0] is None:
+            available = ", ".join(f"{p.label} ({p.key})" for p in ordered) or "none"
+            raise ValidationError(f"Period {period!r} is not a reporting period of this filing with "
+                                  f"segment facts. Available: {available}",
+                                  parameter="period", invalid_value=period,
+                                  suggestions=[p.label for p in ordered][:5])
+    if not chosen:
+        raise SegmentDataNotFoundError(filing=filing_name,
+                                       reason="no reporting period carries both segment facts and "
+                                              "a period on or before the document period end")
+    return chosen
+
+
+def _period_rows(cf: pd.DataFrame, p: ReportingPeriod) -> pd.DataFrame:
+    if p.kind == "instant":
+        return cf[cf.period_instant == p.end]
+    return cf[(cf.period_start == p.start) & (cf.period_end == p.end)]
+
+
+# ---------------------------------------------------------------------------
+# rows and reconciliation for one period
+# ---------------------------------------------------------------------------
+
+class _Labels:
+    def __init__(self, xbrl, frame: pd.DataFrame):
+        self.xbrl = xbrl
+        self.from_facts: Dict[str, str] = {}
+        if "member" in frame and "dimension_member_label" in frame:
+            pairs = frame[["member", "dimension_member_label"]].dropna().drop_duplicates("member")
+            self.from_facts = {m: lbl for m, lbl in zip(pairs.member, pairs.dimension_member_label, strict=True)
+                               if isinstance(lbl, str) and lbl and lbl != m}
+
+    def _catalog(self, qname: str) -> Optional[str]:
+        element = getattr(self.xbrl, "element_catalog", {}).get(element_catalog_key(qname))
+        if element is None:
+            return None
+        for role in _LABEL_ROLES:
+            text = element.labels.get(role)
+            if text:
+                return re.sub(r"\s*\[(Member|Domain)\]\s*$", "", text).strip()
+        return None
+
+    def member(self, qname: str) -> str:
+        return self.from_facts.get(qname) or self._catalog(qname) or _humanize(qname)
+
+    def concept(self, qname: str) -> str:
+        return self._catalog(qname) or _humanize(qname)
+
+
+def _humanize(qname: str) -> str:
+    name = re.sub(r"(Member|Domain)$", "", local_name(qname))
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", name).strip()
+
+
+def _row(key, label, member, parent, level, role, method, value):
+    return dict(key=key, label=label, member=member, parent=parent, level=level, role=role,
+                method=method, value=value)
+
+
+def _method(mv, m: str) -> str:
+    method = mv.methods.get(m, "")
+    if method == "basis":
+        return describe_signature(mv.basis) if mv.basis is not None else "basis"
+    return method
+
+
+def _period_rows_and_reconciliation(pf, mv, tree, order, total, tol, p, labels, warnings):
+    vals = mv.amounts
+    tops = classify_tops(tree, mv, order, tol)
+
+    def warn(message: str) -> None:
+        warnings.append((p.label, message))
+
+    for alias_, twin in tops.aliases.items():
+        a, b = labels.member(alias_), labels.member(twin)
+        if a == b:
+            a, b = f"{a} ({alias_})", f"{b} ({twin})"
+        warn(f"{a} repeats the amount of {b} and is left out")
+    for sub, parts in tops.subtotals.items():
+        warn(f"{labels.member(sub)} equals the sum of "
+             f"{', '.join(labels.member(x) for x in parts)} and is left out as a subtotal")
+    for m in tops.split_only:
+        warn(f"{labels.member(m)} is only a {_method(mv, m)} beside directly tagged segments "
+             f"and is left out")
+    for m in tops.segments:
+        if mv.methods.get(m, "").startswith("mixed basis") and not (
+                tops.children.get(m) or mv.subsegments.get(m)):
+            warn(f"{labels.member(m)} is valued on a different basis "
+                 f"({mv.methods[m][len('mixed basis: '):]}) than the other segments")
+    unvalued = [m for m in mv.unvalued if m not in tops.aliases]
+    if unvalued:
+        warn(f"no comparable value for {', '.join(labels.member(m) for m in unvalued)}")
+
+    # Top-level reconciliation.
+    base = sum(vals[m] for m in tops.segments)
+    candidates = top_candidates(pf, mv, tops.reconciling)
+    used: List[Candidate] = []
+    if total is None:
+        status, residual = "not_checkable", None
+    else:
+        found, residual = search(base, len(tops.segments), total, candidates, tol)
+        if found is None:
+            status = "unexplained"
+        else:
+            used = found
+            status = "tie_with_reconciling" if used else "tie"
+    remaining = [c for c in candidates if c not in used]
+
+    rows: list = []
+
+    def emit(m: str, parent: Optional[str], level: int) -> None:
+        kids = tops.children.get(m) or []
+        subs = mv.subsegments.get(m, {}) if not kids else {}
+        child_vals = {k: vals[k] for k in kids} if kids else dict(subs)
+        nested: List[Candidate] = []
+        accepted = False
+        if child_vals:
+            base_c = sum(child_vals.values())
+            if tol(base_c, vals[m], len(child_vals)):
+                accepted = True
+            else:
+                pool = parent_candidates(pf, mv, m) + [c for c in remaining if c not in nested]
+                found_c, gap = search(base_c, len(child_vals), vals[m], pool, tol)
+                if found_c is not None:
+                    accepted, nested = True, found_c
+                    for c in found_c:
+                        if c in remaining:
+                            remaining.remove(c)
+                else:
+                    warn(f"the parts of {labels.member(m)} do not add up to it; "
+                         f"shown without its parts")
+        role = "subtotal" if accepted else "segment"
+        rows.append(_row(("seg", m, parent), labels.member(m), m, parent, level, role,
+                         _method(mv, m), vals[m]))
+        if not accepted:
+            return
+        if kids:
+            for k in kids:
+                emit(k, m, level + 1)
+        else:
+            for k, v in subs.items():
+                rows.append(_row(("seg", k, m), labels.member(k), k, m, level + 1, "segment",
+                                 "subsegment axis", v))
+        for c in nested:
+            rows.append(_row(("rec", c.member, m, c.source), labels.member(c.member), c.member, m,
+                             level + 1, "reconciling", c.source, c.value))
+
+    for m in tops.segments:
+        emit(m, None, 0)
+    for c in used:
+        rows.append(_row(("rec", c.member, None, c.source), labels.member(c.member), c.member, None,
+                         0, "reconciling", c.source, c.value))
+    if status == "unexplained":
+        rows.append(_row(("unexplained",), "Unexplained difference", None, None, 0, "unexplained",
+                         "consolidated total less segments", total - base))
+    rec = Reconciliation(period=p.column, status=status, consolidated=total, segment_sum=base,
+                         rows_used=tuple(c.member for c in used),
+                         residual=residual, tolerance=tol.allowed(len(tops.segments) + len(used)))
+    return rows, rec
+
+
+def _group_warnings(warnings, period_labels) -> Tuple[str, ...]:
+    """One line per message, naming the periods it applies to unless it applies to all."""
+    grouped: Dict[str, List[str]] = {}
+    for label, message in warnings:
+        periods = grouped.setdefault(message, [])
+        if label is not None and label not in periods:
+            periods.append(label)
+    out = []
+    for message, periods in grouped.items():
+        if not periods or set(period_labels) <= set(periods):
+            out.append(message)
+        else:
+            out.append(f"{', '.join(periods)}: {message}")
+    return tuple(out)
+
+
+def _merge_rows(per_period) -> List[BreakdownRow]:
+    """One row per key across periods, keeping tree order: each parent followed by its parts."""
+    first: Dict[tuple, dict] = {}
+    values: Dict[tuple, Dict[str, float]] = {}
+    sequence: List[tuple] = []
+    for p, rows in per_period:
+        for r in rows:
+            k = r["key"]
+            if k not in first:
+                first[k] = r
+                sequence.append(k)
+            values.setdefault(k, {})[p.column] = r["value"]
+
+    def rank(k):  # segments and subtotals, then reconciling rows, then the unexplained row
+        return {"seg": 0, "rec": 1, "unexplained": 2}[k[0]]
+
+    by_parent: Dict[Optional[str], List[tuple]] = {}
+    for k in sequence:
+        by_parent.setdefault(first[k]["parent"], []).append(k)
+    ordered: List[tuple] = []
+    seen = set()
+
+    def walk(parent: Optional[str], depth: int) -> None:
+        for k in sorted(by_parent.get(parent, []), key=rank):
+            if k in seen:
+                continue
+            seen.add(k)
+            ordered.append(k)
+            if first[k]["role"] == "subtotal" and depth < 20:
+                walk(first[k]["member"], depth + 1)
+
+    walk(None, 0)
+    ordered += [k for k in sequence if k not in seen]
+    columns = [p.column for p, _ in per_period]
+    out = []
+    for k in ordered:
+        r = first[k]
+        out.append(BreakdownRow(label=r["label"], member=r["member"], parent=r["parent"],
+                                level=r["level"], role=r["role"], method=r["method"],
+                                amounts=_frozen({c: values[k].get(c) for c in columns})))
+    return out

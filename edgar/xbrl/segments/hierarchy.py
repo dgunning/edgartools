@@ -1,0 +1,138 @@
+"""Member hierarchy (design §4 step 4).
+
+Parent/child comes only from the segment role's presentation tree (UNH: TotalOptum above
+OptumHealth, OptumInsight and OptumRx) and from facts that carry both the segment axis and
+SubsegmentsAxis (JNJ). Nesting is never inferred from values or names (§5.4): a top-level
+member that merely equals the sum of others is a subtotal and is left out, not made a parent.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from itertools import combinations
+from typing import Callable, Dict, List, Optional
+
+from edgar.xbrl.segments.axes import SEGMENT_AXIS, STANDARD_RECONCILING_MEMBERS
+from edgar.xbrl.segments.discovery import element_id
+from edgar.xbrl.segments.values import MemberValues
+
+__all__ = ["member_tree", "TopLevel", "classify_tops"]
+
+# Bounds for the value-based subtotal test; the search is combinatorial.
+_MAX_SUBTOTAL_PARTS = 6
+_MAX_SUBTOTAL_CANDIDATES = 12
+
+
+def _qname(node_id: str) -> str:
+    return node_id.replace("_", ":", 1)
+
+
+def member_tree(role) -> Dict[str, Optional[str]]:
+    """{member QName: parent member QName or None}, in presentation order.
+
+    Domain nodes are passed through: their member children become top level.
+    """
+    tree: Dict[str, Optional[str]] = {}
+    if role is None:
+        return tree
+    axis_id = element_id(SEGMENT_AXIS)
+    if axis_id not in role.all_nodes:
+        return tree
+
+    def walk(node_id: str, parent: Optional[str], depth: int) -> None:
+        if depth > 50:
+            return
+        node = role.all_nodes.get(node_id)
+        if node is None:
+            return
+        for child in node.children:
+            if child.endswith("Member"):
+                q = _qname(child)
+                tree.setdefault(q, parent)
+                walk(child, q, depth + 1)
+            else:
+                walk(child, parent, depth + 1)
+
+    walk(axis_id, None, 0)
+    return tree
+
+
+@dataclass
+class TopLevel:
+    """The classified top level of one period."""
+    segments: List[str] = field(default_factory=list)           # top-level reportable rows
+    children: Dict[str, List[str]] = field(default_factory=dict)  # tree children with values
+    reconciling: Dict[str, float] = field(default_factory=dict)  # standard members on the axis
+    aliases: Dict[str, str] = field(default_factory=dict)        # alias -> the member it repeats
+    subtotals: Dict[str, List[str]] = field(default_factory=dict)  # dropped value subtotal -> parts
+    split_only: List[str] = field(default_factory=list)          # dropped: only a split sum
+
+
+def classify_tops(tree: Dict[str, Optional[str]], mv: MemberValues, order: List[str],
+                  close: Callable[[float, float, int], bool]) -> TopLevel:
+    vals = mv.amounts
+    out = TopLevel()
+
+    def valued_parent(m: str) -> Optional[str]:
+        p = tree.get(m)
+        while p is not None and p not in vals:
+            p = tree.get(p)
+        return p
+
+    # Members under a standard reconciling member (detail of "all other") are not rows.
+    for m in order:
+        if m not in vals:
+            continue
+        p = valued_parent(m)
+        if p is not None and p not in STANDARD_RECONCILING_MEMBERS:
+            out.children.setdefault(p, []).append(m)
+    tops = [m for m in order if m in vals and valued_parent(m) is None]
+    has_kids = {m for m in tops if out.children.get(m) or mv.subsegments.get(m)}
+
+    for m in tops:
+        if m in STANDARD_RECONCILING_MEMBERS:
+            out.reconciling[m] = vals[m]
+    plain = [m for m in tops if m not in out.reconciling]
+
+    # A member valued only by summing a split, beside directly tagged segments, is an
+    # aggregate of some other cut (SO: ReportableSegment summed over legal entities).
+    direct = [m for m in plain if m not in mv.split_valued]
+    if direct:
+        out.split_only = [m for m in plain if m in mv.split_valued]
+        plain = direct
+
+    # Aliases: a childless top with the same non-zero value as a parent or an earlier top.
+    kept: List[str] = []
+    for m in plain:
+        if m not in has_kids and vals[m] != 0:
+            twin = next((o for o in plain if o != m and vals[o] == vals[m]
+                         and (o in has_kids or (o in kept))), None)
+            if twin is not None:
+                out.aliases[m] = twin
+                continue
+        kept.append(m)
+
+    # Value subtotals: a childless top equal to the sum of two or more other tops.
+    final: List[str] = []
+    for m in kept:
+        if m in has_kids:
+            final.append(m)
+            continue
+        others = [o for o in kept if o != m and o not in out.subtotals][:_MAX_SUBTOTAL_CANDIDATES]
+        parts = _sum_of(others, vals, vals[m], close)
+        if parts:
+            out.subtotals[m] = parts
+        else:
+            final.append(m)
+    out.segments = final
+    return out
+
+
+def _sum_of(others: List[str], vals: Dict[str, float], target: float,
+            close: Callable[[float, float, int], bool]) -> Optional[List[str]]:
+    if target == 0:
+        return None
+    for k in range(2, min(len(others), _MAX_SUBTOTAL_PARTS) + 1):
+        for combo in combinations(others, k):
+            if close(sum(vals[o] for o in combo), target, k):
+                return list(combo)
+    return None

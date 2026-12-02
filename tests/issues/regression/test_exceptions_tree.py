@@ -50,6 +50,7 @@ CONSTRUCTOR_ARGS = {
     "StatementNotFoundError": (),
     "SectionNotFoundError": ("boom",),
     "AttachmentNotFoundError": ("boom",),
+    "SegmentDataNotFoundError": ("boom",),
     "ParsingError": ("boom",),
     "XBRLProcessingError": ("boom",),
     "LowConfidenceSectionError": ("boom",),
