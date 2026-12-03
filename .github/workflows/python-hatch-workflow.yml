@@ -144,7 +144,7 @@ jobs:
     # later step runs the same `python -m pip` commands on all three legs.
     - name: Set up Python 3.15 (uv build, with _decimal)
       if: matrix.python-version == '3.15'
-      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
     - name: Create the 3.15 venv
       if: matrix.python-version == '3.15'
       run: |
