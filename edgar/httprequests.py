@@ -1613,57 +1613,89 @@ def _resume_delay(stalls: int) -> float:
     return min(RETRY_WAIT_INITIAL * 2**stalls, BULK_WAIT_MAX)
 
 
-async def _fetch_part(url: str, part_path: Path, etag_path: Path, client: Optional[AsyncClient], progress: tqdm) -> bool:
-    """Make one request, appending to ``part_path``. True once it holds the whole file."""
-    offset = part_path.stat().st_size if part_path.exists() else 0
-    etag = etag_path.read_text(encoding="utf-8") if offset and etag_path.exists() else ""
+def _part_size(part_path: Path) -> int:
+    """Bytes already received, 0 when there is no part."""
+    return part_path.stat().st_size if part_path.exists() else 0
+
+
+def _range_headers(offset: int, etag: str) -> dict[str, str]:
+    """Request headers: ask for the rest only when the bytes on disk have a validator."""
     # Ranges apply to the bytes as sent, so ask for them unencoded.
     headers = {"Accept-Encoding": "identity"}
     if etag:
         # If-Range: a changed file comes back whole (200) instead of as a range
         # that would be appended to the bytes of the old one.
         headers.update({"Range": f"bytes={offset}-", "If-Range": etag})
-    async with async_http_client(client, timeout=BULK_TIMEOUT, bypass_cache=True) as async_client:
-        async with async_client.stream("GET", url, headers=headers) as response:
-            if response.status_code == 206:
-                start, total = _content_range(response.headers.get("Content-Range"))
-                if not etag or start != offset or response.headers.get("ETag", etag) != etag:
-                    # Never append bytes to the wrong place: start again from zero.
-                    part_path.unlink(missing_ok=True)
-                    return False
-                mode = "ab"
-            elif response.status_code == 200:
-                length = response.headers.get("Content-Length", "")
-                offset, total, mode = 0, int(length) if length.isdigit() else None, "wb"
-            elif response.status_code == 416 and offset:
-                part_path.unlink(missing_ok=True)
-                return False
-            else:
-                inspect_response(response)
-                raise TransportError(f"HTTP {response.status_code} from {url}", url=url, status_code=response.status_code)
-            progress.reset(total=total)
-            progress.update(offset)
-            with part_path.open(mode) as handle:
-                if mode == "wb":
-                    # Record the validator only once the old bytes are gone. A weak
-                    # ETag cannot be used with If-Range, so without a strong one
-                    # the part is not resumed.
-                    new_etag = response.headers.get("ETag", "")
-                    if new_etag and not new_etag.startswith("W/"):
-                        etag_path.write_text(new_etag, encoding="utf-8")
-                    else:
-                        etag_path.unlink(missing_ok=True)
-                # No chunk size: bytes are written as they arrive, so a dropped
-                # connection loses nothing already received.
-                async for chunk in response.aiter_bytes():
-                    handle.write(chunk)
-                    progress.update(len(chunk))
-    size = part_path.stat().st_size
+    return headers
+
+
+def _continues_part(response: Response, offset: int, etag: str) -> bool:
+    """True when a 206 is the same file and starts where the part ends."""
+    start, _ = _content_range(response.headers.get("Content-Range"))
+    return bool(etag) and start == offset and response.headers.get("ETag", etag) == etag
+
+
+def _write_plan(response: Response, url: str, part_path: Path, offset: int, etag: str) -> Optional[tuple[int, Optional[int], str]]:
+    """Where this response goes: ``(offset, total, file mode)``, or None to start again from zero."""
+    status = response.status_code
+    if status == 206 and _continues_part(response, offset, etag):
+        return offset, _content_range(response.headers.get("Content-Range"))[1], "ab"
+    if status == 200:
+        length = response.headers.get("Content-Length", "")
+        return 0, int(length) if length.isdigit() else None, "wb"
+    if status == 206 or (status == 416 and offset):
+        # Never append bytes to the wrong place: start again from zero.
+        part_path.unlink(missing_ok=True)
+        return None
+    inspect_response(response)
+    raise TransportError(f"HTTP {status} from {url}", url=url, status_code=status)
+
+
+def _record_validator(response: Response, etag_path: Path) -> None:
+    """Keep the ETag of a fresh download beside the part.
+
+    A weak ETag cannot be used with If-Range, so without a strong one the part is
+    not resumed.
+    """
+    etag = response.headers.get("ETag", "")
+    if etag and not etag.startswith("W/"):
+        etag_path.write_text(etag, encoding="utf-8")
+    else:
+        etag_path.unlink(missing_ok=True)
+
+
+def _part_complete(part_path: Path, total: Optional[int]) -> bool:
+    """True once the part holds the whole file; a part longer than the file is dropped."""
+    size = _part_size(part_path)
     if total is None or size == total:
         return True
     if size > total:
         part_path.unlink(missing_ok=True)
     return False
+
+
+async def _fetch_part(url: str, part_path: Path, etag_path: Path, client: Optional[AsyncClient], progress: tqdm) -> bool:
+    """Make one request, appending to ``part_path``. True once it holds the whole file."""
+    offset = _part_size(part_path)
+    etag = etag_path.read_text(encoding="utf-8") if offset and etag_path.exists() else ""
+    async with async_http_client(client, timeout=BULK_TIMEOUT, bypass_cache=True) as async_client:
+        async with async_client.stream("GET", url, headers=_range_headers(offset, etag)) as response:
+            plan = _write_plan(response, url, part_path, offset, etag)
+            if plan is None:
+                return False
+            offset, total, mode = plan
+            progress.reset(total=total)
+            progress.update(offset)
+            with part_path.open(mode) as handle:
+                if mode == "wb":
+                    # Record the validator only once the old bytes are gone.
+                    _record_validator(response, etag_path)
+                # No chunk size: bytes are written as they arrive, so a dropped
+                # connection loses nothing already received.
+                async for chunk in response.aiter_bytes():
+                    handle.write(chunk)
+                    progress.update(len(chunk))
+    return _part_complete(part_path, total)
 
 
 @with_identity
@@ -1693,7 +1725,7 @@ async def _download_resumable(
     ) as progress:
         while True:
             attempts += 1
-            before = part_path.stat().st_size if part_path.exists() else 0
+            before = _part_size(part_path)
             error = None
             try:
                 if await _fetch_part(url, part_path, etag_path, client, progress):
@@ -1702,7 +1734,7 @@ async def _download_resumable(
                 if not should_retry(exc):
                     raise
                 error = exc
-            after = part_path.stat().st_size if part_path.exists() else 0
+            after = _part_size(part_path)
             stalls = 0 if after > before else stalls + 1
             if stalls >= BULK_RESUME_STALLS or attempts >= BULK_RESUME_ATTEMPTS:
                 if error is not None:
