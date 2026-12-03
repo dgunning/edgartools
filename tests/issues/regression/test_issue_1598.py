@@ -35,7 +35,7 @@ def test_two_filtered_downloads_keep_both_filings(tmp_path, compress):
 
     feed = pd.DataFrame([{"Name": "20240102.nc.tar.gz", "File": "https://example.invalid/20240102.nc.tar.gz"}])
     with patch.object(_local, "list_filing_feed_files_for_quarter", return_value=feed), \
-            patch.object(httprequests, "stream_file", stream):
+            patch.object(httprequests, "_download_resumable", stream):
         for accession in [first, second]:
             filings = Filings(pa.table({"accession_number": [accession], "filing_date": [date(2024, 1, 2)],
                                         "cik": [1], "company": ["Fixture"], "form": ["10-K"]}))
