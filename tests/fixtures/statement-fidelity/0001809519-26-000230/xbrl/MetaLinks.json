@@ -1,0 +1,903 @@
+{
+ "version": "2.2",
+ "instance": {
+  "gdrx-20260930.htm": {
+   "tag": {
+    "us-gaap_AllocatedShareBasedCompensationExpense": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "AllocatedShareBasedCompensationExpense",
+     "crdr": "debit",
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnauditedParenthetical"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Total stock-based compensation",
+        "label": "Share-Based Payment Arrangement, Expense",
+        "documentation": "Amount of expense for award under share-based payment arrangement. Excludes amount capitalized."
+       }
+      }
+     }
+    },
+    "us-gaap_CommonClassAMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "CommonClassAMember",
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedBalanceSheetsParentheticalUnaudited",
+      "http://goodrx.com/role/Cover",
+      "http://goodrx.com/role/StockholdersEquityAdditionalInformationDetails",
+      "http://goodrx.com/role/StockholdersEquityScheduleofRepurchaseAgreementsDetails"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "verboseLabel": "Class A Common Stock",
+        "terseLabel": "Common Class A",
+        "label": "Common Class A [Member]",
+        "documentation": "Classification of common stock representing ownership interest in a corporation."
+       }
+      }
+     }
+    },
+    "us-gaap_CommonClassBMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "CommonClassBMember",
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedBalanceSheetsParentheticalUnaudited",
+      "http://goodrx.com/role/Cover"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "verboseLabel": "Class B Common Stock",
+        "terseLabel": "Common Class B",
+        "label": "Common Class B [Member]",
+        "documentation": "Classification of common stock that has different rights than Common Class A, representing ownership interest in a corporation."
+       }
+      }
+     }
+    },
+    "us-gaap_CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization",
+     "crdr": "debit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_CostsAndExpenses",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Cost of revenue, exclusive of depreciation and amortization presented separately below",
+        "label": "Cost of Goods and Service, Excluding Depreciation, Depletion, and Amortization",
+        "documentation": "Cost of product sold and service rendered, excluding depreciation, depletion, and amortization."
+       }
+      }
+     }
+    },
+    "us-gaap_CostsAndExpenses": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "CostsAndExpenses",
+     "crdr": "debit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_OperatingIncomeLoss",
+       "weight": -1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "totalLabel": "Total costs and operating expenses",
+        "label": "Costs and Expenses",
+        "documentation": "Total costs of sales and operating expenses for the period."
+       }
+      }
+     }
+    },
+    "us-gaap_CostsAndExpensesAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "CostsAndExpensesAbstract",
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Costs and operating expenses:",
+        "label": "Costs and Expenses [Abstract]"
+       }
+      }
+     }
+    },
+    "us-gaap_DepreciationAndAmortization": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "DepreciationAndAmortization",
+     "crdr": "debit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofCashFlowsUnaudited": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInOperatingActivities",
+       "weight": 1.0,
+       "order": 2.0
+      },
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_CostsAndExpenses",
+       "weight": 1.0,
+       "order": 5.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofCashFlowsUnaudited",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Depreciation and amortization",
+        "label": "Depreciation, Depletion and Amortization, Nonproduction",
+        "documentation": "The current period expense charged against earnings on long-lived, physical assets not used in production, and which are not intended for resale, to allocate or recognize the cost of such assets over their useful lives; or to record the reduction in book value of an intangible asset over the benefit period of such asset; or to reflect consumption during the period of an asset that is not used in production."
+       }
+      }
+     }
+    },
+    "us-gaap_EarningsPerShareAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "EarningsPerShareAbstract",
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Earnings per share:",
+        "label": "Earnings Per Share [Abstract]"
+       }
+      }
+     }
+    },
+    "us-gaap_EarningsPerShareBasic": {
+     "xbrltype": "perShareItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "EarningsPerShareBasic",
+     "presentation": [
+      "http://goodrx.com/role/BasicandDilutedEarningsPerShareScheduleComputationofEarningsPerShareDetails",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Basic (in usd per share)",
+        "label": "Earnings Per Share, Basic",
+        "documentation": "The amount of net income (loss) for the period per each share of common stock or unit outstanding during the reporting period."
+       }
+      }
+     }
+    },
+    "us-gaap_EarningsPerShareDiluted": {
+     "xbrltype": "perShareItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "EarningsPerShareDiluted",
+     "presentation": [
+      "http://goodrx.com/role/BasicandDilutedEarningsPerShareScheduleComputationofEarningsPerShareDetails",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Diluted (in usd per share)",
+        "label": "Earnings Per Share, Diluted",
+        "documentation": "The amount of net income (loss) for the period available to each share of common stock or common unit outstanding during the reporting period and to each share or unit that would have been outstanding assuming the issuance of common shares or units for all dilutive potential common shares or units outstanding during the reporting period."
+       }
+      }
+     }
+    },
+    "us-gaap_GeneralAndAdministrativeExpense": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "GeneralAndAdministrativeExpense",
+     "crdr": "debit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_CostsAndExpenses",
+       "weight": 1.0,
+       "order": 4.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "General and administrative",
+        "label": "General and Administrative Expense",
+        "documentation": "The aggregate total of expenses of managing and administering the affairs of an entity, including affiliates of the reporting entity, which are not directly or indirectly associated with the manufacture, sale or creation of a product or product line."
+       }
+      }
+     }
+    },
+    "us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+     "crdr": "credit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_NetIncomeLoss",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "totalLabel": "Income before income taxes",
+        "label": "Income (Loss) from Continuing Operations before Income Taxes, Noncontrolling Interest",
+        "documentation": "Amount of income (loss) from continuing operations, including income (loss) from equity method investments, before deduction of income tax expense (benefit), and income (loss) attributable to noncontrolling interest."
+       }
+      }
+     }
+    },
+    "us-gaap_IncomeStatementAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "IncomeStatementAbstract",
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Income Statement [Abstract]",
+        "label": "Income Statement [Abstract]"
+       }
+      }
+     }
+    },
+    "us-gaap_IncomeTaxExpenseBenefit": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "IncomeTaxExpenseBenefit",
+     "crdr": "debit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_NetIncomeLoss",
+       "weight": -1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "negatedLabel": "Income tax expense",
+        "label": "Income Tax Expense (Benefit)",
+        "documentation": "Amount of current income tax expense (benefit) and deferred income tax expense (benefit) pertaining to continuing operations."
+       }
+      }
+     }
+    },
+    "us-gaap_InterestExpenseNonoperating": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "InterestExpenseNonoperating",
+     "crdr": "debit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_NonoperatingIncomeExpense",
+       "weight": -1.0,
+       "order": 3.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "negatedLabel": "Interest expense",
+        "label": "Interest Expense, Nonoperating",
+        "documentation": "Amount of interest expense classified as nonoperating."
+       }
+      }
+     }
+    },
+    "us-gaap_InterestIncomeOther": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "InterestIncomeOther",
+     "crdr": "credit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_NonoperatingIncomeExpense",
+       "weight": 1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Interest income",
+        "label": "Interest Income, Other",
+        "documentation": "Amount of interest income earned from interest bearing assets classified as other."
+       }
+      }
+     }
+    },
+    "us-gaap_NetIncomeLoss": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "NetIncomeLoss",
+     "crdr": "credit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofCashFlowsUnaudited": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInOperatingActivities",
+       "weight": 1.0,
+       "order": 1.0
+      },
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": null,
+       "weight": null,
+       "order": null,
+       "root": true
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/BasicandDilutedEarningsPerShareScheduleComputationofEarningsPerShareDetails",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofCashFlowsUnaudited",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofStockholdersEquityUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "totalLabel": "Net income",
+        "terseLabel": "Net income",
+        "verboseLabel": "Net income",
+        "netLabel": "Net income",
+        "label": "Net Income (Loss) Attributable to Parent",
+        "documentation": "The portion of profit or loss for the period, net of income taxes, which is attributable to the parent."
+       }
+      }
+     }
+    },
+    "us-gaap_NonoperatingIncomeExpense": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "NonoperatingIncomeExpense",
+     "crdr": "credit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+       "weight": 1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "totalLabel": "Total other expense, net",
+        "label": "Nonoperating Income (Expense)",
+        "documentation": "The aggregate amount of income or expense from ancillary business-related activities (that is to say, excluding major activities considered part of the normal operations of the business)."
+       }
+      }
+     }
+    },
+    "us-gaap_NonoperatingIncomeExpenseAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "NonoperatingIncomeExpenseAbstract",
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Other expense, net:",
+        "label": "Nonoperating Income (Expense) [Abstract]"
+       }
+      }
+     }
+    },
+    "us-gaap_OperatingIncomeLoss": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "OperatingIncomeLoss",
+     "crdr": "credit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "totalLabel": "Operating income",
+        "label": "Operating Income (Loss)",
+        "documentation": "The net result for the period of deducting operating expenses from operating revenues."
+       }
+      }
+     }
+    },
+    "us-gaap_OtherNonoperatingIncomeExpense": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "OtherNonoperatingIncomeExpense",
+     "crdr": "credit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_NonoperatingIncomeExpense",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Other income",
+        "label": "Other Nonoperating Income (Expense)",
+        "documentation": "Amount of income (expense) related to nonoperating activities, classified as other."
+       }
+      }
+     }
+    },
+    "gdrx_OtherRevenueMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://goodrx.com/20260930",
+     "localname": "OtherRevenueMember",
+     "presentation": [
+      "http://goodrx.com/role/RevenueDetails"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Other revenue",
+        "label": "Other Revenue [Member]",
+        "documentation": "Other revenue."
+       }
+      }
+     }
+    },
+    "gdrx_PharmaManufacturerSolutionsRevenuesMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://goodrx.com/20260930",
+     "localname": "PharmaManufacturerSolutionsRevenuesMember",
+     "presentation": [
+      "http://goodrx.com/role/RevenueDetails"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Pharma Direct revenue",
+        "label": "Pharma Manufacturer Solutions Revenues [member]",
+        "documentation": "Pharma Manufacturer Solutions Revenues [member]"
+       }
+      }
+     }
+    },
+    "gdrx_PrescriptionTransactionsRevenueMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://goodrx.com/20260930",
+     "localname": "PrescriptionTransactionsRevenueMember",
+     "presentation": [
+      "http://goodrx.com/role/RevenueDetails"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Prescription transactions revenue",
+        "label": "Prescription Transactions Revenue [Member]",
+        "documentation": "Prescription transactions revenue."
+       }
+      }
+     }
+    },
+    "srt_ProductOrServiceAxis": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/srt/2026",
+     "localname": "ProductOrServiceAxis",
+     "presentation": [
+      "http://goodrx.com/role/RevenueDetails"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Product and Service",
+        "label": "Product and Service [Axis]",
+        "documentation": "Information by product and service, or group of similar products and similar services."
+       }
+      }
+     }
+    },
+    "us-gaap_ResearchAndDevelopmentExpense": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "ResearchAndDevelopmentExpense",
+     "crdr": "debit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_CostsAndExpenses",
+       "weight": 1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Product development and technology",
+        "label": "Research and Development Expense",
+        "documentation": "Amount of expense for research and development. Includes, but is not limited to, cost for computer software product to be sold, leased, or otherwise marketed and writeoff of research and development assets acquired in transaction other than business combination or joint venture formation or both. Excludes write-down of intangible asset acquired in business combination or from joint venture formation or both, used in research and development activity."
+       }
+      }
+     }
+    },
+    "us-gaap_RetainedEarningsMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "RetainedEarningsMember",
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofStockholdersEquityUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Accumulated Deficit",
+        "label": "Retained Earnings [Member]",
+        "documentation": "Accumulated undistributed earnings (deficit)."
+       }
+      }
+     }
+    },
+    "us-gaap_RevenueFromContractWithCustomerExcludingAssessedTax": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "RevenueFromContractWithCustomerExcludingAssessedTax",
+     "crdr": "credit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_OperatingIncomeLoss",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited",
+      "http://goodrx.com/role/RevenueDetails"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Revenue",
+        "label": "Revenue from Contract with Customer, Excluding Assessed Tax",
+        "documentation": "Amount, excluding tax collected from customer, of revenue from satisfaction of performance obligation by transferring promised good or service to customer. Tax collected from customer is tax assessed by governmental authority that is both imposed on and concurrent with specific revenue-producing transaction, including, but not limited to, sales, use, value added and excise."
+       }
+      }
+     }
+    },
+    "us-gaap_SellingAndMarketingExpense": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "SellingAndMarketingExpense",
+     "crdr": "debit",
+     "calculation": {
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": {
+       "parentTag": "us-gaap_CostsAndExpenses",
+       "weight": 1.0,
+       "order": 3.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Sales and marketing",
+        "label": "Selling and Marketing Expense",
+        "documentation": "The aggregate total amount of expenses directly related to the marketing or selling of products or services."
+       }
+      }
+     }
+    },
+    "us-gaap_StatementClassOfStockAxis": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "StatementClassOfStockAxis",
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedBalanceSheetsParentheticalUnaudited",
+      "http://goodrx.com/role/Cover",
+      "http://goodrx.com/role/StockholdersEquityAdditionalInformationDetails",
+      "http://goodrx.com/role/StockholdersEquityScheduleofRepurchaseAgreementsDetails"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Class of Stock",
+        "label": "Class of Stock [Axis]",
+        "documentation": "Information by the different classes of stock of the entity."
+       }
+      }
+     }
+    },
+    "us-gaap_StatementEquityComponentsAxis": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "StatementEquityComponentsAxis",
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofCashFlowsUnauditedParenthetical",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofStockholdersEquityUnaudited",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofStockholdersEquityUnauditedParenthetical",
+      "http://goodrx.com/role/StockholdersEquityAdditionalInformationDetails"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Equity Components",
+        "label": "Equity Components [Axis]",
+        "documentation": "Information by component of equity."
+       }
+      }
+     }
+    },
+    "us-gaap_StatementLineItems": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "StatementLineItems",
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedBalanceSheetsParentheticalUnaudited",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofCashFlowsUnauditedParenthetical",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnauditedParenthetical",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofStockholdersEquityUnaudited",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofStockholdersEquityUnauditedParenthetical"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Statement [Line Items]",
+        "label": "Statement [Line Items]",
+        "documentation": "Line items represent financial concepts included in a table. These concepts are used to disclose reportable information associated with domain members defined in one or many axes to the table."
+       }
+      }
+     }
+    },
+    "us-gaap_StatementOfIncomeLocationBalanceAxis": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "StatementOfIncomeLocationBalanceAxis",
+     "presentation": [
+      "http://goodrx.com/role/CommitmentsandContingenciesDetails",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnauditedParenthetical"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Income Statement Location",
+        "label": "Location, Statement of Income, Balance [Axis]",
+        "documentation": "Information by location in statement of income line item where disaggregated amount is reported."
+       }
+      }
+     }
+    },
+    "us-gaap_StatementTable": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "StatementTable",
+     "presentation": [
+      "http://goodrx.com/role/CondensedConsolidatedBalanceSheetsParentheticalUnaudited",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofCashFlowsUnauditedParenthetical",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnauditedParenthetical",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofStockholdersEquityUnaudited",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofStockholdersEquityUnauditedParenthetical"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Statement [Table]",
+        "label": "Statement [Table]",
+        "documentation": "Presentation of information about comprehensive income, income, other comprehensive income, financial position, cash flows, and shareholders' equity."
+       }
+      }
+     }
+    },
+    "gdrx_SubscriptionRevenueMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://goodrx.com/20260930",
+     "localname": "SubscriptionRevenueMember",
+     "presentation": [
+      "http://goodrx.com/role/RevenueDetails"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Subscription revenue",
+        "label": "Subscription Revenue [Member]",
+        "documentation": "Subscription Revenue [Member]"
+       }
+      }
+     }
+    },
+    "us-gaap_WeightedAverageNumberOfDilutedSharesOutstanding": {
+     "xbrltype": "sharesItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "WeightedAverageNumberOfDilutedSharesOutstanding",
+     "calculation": {
+      "http://goodrx.com/role/BasicandDilutedEarningsPerShareScheduleComputationofEarningsPerShareDetails": {
+       "parentTag": null,
+       "weight": null,
+       "order": null,
+       "root": true
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/BasicandDilutedEarningsPerShareScheduleComputationofEarningsPerShareDetails",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Diluted (in shares)",
+        "totalLabel": "Weighted average shares - diluted (in shares)",
+        "label": "Weighted Average Number of Shares Outstanding, Diluted",
+        "documentation": "The average number of shares or units issued and outstanding that are used in calculating diluted EPS or earnings per unit (EPU), determined based on the timing of issuance of shares or units in the period."
+       }
+      }
+     }
+    },
+    "us-gaap_WeightedAverageNumberOfSharesOutstandingAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "WeightedAverageNumberOfSharesOutstandingAbstract",
+     "presentation": [
+      "http://goodrx.com/role/BasicandDilutedEarningsPerShareScheduleComputationofEarningsPerShareDetails",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Weighted average shares used in computing earnings per share:",
+        "verboseLabel": "Denominator:",
+        "label": "Weighted Average Number of Shares Outstanding, Diluted [Abstract]"
+       }
+      }
+     }
+    },
+    "us-gaap_WeightedAverageNumberOfSharesOutstandingBasic": {
+     "xbrltype": "sharesItemType",
+     "nsuri": "http://fasb.org/us-gaap/2026",
+     "localname": "WeightedAverageNumberOfSharesOutstandingBasic",
+     "calculation": {
+      "http://goodrx.com/role/BasicandDilutedEarningsPerShareScheduleComputationofEarningsPerShareDetails": {
+       "parentTag": "us-gaap_WeightedAverageNumberOfDilutedSharesOutstanding",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://goodrx.com/role/BasicandDilutedEarningsPerShareScheduleComputationofEarningsPerShareDetails",
+      "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "terseLabel": "Basic (in shares)",
+        "verboseLabel": "Weighted average shares - basic (in shares)",
+        "label": "Weighted Average Number of Shares Outstanding, Basic",
+        "documentation": "Number of [basic] shares or units, after adjustment for contingently issuable shares or units and other shares or units not deemed outstanding, determined by relating the portion of time within a reporting period that common shares or units have been outstanding to the total time in that period."
+       }
+      }
+     }
+    }
+   },
+   "report": {
+    "R7": {
+     "role": "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnauditedParenthetical",
+     "longName": "9952156 - Statement - Condensed Consolidated Statements of Operations (Unaudited) (Parenthetical)",
+     "shortName": "Condensed Consolidated Statements of Operations (Unaudited) (Parenthetical)",
+     "isDefault": "false",
+     "groupType": "statement",
+     "subGroupType": "parenthetical",
+     "menuCat": "Statements",
+     "order": "7",
+     "firstAnchor": {
+      "contextRef": "c-13",
+      "name": "us-gaap:AllocatedShareBasedCompensationExpense",
+      "unitRef": "usd",
+      "xsiNil": "false",
+      "lang": "en-US",
+      "decimals": "-3",
+      "ancestors": [
+       "span",
+       "span",
+       "div",
+       "div",
+       "div",
+       "td",
+       "tr",
+       "tbody",
+       "table",
+       "div",
+       "div",
+       "div",
+       "div",
+       "div",
+       "body",
+       "html"
+      ],
+      "reportCount": 1,
+      "baseRef": "gdrx-20260930.htm",
+      "first": true,
+      "unique": true
+     },
+     "uniqueAnchor": {
+      "contextRef": "c-13",
+      "name": "us-gaap:AllocatedShareBasedCompensationExpense",
+      "unitRef": "usd",
+      "xsiNil": "false",
+      "lang": "en-US",
+      "decimals": "-3",
+      "ancestors": [
+       "span",
+       "span",
+       "div",
+       "div",
+       "div",
+       "td",
+       "tr",
+       "tbody",
+       "table",
+       "div",
+       "div",
+       "div",
+       "div",
+       "div",
+       "body",
+       "html"
+      ],
+      "reportCount": 1,
+      "baseRef": "gdrx-20260930.htm",
+      "first": true,
+      "unique": true
+     }
+    }
+   }
+  }
+ }
+}

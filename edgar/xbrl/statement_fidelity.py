@@ -429,8 +429,10 @@ class _Surface:
     """One library presentation of a statement: rows with identity, values by period key."""
 
     def __init__(self, kind: str, statement, names: vv._Names, tree_ids: FrozenSet[str],
-                 period_filter: Optional[str] = None):
+                 period_filter: Optional[str] = None, typed_values: Optional[Dict[str, set]] = None):
         self.kind = kind
+        #: typed axis -> the values the filing's contexts give it (``_typed_as_filed``)
+        self.typed_values = typed_values or {}
         self.rows: List[dict] = []
         self.keys: List[str] = []       # rendered: the header's period keys
         self.columns: List[str] = []    # dataframe: period columns
@@ -478,7 +480,7 @@ class _Surface:
         self.keys = keys
         for row, values, text in library_rows:
             metadata = row.metadata or {}
-            dims, in_role = _library_dims(names, tree_ids, metadata.get('dimension_metadata'))
+            dims, in_role = _library_dims(names, tree_ids, metadata.get('dimension_metadata'), self.typed_values)
             self.rows.append(dict(concept=vv._normalize_concept_id(metadata.get('concept') or ''), dims=dims,
                                   in_role=in_role, label=row.label, abstract=bool(row.is_abstract),
                                   dimension=bool(row.is_dimension), values=values, text=text,
@@ -496,7 +498,8 @@ class _Surface:
             if record.get('dimension'):
                 axis, member = record.get('dimension_axis'), record.get('dimension_member')
                 if axis and len(_AXIS_IN_LABEL.findall(record.get('dimension_label') or '')) <= 1:
-                    dims, in_role = _library_dims(names, tree_ids, [{'dimension': axis, 'member': member}])
+                    dims, in_role = _library_dims(names, tree_ids, [{'dimension': axis, 'member': member}],
+                                                  self.typed_values)
                 else:
                     dims, in_role = None, None
             self.rows.append(dict(concept=vv._normalize_concept_id(record.get('concept') or ''), dims=dims,
@@ -505,12 +508,14 @@ class _Surface:
                                   values={c: record.get(c) for c in self.columns}, text={}, units={}))
 
 
-def _library_dims(names: vv._Names, tree_ids: FrozenSet[str], dimension_metadata
-                  ) -> Tuple[Optional[FrozenSet], Optional[bool]]:
+def _library_dims(names: vv._Names, tree_ids: FrozenSet[str], dimension_metadata,
+                  typed_values: Optional[Dict[str, set]] = None) -> Tuple[Optional[FrozenSet], Optional[bool]]:
     """A library row's dimensions as the facts check names them, and whether the role presents them.
 
     A context is in the role when the role's presentation tree has every
-    axis and every explicit member as a node.
+    axis and every explicit member as a node. ``typed_values`` (typed axis ->
+    the filing's values for it) recovers a typed value the library rewrote
+    (``_typed_as_filed``).
     """
     if not dimension_metadata:
         return frozenset(), True
@@ -523,12 +528,33 @@ def _library_dims(names: vv._Names, tree_ids: FrozenSet[str], dimension_metadata
             return None, None
         axis_id = axis.replace(':', '_', 1)
         typed = axis in names.typed
-        member_qname = member if typed or ':' in member else vv._normalize_concept_id(member)
+        if typed:
+            member_qname = _typed_as_filed((typed_values or {}).get(names.axis_name(axis), ()), member)
+        else:
+            member_qname = member if ':' in member else vv._normalize_concept_id(member)
         dims[axis] = member_qname
         member_id = member_qname.replace(':', '_', 1)
         if axis_id not in tree_ids or (not typed and member_id not in tree_ids):
             in_role = False
     return names.context_dims(dims), in_role
+
+
+def _typed_as_filed(filed_values, member: str) -> str:
+    """A typed member as the filing's contexts give it.
+
+    The library names a typed value that is a QName as it keys concepts,
+    ``us-gaap:CostOfRevenue`` as ``us-gaap_CostOfRevenue`` (GH #1761: a
+    QName-domain typed axis names concepts), and keeps any other typed value
+    as filed. The filed value is the one of the axis's values that the
+    library's rewrite gives ``member``; it is looked up, never guessed back,
+    since ``Series_A`` is a typed value of its own.
+    """
+    from edgar.xbrl.xbrl import _QNAME
+    stripped = vv._typed_value(member)
+    if stripped in filed_values:
+        return member
+    rewritten = [value for value in filed_values if _QNAME.match(value) and value.replace(':', '_') == stripped]
+    return rewritten[0] if len(rewritten) == 1 else member
 
 
 def _typed_statements(xbrl) -> Tuple[Dict[str, Tuple[str, Any]], List[Tuple[str, str]], List[Tuple[str, str]]]:
@@ -629,10 +655,12 @@ def _compare_page(out: StatementFidelityResults, check: SimpleNamespace, xbrl, t
     # A statement of equity is compared cell by cell: its page has members as columns and periods
     # as row blocks, the library's statement periods as columns (edgartools-auvk1.22).
     page_rows = ([{'i': r.row_index, 'kind': 'D'} for r in cells] if equity else _page_rows(ctx, cells))
-    surfaces = {kind: _Surface(kind, statement, check.names, tree_ids) for kind in SURFACES}
+    typed_values = check.index.typed_values
+    surfaces = {kind: _Surface(kind, statement, check.names, tree_ids, typed_values=typed_values)
+                for kind in SURFACES}
     ctx.default_rendered = surfaces['rendered']
     ctx.requested = {}
-    role_frame = (_Surface('dataframe', role_statement, check.names, tree_ids)
+    role_frame = (_Surface('dataframe', role_statement, check.names, tree_ids, typed_values=typed_values)
                   if getter and role_statement is not None else None)
     if role_frame is not None and role_frame.error:
         # The typed getter's statement is the one compared; the role's own is read only for
@@ -1321,7 +1349,8 @@ def _requested(ctx, surface_name: str, period_key: str) -> _Surface:
     cache = ctx.requested
     if (surface_name, period_key) not in cache:
         cache[(surface_name, period_key)] = _Surface(surface_name, ctx.statement, ctx.names, ctx.tree_ids,
-                                                     period_filter=period_key)
+                                                     period_filter=period_key,
+                                                     typed_values=ctx.check.index.typed_values)
     return cache[(surface_name, period_key)]
 
 
