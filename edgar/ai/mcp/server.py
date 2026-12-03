@@ -154,7 +154,7 @@ async def list_tools() -> list[Tool]:
             "name": info["name"],
             "description": info["description"],
             "inputSchema": info["schema"],
-            "annotations": read_only,
+            "annotations": read_only if info["read_only"] else None,
         }
         tools.append(Tool(**kwargs))
     return tools
