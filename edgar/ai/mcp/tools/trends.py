@@ -159,6 +159,7 @@ def _concept_series(facts, xbrl_concepts):
 
 @tool(
     name="edgar_trends",
+    read_only=True,
     description="""Use this for financial trend analysis over time. Returns XBRL-sourced time series with growth rates for revenue, income, EPS, and other metrics across multiple periods.
 
 Examples:

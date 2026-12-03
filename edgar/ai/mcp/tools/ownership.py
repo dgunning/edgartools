@@ -36,6 +36,7 @@ _MAX_TRADES_PER_FILING = 25
 
 @tool(
     name="edgar_ownership",
+    read_only=True,
     description="""Use this for insider trading activity (Form 4) or institutional fund portfolios (13F). For companies, use analysis_type="insiders". For funds/institutions, use analysis_type="fund_portfolio" with the fund's CIK.
 
 Examples:

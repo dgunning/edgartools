@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 @tool(
     name="edgar_monitor",
+    read_only=True,
     description="""Use this to see what was just filed with the SEC. Returns the latest filings from today's live feed, updated every few minutes. Filter by form type to track specific events.
 
 Examples:

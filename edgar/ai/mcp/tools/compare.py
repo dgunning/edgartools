@@ -66,6 +66,7 @@ _MAX_COMPANIES = 10
 
 @tool(
     name="edgar_compare",
+    read_only=True,
     description="""Use this to compare companies side-by-side on financial metrics, or analyze an industry sector with automatic peer selection.
 
 Examples:
