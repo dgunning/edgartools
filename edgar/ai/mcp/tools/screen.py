@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 @tool(
     name="edgar_screen",
+    read_only=True,
     description="""Use this to discover or screen companies by industry, exchange, or state. Returns matching companies from SEC reference data — instant results, no API calls. Combine filters to narrow results.
 
 Examples:

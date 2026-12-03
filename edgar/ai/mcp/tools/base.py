@@ -190,6 +190,7 @@ def tool(
     description: str,
     params: dict[str, Any],
     required: Optional[list[str]] = None,
+    read_only: bool = False,
 ):
     """
     Decorator to register MCP tools declaratively.
@@ -214,6 +215,7 @@ def tool(
             "name": name,
             "description": description,
             "handler": func,
+            "read_only": read_only,
             "schema": {
                 "type": "object",
                 "properties": params,

@@ -74,6 +74,7 @@ def _build_note_data(note, detail: str = 'standard') -> dict:
 
 @tool(
     name="edgar_notes",
+    read_only=True,
     description="""Drill into the notes and disclosures behind financial statement numbers. Use this when you need to explain WHY a number is what it is — debt terms, revenue recognition policies, lease schedules, contingencies, etc.
 
 Returns the note's narrative text, which statement line items it explains, and structured table data.

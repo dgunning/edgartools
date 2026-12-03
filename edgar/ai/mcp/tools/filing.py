@@ -50,6 +50,7 @@ def _extract_accession(text: str) -> Optional[str]:
 
 @tool(
     name="edgar_filing",
+    read_only=True,
     description="""Use this to examine any SEC filing. Returns structured context: what the filing is, key data, and available next steps. If the filing has a typed data object (10-K, 10-Q, 8-K, Form 4, 13F, DEF 14A, etc.), returns extracted financials, sections, ownership, transactions, etc.
 
 Two ways to specify the filing:
