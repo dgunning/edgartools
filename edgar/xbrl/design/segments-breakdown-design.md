@@ -1,0 +1,274 @@
+# Segment and Breakdown Engine — Design
+
+Status: proposed (2026-12-02). Motivation: GitHub Discussions #675 and #630 — users can reach
+segment facts today only through `FactQuery` and come back with a flat, fragile list.
+
+## 1. Goal
+
+Answer "how much does this company make from each part of its business, and where?" from one
+filing's XBRL, as a hierarchy that reconciles to the consolidated statement, without the user
+knowing what an axis, member or context is.
+
+Non-goals for the first release:
+
+- Cross-company comparability. Segments are filer-defined and are shown as reported.
+- Multi-filing history. Segment reorganizations recast prior years; stitching across 10-Ks
+  silently mixes definitions. A later `MultiFinancials` version must detect recasts first.
+- Values the filing does not tag. HTML-only segment tables yield an error, not a guess.
+
+## 2. Public API
+
+Three entry points share one engine and return the same `Breakdown` object.
+
+```python
+fin = Company("MSFT").get_financials()
+
+# A. front door: the segment note as an object
+seg = fin.segments()
+seg.revenue            # Breakdown
+seg.profit             # Breakdown of the filer's primary segment profit measure
+seg.profit_measures    # every profit-like measure reported by segment
+seg.assets             # Breakdown, when tagged
+seg.views              # breakdowns that exist for this filing, e.g. ['segment', 'geography', 'product']
+
+# B. drill-down from any statement line
+fin.income_statement()["Revenue"].breakdown("segment")
+fin.balance_sheet()["Total assets"].breakdown("segment")
+
+# C. the engine
+fin.breakdown("Revenue", by="segment")
+fin.breakdown("Revenue", by=["segment", "geography"], period="FY2025")
+```
+
+`by=` takes an alias or a raw axis QName:
+
+| Alias | Axis |
+|---|---|
+| `segment` | `us-gaap:StatementBusinessSegmentsAxis` |
+| `subsegment` | `us-gaap:SubsegmentsAxis` |
+| `product` | `srt:ProductOrServiceAxis` |
+| `geography` | `srt:StatementGeographicalAxis` |
+| `customer` | `srt:MajorCustomersAxis` |
+
+`Breakdown` exposes `.rows`, `.periods`, `.concept`, `.axis`, `.basis`, `.reconciliation`,
+`.warnings`, `.to_dataframe()`, `.total()`, `.tree` and `.validate()`, and renders with rich.
+
+### DataFrame
+
+`to_dataframe()` returns **every row** by default: segments, subtotals, reconciling rows and any
+`unexplained` row, as `Statement.to_dataframe()` mixes totals with their parts. The columns are a
+contract fixed in the first release, in this order: `label`, `member` (QName), `parent`,
+`level`, `role`, `method`, `concept`, then one column per period. `Breakdown.periods` is the
+documented way to select period columns; selecting them by excluding known names breaks when a
+column is added (GH #1244).
+
+`role` is one of `segment`, `subtotal`, `reconciling`, `unexplained`.
+
+A plain `.sum()` over every row is wrong whenever a subtotal or reconciling row is present.
+UNH FY2025 ($M; consolidated revenue 447,567):
+
+| Selection | Sum | Why |
+|---|---|---|
+| every row | 718,187 | Optum and its three segments both counted |
+| `role == "segment"` | 621,003 | segment revenue includes intersegment sales |
+| `level == 0` | 447,567 | top level plus reconciling rows: correct |
+
+So two helpers make the safe paths obvious:
+
+- `to_dataframe(roles="segment")`, which also accepts a tuple of roles, for revenue-mix charts.
+- `total(period=None)`, which returns the reconciled consolidated amount, so nobody has to know
+  the `level == 0` rule.
+
+The rich display shows reconciling rows visibly, and the documented example uses the UNH table.
+`validate()` explains when the leaf segments sum to more than the consolidated total
+(intersegment sales).
+
+## 3. Package layout
+
+New package `edgar/xbrl/segments/`; nothing in it imports `edgar.financials`.
+
+| Module | Responsibility |
+|---|---|
+| `axes.py` | alias table, axis resolution, qualifier-axis detection |
+| `discovery.py` | segment role and metric discovery; concept-family resolution for drill-down |
+| `values.py` | fact signatures, basis selection, fallback, partition marginalization, alias dedupe |
+| `hierarchy.py` | member tree from the role's presentation tree, subsegment-axis children, subtotals |
+| `reconcile.py` | reconciling candidates, minimum-residual search, decimals-based tolerance |
+| `periods.py` | reporting periods (section 8): end-date filter, grouping durations by rank, labels |
+| `models.py` | `Breakdown`, `BreakdownRow`, `Reconciliation`, `SegmentReport` (frozen dataclasses) |
+| `render.py` | rich rendering and `to_dataframe()` |
+| `__init__.py` | `breakdown(xbrl, concept, by, period=None)`, `segments(xbrl)` |
+
+`Financials.breakdown()`, `Financials.segments()` and `StatementLineItem.breakdown()` are thin
+wrappers that pass their `XBRL` to these functions.
+
+## 4. Pipeline
+
+Inputs are the cached facts frame (`xbrl.facts.query().with_dimensions()`, built once) and the
+presentation trees. Every stage after hierarchy runs once per period.
+
+1. **Resolve axes.** Alias or QName to a `dim_` column. Unknown names raise `ValidationError`
+   with close matches. An axis with no facts for the concept raises `SegmentDataNotFoundError`.
+2. **Discover** (only for `segments()`). Candidate roles are presentation roles containing the
+   segment axis; a title containing "segment" (case-insensitive) ranks first. The metric is the
+   first concept, in a fixed family order, that has segment facts and a consolidated fact:
+   `Revenues`, `RevenueFromContractWithCustomer{Excluding,Including}AssessedTax`,
+   `RevenuesNetOfInterestExpense`, `RegulatedAndUnregulatedOperatingRevenue`, `PremiumsEarnedNet`,
+   `OperatingLeaseLeaseIncome`, `PremiumsWrittenNet`; then any revenue-like monetary concept.
+   Percent, ratio, per-share and count concepts are excluded.
+   For drill-down, the statement line's concept is mapped to its standard concept
+   (`get_standard_concept`), and the family (`members_of`) supplies alternates; the result says
+   when it used a related concept rather than the line's own tag.
+3. **Value each member** by fact signature, meaning the set of other axes and members on a fact.
+   - Qualifier axes take a single member across all segment facts and are ignored
+     (PGR: every segment fact carries ProductOrService=UnderwritingOperations).
+   - Acceptable signatures are: no other axes, ConsolidationItems=OperatingSegmentsMember, plus
+     qualifiers. The basis is the acceptable signature shared by the most members; ties prefer
+     OperatingSegments.
+   - A member without the basis falls back to another acceptable signature and is marked
+     `mixed basis`.
+   - A member with no acceptable signature is summed over one extra axis whose members form a
+     split (XOM: segment × geography). Parts with identical values are aliases; drop the later one.
+4. **Hierarchy.** Parent/child comes from the role's presentation tree under the segment axis
+   (UNH: TotalOptum above OptumHealth, OptumInsight, OptumRx), plus children from facts on
+   segment + `SubsegmentsAxis` (JNJ). Top-level members that equal the sum of two or more other
+   tops are subtotals; equal-valued tops are aliases. Reportable segments are the leaves.
+5. **Reconcile.** Candidates are ConsolidationItems rows without a segment member (or, under a
+   split, the per-segment elimination rows summed) and the standard reconciling members on the
+   segment axis. Search subsets of at most 4 from at most 10 candidates for the minimum
+   residual, then the fewest rows. The tolerance is half a rounding unit per summed term, with
+   the unit taken from the facts' `decimals`.
+6. **Label.** Use `dimension_member_label` from the facts, then the element catalog, then a
+   humanized QName. QNames stay in the `member` column.
+
+## 5. Invariants
+
+These come from the prototype's failures; each one has a test.
+
+1. **Never classify a member by its name.** A "Corporate" pattern classed WFC's Corporate &
+   Investment Banking segment as reconciling, and a wrong combination added up: a false tie.
+   Only standard reconciling members and ConsolidationItems rows can close a gap.
+2. **One basis per period.** CAT's plain PowerEnergy value is external revenue ($27.143B) while
+   the other segments carry only the including-intersegment basis; mixing them breaks the total.
+3. **Never sum an axis that is not a split.** MSFT's ProductOrServiceAxis holds two overlapping
+   classifications that each total $331.839B.
+4. **Never invent nesting.** A tree is built only from the presentation tree or from facts that
+   carry both axes. An empty intersection (MSFT tags no product × segment facts) raises with
+   that explanation.
+5. **Always say how the total was reached.** `reconciliation.rows_used` lists the rows that
+   closed the gap; an unexplained residual becomes an explicit `unexplained` row.
+6. **Tolerance comes from `decimals`, never a percentage.** A 0.5% tolerance hid seven gaps of
+   $17M to $373M.
+
+## 6. Reconciliation result
+
+`Breakdown.reconciliation[period]` is one of:
+
+| Status | Meaning |
+|---|---|
+| `tie` | segments alone equal the consolidated fact |
+| `tie_with_reconciling` | segments plus the listed reconciling rows equal it |
+| `unexplained` | a residual remains; shown as an `unexplained` row with its amount |
+| `not_checkable` | the concept has no consolidated fact (banks, single-segment REITs) |
+
+`validate()` returns the same information; it never raises for a non-tie.
+
+## 7. Profit measures
+
+The segment profit measure is chosen by each filer (ASU 2023-07), and nothing in XBRL marks it.
+Candidates are profit-like concepts reported on the revenue basis in the segment role:
+`OperatingIncomeLoss`, the pre-tax income family, `NetIncomeLoss`, `UnderwritingIncomeLoss`,
+`GrossProfit`, and filer concepts whose names contain Income, Profit or EBITDA. `profit` is the
+first one in presentation order; `profit_measures` lists all of them. Every display names the
+concept. When none is found, `profit` raises `SegmentDataNotFoundError` with the reason.
+
+## 8. Periods
+
+Default: every reporting period the filing presents for the concept, with odd periods removed.
+`period=` accepts a fiscal label such as `"FY2025"`, `"YTD"`, or a period key.
+
+A period is a reporting period when:
+
+1. **It ends on or before the document period end.** Future-dated facts exist in most filings
+   but are never segment data: cover-page shares outstanding, dividends declared after the
+   period, subsequent-event acquisitions (10 latest 10-Qs: MSFT, JNJ, CAT, UNH, WFC, DE, COST,
+   DIS, PGR all had some; none carried the segment axis).
+2. **The consolidated statement has a fact for it.** The concept's no-dimension facts define the
+   period set, which also gives reconciliation its target. This drops one-off periods such as a
+   single JNJ 90-day fact ending 2025-03-30 in its Q3 2026 10-Q, and DE's mid-period instant
+   (2026-03-01). Concepts with no consolidated fact (banks, single-segment REITs) fall back to
+   periods for which most segments have a value.
+3. **Durations are grouped, not windowed.** Period lengths vary with 52/53-week calendars: COST
+   quarters are 83 days and its 36-week year-to-date is 251 days. Durations are grouped into
+   annual, quarter and year-to-date by rank within the filing's own period set, not by fixed
+   day counts.
+
+Measured on the 39-filing corpus, every 10-K yields exactly three annual periods for segment
+revenue and no segment-axis fact dated after the period end.
+
+For a 10-Q the default is the quarter (current and prior year). Year-to-date is shown when asked
+for, and never assumed: 9 of 10 sampled 10-Qs tag it for segments, but MSFT tags the quarter only.
+Mixing quarter and year-to-date columns in one table is avoided because a reader cannot tell
+them apart at a glance. Balance-sheet concepts (assets) use the instants the balance sheet
+presents.
+
+## 9. Errors
+
+- `SegmentDataNotFoundError(NotFoundError)`: no segment-axis facts, no usable metric, or an empty
+  intersection. Its message names the filing and the reason, and suggests the views that exist.
+- `ValidationError`: unknown alias or axis, with close matches.
+- A single reportable segment is a valid result, shown with its reconciling rows (PFE, SPG).
+
+## 10. Verification
+
+Offline tests use trimmed XBRL fixtures (gzipped under `tests/fixtures/xbrl_gz`). Each one
+covers an invariant and asserts values checked by hand against the filing:
+
+| Filer | Accession | Covers | Asserted value |
+|---|---|---|---|
+| MSFT | 0001193125-26-323660 | flat tie | FY2026 Intelligent Cloud revenue $137,791M |
+| JNJ | 0000200406-26-000016 | subsegment axis, stale member | FY2025 Innovative Medicine $60,401M = 6 subsegments |
+| UNH | 0000731766-26-000062 | presentation tree, reconciling row | TotalOptum $270,620M above 3 segments |
+| CAT | 0000018230-26-000008 | one basis, aggregation member | segments + reconciling rows = $67,589M |
+| XOM | 0000034088-26-000045 | split summing | ties to $332.2B through geography sums |
+| PGR | 0000080661-26-000086 | qualifier axis | segments = $81,661M premiums earned |
+| WFC | 0000072971-26-000133 | false-tie guard | 4 segments incl. Corporate & Investment Banking |
+| SO | 0000092122-26-000006 | alias dedupe | ties after dropping ElectricUtilities alias |
+
+Silence checks: a pre-XBRL or untagged filing raises `SegmentDataNotFoundError`; an unknown alias
+raises `ValidationError`; MSFT product × segment raises with the "not tagged" reason.
+
+A corpus harness outside CI runs the engine over the 39-filing sample and reports the tie rate by
+status. The prototype's baseline is 33 of 39 within $1M; a change that lowers it, or that turns
+any `unexplained` into a tie by using a non-standard row, fails review.
+
+## 11. Delivery
+
+1. Engine plus `fin.breakdown(concept, by="segment")`: values, basis, hierarchy, reconciliation,
+   `to_dataframe()`, rich display. Revenue only.
+2. `fin.segments()`: discovery, `profit`, `profit_measures`, `assets`, `views`.
+3. `StatementLineItem.breakdown()` with concept-family matching.
+4. `geography`, `product` and `customer` aliases, and two-axis cross-cuts.
+
+Each step updates the skill YAML so agents can find the feature, and adds a documented example
+that runs as a test.
+
+## 12. Known gaps
+
+- CVX: segments under an aggregation member whose facts carry ConsolidationItems plus another
+  axis. Split summing must allow ConsolidationItems=OperatingSegments alongside the split axis.
+- Single-segment filers whose segment note is expense-led (EQR, O): `segments()` should present
+  the significant expenses rather than attempt a revenue tie.
+- The reconciliation search can match by coincidence. Restricting candidates to standard members
+  first, and always listing the rows used, keeps that visible rather than hidden.
+- Members with negative revenue (DIS eliminations on the segment axis) could be classed as
+  reconciling by sign. Not yet tested.
+
+## Open decisions
+
+- A breakdown whose children do not add up: DECIDED — show it flat with a note.
+- Default periods: DECIDED — every reporting period, with odd periods removed (section 8).
+- DataFrame rows: DECIDED — every row by default, with `to_dataframe(roles=...)` and `total()`
+  helpers (section 2, DataFrame).
+
+All open decisions are settled.

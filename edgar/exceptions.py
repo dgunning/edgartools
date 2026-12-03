@@ -57,6 +57,7 @@ __all__ = [
     "StatementNotFoundError",
     "SectionNotFoundError",
     "AttachmentNotFoundError",
+    "SegmentDataNotFoundError",
     # parsing
     "ParsingError",
     "XBRLProcessingError",
@@ -401,6 +402,31 @@ class AttachmentNotFoundError(NotFoundError, KeyError):
     Also a `KeyError` — `Attachments.__getitem__` already raised one, and this
     narrows that to a typed error without breaking the handler.
     """
+
+
+class SegmentDataNotFoundError(NotFoundError):
+    """A filing has no segment data to break a concept down with.
+
+    Raised by `Financials.breakdown()` when the filing tags no facts on the
+    segment axis for the concept, when no usable metric exists, or when the
+    requested periods carry none. The message names the filing and the reason;
+    `views` lists the axes that do carry facts for the concept, so the caller
+    knows what else the filing reports.
+    """
+
+    def __init__(self, message: str = "", *, filing: Optional[str] = None,
+                 reason: Optional[str] = None, views: Optional[List[str]] = None,
+                 **kwargs):
+        self.filing = filing
+        self.reason = reason
+        self.views = list(views or [])
+        if not message:
+            message = f"No segment data in {filing or 'this filing'}"
+            if reason:
+                message += f": {reason}"
+        if self.views and "suggestions" not in kwargs:
+            kwargs["suggestions"] = [f"facts exist on {', '.join(self.views)}"]
+        super().__init__(message, **kwargs)
 
 
 # --------------------------------------------------------------------------

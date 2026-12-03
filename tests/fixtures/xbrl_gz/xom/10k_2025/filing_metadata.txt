@@ -1,0 +1,6 @@
+ticker=XOM
+accession=0000034088-26-000045
+form=10-K
+filing_date=2026-02-18
+cik=34088
+company=EXXON MOBIL CORP
