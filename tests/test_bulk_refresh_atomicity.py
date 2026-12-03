@@ -1,6 +1,6 @@
 """Bulk refresh publishes a complete archive or leaves the cache as it was.
 
-Fabricated archives only; stream_file is patched, so nothing reaches the SEC.
+Fabricated archives only; the download helper is patched, so nothing reaches the SEC.
 """
 import asyncio
 import io
@@ -36,7 +36,7 @@ def refresh(root, extension, stream=None):
     async def default_stream(url, **kwargs):
         write_archive(kwargs["path"] / f"bulk.{extension}")
 
-    with patch.object(httprequests, "stream_file", stream or default_stream):
+    with patch.object(httprequests, "_download_resumable", stream or default_stream):
         return asyncio.run(download_bulk_data(f"https://example.invalid/bulk.{extension}", root,
                                               disable_progress=True))
 
@@ -75,7 +75,7 @@ def test_preservation_does_not_follow_existing_filing_link(tmp_path):
     async def stream(url, **kwargs):
         write_archive(kwargs["path"] / "bulk.zip")
 
-    with patch.object(httprequests, "stream_file", stream), pytest.raises(ValueError, match="regular files"):
+    with patch.object(httprequests, "_download_resumable", stream), pytest.raises(ValueError, match="regular files"):
         asyncio.run(download_bulk_data("https://example.invalid/bulk.zip", tmp_path,
                                       disable_progress=True, preserve_existing_filings=True))
     assert outside.read_bytes() == b"outside"

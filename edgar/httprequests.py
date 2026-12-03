@@ -1,3 +1,4 @@
+import asyncio
 import errno
 import gzip
 import inspect
@@ -86,6 +87,10 @@ BULK_WAIT_MAX = 120  # max 2min delay
 # Longer read timeout for bulk downloads - SEC files can be slow on congested connections
 # Connect stays short (10s), but read timeout is generous (5 min per chunk)
 BULK_TIMEOUT = Timeout(300.0, connect=10.0)
+# Resumed bulk downloads (GH #2093): one call gives up after this many attempts in
+# a row that add no bytes, or after this many attempts in all.
+BULK_RESUME_STALLS = 5
+BULK_RESUME_ATTEMPTS = 40
 
 # SSL errors - retry once in case of transient issues, then fail with helpful message
 SSL_RETRY_ATTEMPTS = 2  # 1 retry = 2 total attempts
@@ -1593,6 +1598,123 @@ def _bulk_staging(directory: Path, local_dir: str):
                     logger.warning("Failed to remove bulk staging %s: %s", staging, error)
 
 
+def _content_range(value: Optional[str]) -> tuple[Optional[int], Optional[int]]:
+    """Start and total length of a ``bytes start-end/total`` header, None where absent."""
+    unit, _, spec = (value or "").partition(" ")
+    span, _, total = spec.partition("/")
+    start = span.partition("-")[0]
+    if unit.lower() != "bytes" or not start.isdigit():
+        return None, None
+    return int(start), int(total) if total.isdigit() else None
+
+
+def _resume_delay(stalls: int) -> float:
+    """Seconds to wait before the next attempt; grows while attempts add nothing."""
+    return min(RETRY_WAIT_INITIAL * 2**stalls, BULK_WAIT_MAX)
+
+
+async def _fetch_part(url: str, part_path: Path, etag_path: Path, client: Optional[AsyncClient], progress: tqdm) -> bool:
+    """Make one request, appending to ``part_path``. True once it holds the whole file."""
+    offset = part_path.stat().st_size if part_path.exists() else 0
+    etag = etag_path.read_text(encoding="utf-8") if offset and etag_path.exists() else ""
+    # Ranges apply to the bytes as sent, so ask for them unencoded.
+    headers = {"Accept-Encoding": "identity"}
+    if etag:
+        # If-Range: a changed file comes back whole (200) instead of as a range
+        # that would be appended to the bytes of the old one.
+        headers.update({"Range": f"bytes={offset}-", "If-Range": etag})
+    async with async_http_client(client, timeout=BULK_TIMEOUT, bypass_cache=True) as async_client:
+        async with async_client.stream("GET", url, headers=headers) as response:
+            if response.status_code == 206:
+                start, total = _content_range(response.headers.get("Content-Range"))
+                if not etag or start != offset or response.headers.get("ETag", etag) != etag:
+                    # Never append bytes to the wrong place: start again from zero.
+                    part_path.unlink(missing_ok=True)
+                    return False
+                mode = "ab"
+            elif response.status_code == 200:
+                length = response.headers.get("Content-Length", "")
+                offset, total, mode = 0, int(length) if length.isdigit() else None, "wb"
+            elif response.status_code == 416 and offset:
+                part_path.unlink(missing_ok=True)
+                return False
+            else:
+                inspect_response(response)
+                raise TransportError(f"HTTP {response.status_code} from {url}", url=url, status_code=response.status_code)
+            progress.reset(total=total)
+            progress.update(offset)
+            with part_path.open(mode) as handle:
+                if mode == "wb":
+                    # Record the validator only once the old bytes are gone. A weak
+                    # ETag cannot be used with If-Range, so without a strong one
+                    # the part is not resumed.
+                    new_etag = response.headers.get("ETag", "")
+                    if new_etag and not new_etag.startswith("W/"):
+                        etag_path.write_text(new_etag, encoding="utf-8")
+                    else:
+                        etag_path.unlink(missing_ok=True)
+                # No chunk size: bytes are written as they arrive, so a dropped
+                # connection loses nothing already received.
+                async for chunk in response.aiter_bytes():
+                    handle.write(chunk)
+                    progress.update(len(chunk))
+    size = part_path.stat().st_size
+    if total is None or size == total:
+        return True
+    if size > total:
+        part_path.unlink(missing_ok=True)
+    return False
+
+
+@with_identity
+async def _download_resumable(
+    url: str, path: Union[str, Path], part_path: Path, client: Optional[AsyncClient] = None, disable_progress: bool = False, **kwargs
+) -> None:
+    """Download ``url`` into ``path``, resuming from ``part_path`` after a dropped connection.
+
+    The bytes received so far stay in ``part_path`` and a sidecar
+    ``<part_path>.etag`` holds the ETag they belong to. Each retry, and each later
+    call given the same ``part_path``, asks only for the rest. Only a complete file
+    is moved to ``path``; on failure the part stays for the next call.
+    """
+    destination = Path(path)
+    if destination.is_dir():
+        destination = destination / os.path.basename(url)
+    etag_path = part_path.with_name(part_path.name + ".etag")
+    stalls = attempts = 0
+    with tqdm(
+        unit="B",
+        unit_scale=True,
+        unit_divisor=1024,
+        leave=False,
+        dynamic_ncols=True,
+        desc=f"Downloading {os.path.basename(url)}",
+        disable=disable_progress,
+    ) as progress:
+        while True:
+            attempts += 1
+            before = part_path.stat().st_size if part_path.exists() else 0
+            error = None
+            try:
+                if await _fetch_part(url, part_path, etag_path, client, progress):
+                    break
+            except Exception as exc:
+                if not should_retry(exc):
+                    raise
+                error = exc
+            after = part_path.stat().st_size if part_path.exists() else 0
+            stalls = 0 if after > before else stalls + 1
+            if stalls >= BULK_RESUME_STALLS or attempts >= BULK_RESUME_ATTEMPTS:
+                if error is not None:
+                    raise error
+                raise TransportError(f"Could not download {url} in {attempts} attempts", url=url)
+            logger.info("Resuming %s from byte %d (attempt %d): %s", url, after, attempts + 1, error)
+            await asyncio.sleep(_resume_delay(stalls))
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    os.replace(part_path, destination)
+    etag_path.unlink(missing_ok=True)
+
+
 @retry(
     on=should_retry,
     attempts=BULK_RETRY_ATTEMPTS,
@@ -1615,6 +1737,10 @@ async def download_bulk_data(
     A refresh replaces the whole ``data_directory/<archive name>`` directory. It never
     leaves a mix of old and new files, but the swap is two renames, so a reader that
     looks between them briefly finds no directory.
+
+    A dropped connection does not start the download over: the bytes received stay
+    in ``data_directory/<archive name>.part`` and the next attempt, or the next call,
+    asks only for the rest.
 
     Args:
         client: The httpx2.AsyncClient instance
@@ -1655,9 +1781,14 @@ async def download_bulk_data(
 
     try:
         download_path.mkdir()
-        # Download the file
+        # Download the file. The partial download sits beside the cache rather than in
+        # staging, which every attempt recreates, so a retry or a later call resumes
+        # it instead of starting over. The coordinator keeps one writer per part.
         try:
-            await stream_file(url, client=client, path=staging_path, disable_progress=disable_progress)
+            with _bulk_file_lock(data_directory / f".{local_dir}.lock"):
+                await _download_resumable(url, client=client, path=staging_path,
+                                          part_path=data_directory / f"{filename}.part",
+                                          disable_progress=disable_progress)
         except Exception as e:
             raise IOError(f"Failed to download file: {e}") from e
 
