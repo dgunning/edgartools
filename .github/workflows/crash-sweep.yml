@@ -11,7 +11,7 @@ name: Crash sweep
 
 on:
   schedule:
-    - cron: '0 9 * * 2'   # Tuesdays 09:00 UTC; Monday's successor scan runs first
+    - cron: '37 9 * * 2'  # Tuesdays 09:37 UTC, off the hour; Monday's successor scan runs first
   workflow_dispatch:
     inputs:
       days:
