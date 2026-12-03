@@ -616,3 +616,26 @@ class TestEdgarOwnershipTool:
             analysis_type="unknown_type",
         )
         assert result.success is False
+
+
+class TestReadOnlyAnnotations:
+    """Tools without a dedicated test class above still advertise read-only."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "edgar_proxy",
+            "edgar_text_search",
+            "edgar_trends",
+            "edgar_notes",
+            "edgar_monitor",
+            "edgar_screen",
+            "edgar_fund",
+        ],
+    )
+    async def test_tool_is_read_only(self, name):
+        """The tool advertises read-only so Claude honors Always allow."""
+        annotations = await _annotations(name)
+        assert annotations.readOnlyHint is True
+        assert annotations.destructiveHint is False
