@@ -1,0 +1,148 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - www.sec.gov
+    method: GET
+    uri: https://www.sec.gov/Archives/edgar/data/2119451/000094787126001066/0000947871-26-001066-index.html
+  response:
+    body:
+      string: "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\" \"http://www.w3.org/TR/html4/loose.dtd\">\n<html
+        xmlns=\"http://www.w3.org/1999/xhtml\">\n<head>\n<meta http-equiv=\"Content-Type\"
+        content=\"text/html; charset=utf-8\" />\n<meta http-equiv=\"Last-Modified\"
+        content=\"Mon, 30 Nov 2026 17:35:43 GMT\" />\n<title>EDGAR Filing Documents
+        for 0000947871-26-001066</title>\n<link  rel=\"stylesheet\" href=\"/edgar/search/global/css/bootstrap/bootstrap.min.css\"
+        type=\"text/css\" />\n<link rel=\"stylesheet\" type=\"text/css\" href=\"/include/interactive2.css\"
+        />\n</head>\n<body style=\"margin: 0; font-size: 16px; \">\n<!-- SEC Web Analytics
+        - For information please visit: https://www.sec.gov/privacy.htm#collectedinfo
+        -->\n<noscript><iframe src=\"//www.googletagmanager.com/ns.html?id=GTM-TD3BKV\"\nheight=\"0\"
+        width=\"0\" style=\"display:none;visibility:hidden\"></iframe></noscript>\n<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':\nnew
+        Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],\nj=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=\n'//www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);\n})(window,document,'script','dataLayer','GTM-TD3BKV');</script>\n<!--
+        End SEC Web Analytics -->\n<noscript><div style=\"color:red; font-weight:bold;
+        text-align:center;\">This page uses Javascript. Your browser either doesn't
+        support Javascript or you have it turned off. To see this page as it is meant
+        to appear please use a Javascript enabled browser.</div></noscript>\n<!--
+        BEGIN BANNER -->\n<div  id=\"header\" style=\"text-align: center;\">\n   <nav
+        id=\"main-navbar\" class=\"navbar navbar-expand\">\n      <ul class=\"navbar-nav\">\n
+        \        <li class=\"nav-item\">\n            <a class=\"nav__sec_link\" href=\"https://www.sec.gov\">\n
+        \              <img src=\"/edgar/search/images/edgar-logo-2x.png\" alt=\"\"
+        style=\"height:6.25rem\">\n            </a>\n         </li>\n         <li
+        class=\"nav-item\">\n            <a class=\"nav__sec_link\" href=\"https://www.sec.gov\">\n
+        \              <span class=\"link-text d-inline\">SEC.gov</span>\n            </a>\n
+        \        </li>\n         <li class=\"nav-item\">\n            <a class=\"nav__link\"
+        href=\"//www.sec.gov/submit-filings/about-edgar\" id=\"edgar-short-form\"><span
+        class=\"link-text\">EDGAR</span></a>\n         </li>\n      </ul>\n\n      <ul
+        class=\"navbar-nav ml-auto\">\n         <li class=\"nav-item\">\n\t\t\t<a
+        href=\"/cgi-bin/browse-edgar?action=getcurrent\" class=\"nav__link\">Latest
+        Filings</a> \n         </li>\n         <li class=\"nav-item\">\n            <a
+        href=\"https://www.sec.gov/edgar/search-and-access\" class=\"nav__link\">Filings
+        search tools</a>\n         </li>\n      </ul>\n   </nav>\n   <div style=\"position:
+        absolute;width: 100%;\"> <h1 style=\"position: relative;top: -60px;\">Filing
+        Detail</h1></div>\n</div>\n<!-- END BANNER -->\n\n\n<!-- BEGIN BREADCRUMBS
+        -->\n<div id=\"breadCrumbs\">\n   <ul>\n      <li><a href=\"/index.htm\">SEC
+        Home</a> &#187;</li>\n      <li><a href=\"/edgar/searchedgar/companysearch.html\">Company
+        Search</a> &#187;</li>\n      <li class=\"last\">Current Page</li>\n   </ul>\n</div>\n<!--
+        END BREADCRUMBS -->\n\n<div id=\"contentDiv\">\n<!-- START FILING DIV -->\n<div
+        class=\"formDiv\">\n   <div id=\"formHeader\">\n      <div id=\"formName\">\n
+        \        <strong>Form 4</strong> - Statement of changes in beneficial ownership
+        of securities \n      </div>\n      <div id=\"secNum\">\n         <strong><acronym
+        title=\"Securities and Exchange Commission\">SEC</acronym> Accession <acronym
+        title=\"Number\">No.</acronym></strong> 0000947871-26-001066\n      </div>\n
+        \  </div>\n   <div class=\"formContent\">\n   \n      <div class=\"formGrouping\">\n
+        \        <div class=\"infoHead\">Filing Date</div>\n         <div class=\"info\">2026-11-30</div>\n
+        \        <div class=\"infoHead\">Accepted</div>\n         <div class=\"info\">2026-11-30
+        12:35:43</div>\n         <div class=\"infoHead\">Documents</div>\n         <div
+        class=\"info\">1</div>\n      </div>\n      <div class=\"formGrouping\">\n
+        \        <div class=\"infoHead\">Period of Report</div>\n         <div class=\"info\">2026-11-25</div>\n
+        \     </div>\n      <div style=\"clear:both\"></div>\n<!-- END FILING DIV
+        -->\n<!-- START DOCUMENT DIV -->\n  </div>\n    </div>\n<div class=\"formDiv\">\n
+        \  <div style=\"padding: 0px 0px 4px 0px; font-size: 12px; margin: 0px 2px
+        0px 5px; width: 100%; overflow:hidden\">\n      <p>Document Format Files</p>\n
+        \     <table class=\"tableFile\" summary=\"Document Format Files\">\n         <tr>\n
+        \           <th scope=\"col\" style=\"width: 5%;\"><acronym title=\"Sequence
+        Number\">Seq</acronym></th>\n            <th scope=\"col\" style=\"width:
+        40%;\">Description</th>\n            <th scope=\"col\" style=\"width: 20%;\">Document</th>\n
+        \           <th scope=\"col\" style=\"width: 10%;\">Type</th>\n            <th
+        scope=\"col\">Size</th>\n         </tr>\n         <tr>\n            <td scope=\"row\">1</td>\n
+        \           <td scope=\"row\">FORM 4 - UEDA</td>\n            <td scope=\"row\"><a
+        href=\"/Archives/edgar/data/1094517/000094787126001066/xslF345X06/ownership.xml\">ownership.html</a></td>\n
+        \           <td scope=\"row\">4</td>\n            <td scope=\"row\">&nbsp;</td>\n
+        \        </tr>\n         <tr class=\"evenRow\">\n            <td scope=\"row\">1</td>\n
+        \           <td scope=\"row\">FORM 4 - UEDA</td>\n            <td scope=\"row\"><a
+        href=\"/Archives/edgar/data/1094517/000094787126001066/ownership.xml\">ownership.xml</a></td>\n
+        \           <td scope=\"row\">4</td>\n            <td scope=\"row\">4517</td>\n
+        \        </tr>\n         <tr>\n            <td scope=\"row\">&nbsp;</td>\n
+        \           <td scope=\"row\">Complete submission text file</td>\n            <td
+        scope=\"row\"><a href=\"/Archives/edgar/data/1094517/000094787126001066/0000947871-26-001066.txt\">0000947871-26-001066.txt</a></td>\n
+        \           <td scope=\"row\">&nbsp;</td>\n            <td scope=\"row\">6073</td>\n
+        \        </tr>\n      </table>\t\n   </div>\n</div>\n<!-- END DOCUMENT DIV
+        -->\n<!-- START FILER DIV -->\n<div class=\"filerDiv\">\n   <div class=\"mailer\">Mailing
+        Address\n      <span class=\"mailerAddress\">1 TOYOTA CHO TOYOTA CITY</span>\n
+        \     <span class=\"mailerAddress\">AICHI PREFECTURE 471-8571</span>\n      <span
+        class=\"mailerAddress\">\nJAPAN       <span class=\"mailerAddress\">M0</span>\n00000
+        \     </span>\n   </div>\n   <div class=\"mailer\">Business Address\n      <span
+        class=\"mailerAddress\">1 TOYOTA CHO TOYOTA CITY</span>\n      <span class=\"mailerAddress\">AICHI
+        PREFECTURE 471-8571</span>\n      <span class=\"mailerAddress\">\nJAPAN       <span
+        class=\"mailerAddress\">M0</span>\n00000      </span>\n      <span class=\"mailerAddress\">81-565-28-2121</span>\n
+        \  </div>\n<div class=\"companyInfo\">\n  <span class=\"companyName\">TOYOTA
+        MOTOR CORP/ (<a href=\"/cgi-bin/own-disp?CIK=0001094517&amp;action=getissuer\">Issuer</a>)\n
+        <acronym title=\"Central Index Key\">CIK</acronym>: <a href=\"/cgi-bin/browse-edgar?CIK=0001094517&amp;action=getcompany\">0001094517
+        (see all company filings)</a></span>\n<p class=\"identInfo\"><acronym title=\"Internal
+        Revenue Service Number\">EIN.</acronym>: <strong>000000000</strong> | State
+        of Incorp.: <strong>M0</strong> | Fiscal Year End: <strong>0331</strong><br
+        /><acronym title=\"Standard Industrial Code\">SIC</acronym>: <b><a href=\"/cgi-bin/browse-edgar?action=getcompany&amp;SIC=3711&amp;owner=include\">3711</a></b>
+        Motor Vehicles &amp; Passenger Car Bodies<br />(CF Office: 04 Manufacturing)</p>\n</div>\n<div
+        class=\"clear\"></div>\n</div>\n<div class=\"filerDiv\">\n   <div class=\"mailer\">Mailing
+        Address\n      <span class=\"mailerAddress\">1 TOYOTA CHO</span>\n      <span
+        class=\"mailerAddress\">\nTOYOTA CITY       <span class=\"mailerAddress\">AICHI
+        PREFECTURE</span>\n      <span class=\"mailerAddress\">Japan</span>\n471-8571
+        \     </span>\n   </div>\n   <div class=\"mailer\">Business Address\n   </div>\n<div
+        class=\"companyInfo\">\n  <span class=\"companyName\">Ueda Tatsuro (<a href=\"/cgi-bin/own-disp?CIK=0002119451&amp;action=getowner\">Reporting</a>)\n
+        <acronym title=\"Central Index Key\">CIK</acronym>: <a href=\"/cgi-bin/browse-edgar?CIK=0002119451&amp;action=getcompany\">0002119451
+        (see all company filings)</a></span>\n<p class=\"identInfo\">Type: <strong>4</strong>
+        | Act: <strong>34</strong> | File No.: <a href=\"/cgi-bin/browse-edgar?filenum=001-14948&amp;action=getcompany\"><strong>001-14948</strong></a>
+        | Film No.: <strong>261610942</strong></p>\n</div>\n<div class=\"clear\"></div>\n</div>\n<!--
+        END FILER DIV -->\n</div>\n"
+    headers:
+      cache-control:
+      - no-cache
+      connection:
+      - keep-alive
+      content-length:
+      - '8184'
+      content-type:
+      - text/html
+      date:
+      - Tue, 01 Dec 2026 08:00:58 GMT
+      last-modified:
+      - Mon, 30 Nov 2026 17:35:43 GMT
+      set-cookie:
+      - _abck=D097C6379F9A0AA181A910C77F70FC0B~-1~YAAQ0rvVF54FSxeiAQAA/AafMBGv0XyKWfN+dheCJAS27rPHd3thWJRD2Gn984EI/yCw4m7Nd5i6etaC9+exqb/qiGdEiJatGViWZrHjHJtrJdFVo0ivn57QQXxKKvZcPWbDxsUI+buMh1+jUyq1iZRwLVZT7sO3CvGLDFYtHOCio9yoYkva2XhOutKini2FFP/C2Q2dRjG2zrdDJMXjghEW/DslbWuqgNPwYJAN9FSixriKVJKlfIxtXNzfz/OP3JTt3b+JbinZEF6oXKmxjxeZNSSXe837eloIIGsnfUyXdkvr6PbphUdyb4H5/2drLaFDWs9IgiW+5iggdRV/A9yD90UDM5nMBFnmKw0ahNXMQ+zKYPVUkr04FVn+FYyVkCfOb7GMDR9t5TTMlYJ3BSpOB9e1vHQdUegOIo3qNmLbreiweDKf8Gy4L4F9V9YmsapYpjrHKRux8A==~-1~-1~-1~-1~-1;
+        Domain=.sec.gov; Path=/; Expires=Wed, 01 Dec 2027 08:00:58 GMT; Max-Age=31536000;
+        SameSite=None; Secure
+      - bm_sz=573FB79276E9E6BE7EA4653852796903~YAAQ0rvVF58FSxeiAQAA/AafMAIZqaokb9vwYp6e18ztMoKrV3hKhSpc42MZotzDlBmaEKcb91Cox26Y4Wy97lLPehD+DRktXQcbAcTrY+hlLb1M4Y4b2IaZ7Emhgh+EL07wIJqWyFfNuO1eN9cVg4pipmq7rT3obREMNvuOGa0mn8xUvRkoKUucB+Y7GcOay4dv2jc7O9yUCJwCYDB7aGC7CMbnuJF3h5kzKXLCTcpADaio97gKAPOOzT5FQNY96Hyw6SMzglknneUfs4CYxjNOwNir4qp6VNSR3ln7wT4IMz2vc/M8sF1gqnHL0WVV2g2zPfSQ4gQVYC575Pns/QUWqewSJu4H0tAEbIzljstaE1Fa~4272946~4408624;
+        Domain=.sec.gov; Path=/; Expires=Tue, 01 Dec 2026 12:00:57 GMT; Max-Age=14399;
+        SameSite=None; Secure
+      strict-transport-security:
+      - max-age=31536000 ; includeSubDomains ; preload
+      vary:
+      - Accept-Encoding
+      x-akamai-transformed:
+      - 0 - 0 -
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - SAMEORIGIN
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+version: 1
