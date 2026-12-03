@@ -68,7 +68,15 @@ class TopLevel:
 
 
 def classify_tops(tree: Dict[str, Optional[str]], mv: MemberValues, order: List[str],
-                  close: Callable[[float, float, int], bool]) -> TopLevel:
+                  close: Callable[[float, float, int], bool],
+                  total: Optional[float] = None) -> TopLevel:
+    """Classify the valued members of one period: segments, children, reconciling members,
+    and the tops left out (aliases, value subtotals, split-only aggregates).
+
+    An alias or subtotal is found by value alone, so with a consolidated `total` it is left
+    out only when that does not move the segment sum away from the total; otherwise it is a
+    real segment whose amount happens to match.
+    """
     vals = mv.amounts
     out = TopLevel()
 
@@ -102,7 +110,28 @@ def classify_tops(tree: Dict[str, Optional[str]], mv: MemberValues, order: List[
 
     kept = _drop_aliases(plain, has_kids, vals, out.aliases)
     out.segments = _drop_subtotals(kept, has_kids, vals, close, out.subtotals)
+    if total is not None:
+        _restore_coincidences(out, plain, vals, total)
     return out
+
+
+def _restore_coincidences(out: TopLevel, plain: List[str], vals: Dict[str, float],
+                          total: float) -> None:
+    """Put back a dropped alias or subtotal when adding it brings the segment sum closer to
+    the consolidated total: its amount matched another's by coincidence."""
+    segment_sum = sum(vals[m] for m in out.segments)
+    restored = []
+    for m in plain:
+        if m not in out.aliases and m not in out.subtotals:
+            continue
+        if abs(segment_sum + vals[m] - total) < abs(segment_sum - total):
+            segment_sum += vals[m]
+            restored.append(m)
+            out.aliases.pop(m, None)
+            out.subtotals.pop(m, None)
+    if restored:
+        keep = set(out.segments) | set(restored)
+        out.segments = [m for m in plain if m in keep]
 
 
 def _drop_aliases(plain: List[str], has_kids: set, vals: Dict[str, float],

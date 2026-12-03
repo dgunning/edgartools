@@ -40,17 +40,19 @@ class PeriodFacts:
     """The concept's numeric facts for one period, indexed by signature."""
 
     def __init__(self, frame: pd.DataFrame, dim_columns: List[str]):
-        self.facts: List[Fact] = []
-        seen = set()
         axes = [(c, axis_from_column(c)) for c in dim_columns]
+        # Duplicate facts for one context (a precise amount and a rounded restatement, such as
+        # CSX's 14,092M at decimals -6 beside 14.1B at -8) carry one value: the most precise.
+        by_pairs: Dict[Signature, Fact] = {}
         # to_dict, not itertuples: axis columns such as 'dim_us-gaap_X' are not identifiers.
         for values in frame[["numeric_value", "decimals", *dim_columns]].to_dict("records"):
             pairs = frozenset((axis, values[col]) for col, axis in axes
                               if isinstance(values.get(col), str) and values[col])
-            if pairs in seen:  # duplicate facts (same context, restated) carry one value
-                continue
-            seen.add(pairs)
-            self.facts.append(Fact(pairs, float(values["numeric_value"]), _decimals(values.get("decimals"))))
+            fact = Fact(pairs, float(values["numeric_value"]), _decimals(values.get("decimals")))
+            held = by_pairs.get(pairs)
+            if held is None or _precision(fact) > _precision(held):
+                by_pairs[pairs] = fact
+        self.facts: List[Fact] = list(by_pairs.values())
 
     def consolidated(self) -> Optional[Fact]:
         return next((f for f in self.facts if not f.pairs), None)
@@ -62,7 +64,25 @@ class PeriodFacts:
         return [f for f in self.facts if f.segment is None and f.pairs]
 
     def decimals(self) -> List[int]:
-        return [f.decimals for f in self.facts if f.decimals is not None]
+        """Decimals of the facts a reconciliation can sum: the consolidated fact, the segment
+        facts and the consolidation items. Facts on other axes alone (a product or
+        geography table, an acquired business) are never summed, so a coarsely rounded one
+        must not loosen the tolerance. With a consolidated fact, nothing rounded more coarsely
+        than it counts either: a segment-by-product narrative amount (ABT's COVID-19 testing
+        at 1.6B, decimals -8) sits on the segment axis but is not part of the sum."""
+        cons = self.consolidated()
+        floor = cons.decimals if cons is not None and cons.decimals is not None else None
+        return [f.decimals for f in self.facts if f.decimals is not None and _summable(f)
+                and (floor is None or f.decimals >= floor)]
+
+
+def _summable(f: Fact) -> bool:
+    return f.segment is not None or all(a == CONSOLIDATION_AXIS for a, _ in f.pairs)
+
+
+def _precision(f: Fact) -> float:
+    """Higher is more precise; INF decimals (None) is exact."""
+    return float("inf") if f.decimals is None else f.decimals
 
 
 def _decimals(value) -> Optional[int]:
@@ -208,23 +228,12 @@ def _value_by_splits(pf: PeriodFacts, by_member: Dict[str, Dict[Signature, float
             out.notes.append(f"{local_name(axis)} is not a split of the total (its members overlap), "
                              f"so it was not summed")
             continue
-        kept, dropped = _dedupe_aliases(parts)
-        out.amounts[m] = sum(kept.values())
-        out.methods[m] = (f"sum over {local_name(axis)} ({len(kept)} parts"
-                          + (f", {dropped} alias dropped)" if dropped else ")"))
+        # Every part is summed: two parts with equal amounts (two countries at 150M) are
+        # two amounts, and a part that repeats another would make the split overrun.
+        out.amounts[m] = sum(parts.values())
+        out.methods[m] = f"sum over {local_name(axis)} ({len(parts)} parts)"
         out.split_axis = axis
         out.split_valued.append(m)
-
-
-def _dedupe_aliases(parts: Dict[str, float]) -> Tuple[Dict[str, float], int]:
-    """Two parts with the same non-zero value are one amount under two names; keep the first."""
-    seen, kept = set(), {}
-    for k, v in parts.items():
-        if v != 0 and v in seen:
-            continue
-        seen.add(v)
-        kept[k] = v
-    return kept, len(parts) - len(kept)
 
 
 def _is_split(pf: PeriodFacts, axis: str, mv: MemberValues, total: Optional[float],
@@ -244,5 +253,4 @@ def _is_split(pf: PeriodFacts, axis: str, mv: MemberValues, total: Optional[floa
             parts.setdefault(extra[0][1], f.value)
     if len(parts) < 2:
         return True
-    kept, _ = _dedupe_aliases(parts)
-    return close(sum(kept.values()), total, len(kept))
+    return close(sum(parts.values()), total, len(parts))

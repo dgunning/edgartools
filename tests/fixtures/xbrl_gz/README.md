@@ -22,7 +22,7 @@ Used by `tests/issues/regression/test_issue_68lp_gh577_validation.py` and
 stitching; checked against `filing.xbrl()` on 2026-11-23 by comparing the stitched cash flow
 statement on both stitching paths).
 BXP and PBHC are used by `tests/issues/regression/test_issue_1438_classification_evidence.py`.
-MSFT, JNJ, UNH, CAT, XOM, PGR, WFC and SO (and PBHC, as a filing with no segment facts) are used by
+MSFT, JNJ, UNH, CAT, XOM, PGR, WFC, SO, CSX and HLT (and PBHC, as a filing with no segment facts) are used by
 `tests/xbrl/test_segments_breakdown.py`. MSFT embeds its linkbases in the schema, like SLB. For these
 eight, `Financials.breakdown("Revenue")` on the fixture gave the same rows and reconciliation as on
 `filing.xbrl()` of the live filing, checked on 2026-12-02.

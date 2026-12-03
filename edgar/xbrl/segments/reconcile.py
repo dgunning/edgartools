@@ -105,11 +105,14 @@ def search(base: float, n_base: int, target: float, candidates: List[Candidate],
            close: Tolerance) -> Tuple[Optional[List[Candidate]], float]:
     """Pick reconciling rows that close base -> target.
 
-    Searches subsets of at most MAX_ROWS of the first MAX_CANDIDATES candidates (standard
-    members first) for the minimum residual, then the fewest rows. Returns (rows, residual);
-    rows is None when no subset closes the gap within tolerance, and residual is then the
-    gap with no rows applied.
+    When base already ties to target within tolerance, no rows are added. Otherwise searches
+    subsets of at most MAX_ROWS of the first MAX_CANDIDATES candidates (standard members
+    first) for the minimum residual, then the fewest rows. Returns (rows, residual); rows is
+    None when no subset closes the gap within tolerance. The residual is always target less
+    what was summed (base plus the rows), the sign of an 'unexplained' row.
     """
+    if close(base, target, n_base):
+        return [], target - base
     ordered = sorted(candidates, key=lambda c: (not c.standard, c.key))[:MAX_CANDIDATES]
     best: Tuple[float, int, Tuple[Candidate, ...]] = (abs(base - target), 0, ())
     for k in range(1, min(len(ordered), MAX_ROWS) + 1):
@@ -119,5 +122,5 @@ def search(base: float, n_base: int, target: float, candidates: List[Candidate],
                 best = (r, k, combo)
     rows = list(best[2])
     if close(base + sum(c.value for c in rows), target, n_base + len(rows)):
-        return rows, base + sum(c.value for c in rows) - target
-    return None, base - target
+        return rows, target - (base + sum(c.value for c in rows))
+    return None, target - base

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 
@@ -41,7 +41,10 @@ class DocumentContext:
 
     @property
     def is_annual(self) -> bool:
-        return self.fiscal_period in (None, "", "FY")
+        if self.fiscal_period:
+            return self.fiscal_period == "FY"
+        # No DocumentFiscalPeriodFocus: fall back on the form, so a 10-Q stays quarterly.
+        return "10-Q" not in (self.document_type or "").upper()
 
     def describe(self) -> str:
         parts = [self.entity_name or "this filing"]
@@ -106,13 +109,15 @@ def _label(doc: DocumentContext, kind: str, end: date, column: str) -> str:
 
 
 def reporting_periods(concept_facts: pd.DataFrame, consolidated: pd.DataFrame,
-                      segment_facts: pd.DataFrame, doc: DocumentContext,
-                      ytd: bool = False) -> Dict[str, List[ReportingPeriod]]:
+                      segment_facts: pd.DataFrame, doc: DocumentContext) -> Dict[str, List[ReportingPeriod]]:
     """Every reporting period for a concept, grouped by kind.
 
     Returns {'default': [...], 'ytd': [...], 'all': [...]}, newest first. 'default' is the
     annual group for a 10-K and the quarter group for a 10-Q; 'ytd' is the year-to-date
-    group of a 10-Q (empty when the filing has none).
+    group of a 10-Q: the longest group with a period ending on the document period end. A Q1
+    10-Q's year to date is its quarter. Column names are unique: a period whose end date is
+    already a column of the same kind (two annual durations ending on the same day) is named by
+    its key; a 10-Q's quarter and year to date share an end date but never a selection.
 
     The period set comes from the consolidated (no-dimension) facts, which also supply the
     reconciliation target. A concept with no consolidated fact falls back to the periods for
@@ -123,24 +128,36 @@ def reporting_periods(concept_facts: pd.DataFrame, consolidated: pd.DataFrame,
     if frame is None:
         return result
     durations, instants = _period_dates(frame, segment_facts, doc)
+    columns: Dict[str, set] = {}   # column names used per selection
+
+    def name(bucket: str, key: str, end: str, label: str) -> Tuple[str, str]:
+        used = columns.setdefault(bucket, set())
+        if end in used:
+            return key, key
+        used.add(end)
+        return end, label
+
     if durations:
         kinds, default_kind, ytd_kind = _duration_kinds(
-            _group_durations([(e - s).days for s, e in durations]), doc.is_annual)
+            _group_durations([(e - s).days for s, e in durations]), durations, doc)
         for s, e in sorted(set(durations), key=lambda p: (p[1], p[0]), reverse=True):
             kind = kinds[(e - s).days]
-            column = e.isoformat()
-            period = ReportingPeriod(key=f"duration_{s.isoformat()}_{column}", column=column,
-                                     label=_label(doc, kind, e, column), start=s.isoformat(),
-                                     end=column, kind=kind)
+            key = f"duration_{s.isoformat()}_{e.isoformat()}"
+            column, label = name(kind, key, e.isoformat(), _label(doc, kind, e, e.isoformat()))
+            period = ReportingPeriod(key=key, column=column, label=label, start=s.isoformat(),
+                                     end=e.isoformat(), kind=kind)
             result["all"].append(period)
             if kind == default_kind:
                 result["default"].append(period)
             elif ytd_kind and kind == ytd_kind:
                 result["ytd"].append(period)
+        if not doc.is_annual and not result["ytd"] and doc.fiscal_period == "Q1":
+            result["ytd"] = list(result["default"])
     for e in sorted(set(instants), reverse=True):
-        column = e.isoformat()
-        period = ReportingPeriod(key=f"instant_{column}", column=column, label=column,
-                                 start=None, end=column, kind="instant")
+        key = f"instant_{e.isoformat()}"
+        column, label = name("annual" if doc.is_annual else "quarter", key, e.isoformat(), e.isoformat())
+        period = ReportingPeriod(key=key, column=column, label=label,
+                                 start=None, end=e.isoformat(), kind="instant")
         result["all"].append(period)
         result["default"].append(period)
     return result
@@ -192,18 +209,22 @@ def _period_dates(frame: pd.DataFrame, segment_facts: pd.DataFrame, doc: Documen
     return durations, instants
 
 
-def _duration_kinds(groups, is_annual: bool):
+def _duration_kinds(groups, durations, doc: DocumentContext):
     """(kind per duration in days, the default kind, the year-to-date kind or None).
 
-    Groups are ordered shortest first. A 10-K's longest group is annual; a 10-Q's shortest is
-    the quarter and its longest the year to date.
+    Groups are ordered shortest first. A 10-K's longest group is annual. A 10-Q's shortest is
+    the quarter, and its year to date is the longest other group with a period ending on the
+    document period end, so a recast prior fiscal year is never taken for it.
     """
     last = len(groups) - 1
-    if is_annual:
+    if doc.is_annual:
         kinds = {d: ("annual" if gi == last else "duration") for gi, g in enumerate(groups) for d in g}
         return kinds, "annual", None
+    ends_on_doc = {(e - s).days for s, e in durations if doc.end is not None and e == doc.end}
+    ytd_group = next((gi for gi in range(last, 0, -1)
+                      if doc.end is None or ends_on_doc.intersection(groups[gi])), None)
     kinds = {}
     for gi, g in enumerate(groups):
-        kind = "quarter" if gi == 0 else ("ytd" if gi == last else "duration")
+        kind = "quarter" if gi == 0 else ("ytd" if gi == ytd_group else "duration")
         kinds.update({d: kind for d in g})
     return kinds, "quarter", "ytd"

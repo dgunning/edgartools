@@ -79,6 +79,7 @@ def breakdown(xbrl, concept: str = "Revenue", by="segment", period: Optional[str
 
     cf = cf.copy()
     cf["_ndims"] = ndims.loc[cf.index]
+    cf = _one_unit(cf)
     consolidated = cf[cf._ndims == 0]
     seg_facts = cf[cf[seg_col].notna()].copy()
     seg_facts["_segment_member"] = seg_facts[seg_col]
@@ -91,30 +92,8 @@ def breakdown(xbrl, concept: str = "Revenue", by="segment", period: Optional[str
     labels = _Labels(xbrl, frame)
 
     used_dims = [c for c in dim_cols if cf[c].notna().any()]
-    per_period: List[Tuple[ReportingPeriod, list]] = []
-    reconciliation: Dict[str, Reconciliation] = {}
-    basis: Dict[str, str] = {}
-    warnings: List[Tuple[Optional[str], str]] = [(None, note)] if note else []
-
-    for p in selected:
-        pf = PeriodFacts(_period_rows(cf, p), used_dims)
-        cons = pf.consolidated()
-        total = cons.value if cons is not None else None
-        tol = Tolerance(pf.decimals())
-        mv = value_members(pf, order, total, tol)
-        if not mv.amounts:
-            warnings.append((p.label, "no segment member has a comparable value; period left out"))
-            continue
-        rows, rec = _period_rows_and_reconciliation(pf, mv, tree, order, total, tol, p, labels,
-                                                    warnings)
-        per_period.append((p, rows))
-        reconciliation[p.column] = rec
-        if mv.basis is not None:
-            basis[p.column] = describe_signature(mv.basis)
-        else:
-            basis[p.column] = f"sum over {local_name(mv.split_axis)}" if mv.split_axis else "mixed"
-        for n in mv.notes:
-            warnings.append((p.label, n))
+    run = _consistent_run(selected, cf, used_dims, order, tree, labels, note)
+    per_period, reconciliation, basis, warnings = run.per_period, run.reconciliation, run.basis, run.warnings
 
     if not per_period:
         raise SegmentDataNotFoundError(filing=filing_name,
@@ -139,6 +118,52 @@ def breakdown(xbrl, concept: str = "Revenue", by="segment", period: Optional[str
     )
 
 
+class _Run:
+    """The rows, reconciliations and warnings of every selected period, and which members
+    were shown with their parts (nested) or without them (flat)."""
+
+    def __init__(self, note):
+        self.per_period: List[Tuple[ReportingPeriod, list]] = []
+        self.reconciliation: Dict[str, Reconciliation] = {}
+        self.basis: Dict[str, str] = {}
+        self.warnings: List[Tuple[Optional[str], str]] = [(None, note)] if note else []
+        self.flat: set = set()
+        self.nested: set = set()
+
+
+def _consistent_run(selected, cf, used_dims, order, tree, labels, note) -> _Run:
+    """Run every period. A member shown with its parts in one period and flat in another
+    would get one role for two shapes, so it is then shown flat in every period."""
+    run = _run_periods(selected, cf, used_dims, order, tree, labels, note, flat=frozenset())
+    if run.flat & run.nested:
+        run = _run_periods(selected, cf, used_dims, order, tree, labels, note, flat=frozenset(run.flat))
+    return run
+
+
+def _run_periods(selected, cf, used_dims, order, tree, labels, note, flat) -> _Run:
+    run = _Run(note)
+    for p in selected:
+        pf = PeriodFacts(_period_rows(cf, p), used_dims)
+        cons = pf.consolidated()
+        total = cons.value if cons is not None else None
+        tol = Tolerance(pf.decimals())
+        mv = value_members(pf, order, total, tol)
+        if not mv.amounts:
+            run.warnings.append((p.label, "no segment member has a comparable value; period left out"))
+            continue
+        rows, rec = _period_rows_and_reconciliation(pf, mv, tree, order, total, tol, p, labels,
+                                                    run, flat)
+        run.per_period.append((p, rows))
+        run.reconciliation[p.column] = rec
+        if mv.basis is not None:
+            run.basis[p.column] = describe_signature(mv.basis)
+        else:
+            run.basis[p.column] = f"sum over {local_name(mv.split_axis)}" if mv.split_axis else "mixed"
+        for n in mv.notes:
+            run.warnings.append((p.label, n))
+    return run
+
+
 # ---------------------------------------------------------------------------
 # periods
 # ---------------------------------------------------------------------------
@@ -152,7 +177,7 @@ def _select_periods(groups, period, filing_name) -> List[ReportingPeriod]:
             raise SegmentDataNotFoundError(filing=filing_name,
                                            reason="no year-to-date period carries segment facts")
     else:
-        text = str(period).strip().lower()
+        text = _period_text(period)
         ordered = groups["default"] + [p for p in groups["all"] if p not in groups["default"]]
         chosen = [next((p for p in ordered if text in (p.key.lower(), p.column, p.label.lower())), None)]
         if chosen[0] is None:
@@ -166,6 +191,23 @@ def _select_periods(groups, period, filing_name) -> List[ReportingPeriod]:
                                        reason="no reporting period carries both segment facts and "
                                               "a period on or before the document period end")
     return chosen
+
+
+def _period_text(period) -> str:
+    """A period argument as lower-case text; an int year such as 2025 means 'fy2025'."""
+    if isinstance(period, int) and not isinstance(period, bool):
+        return f"fy{period}"
+    return str(period).strip().lower()
+
+
+def _one_unit(cf: pd.DataFrame) -> pd.DataFrame:
+    """Keep one unit, the consolidated facts' most common one (else the segment facts'), so a
+    filing that tags a concept in two currencies never mixes them in a sum."""
+    if "unit_ref" not in cf or cf.unit_ref.nunique(dropna=True) < 2:
+        return cf
+    consolidated = cf[cf._ndims == 0].unit_ref.dropna()
+    unit = (consolidated if len(consolidated) else cf.unit_ref.dropna()).mode().iloc[0]
+    return cf[cf.unit_ref == unit]
 
 
 def _period_rows(cf: pd.DataFrame, p: ReportingPeriod) -> pd.DataFrame:
@@ -221,11 +263,11 @@ def _method(mv, m: str) -> str:
     return method
 
 
-def _period_rows_and_reconciliation(pf, mv, tree, order, total, tol, p, labels, warnings):
-    tops = classify_tops(tree, mv, order, tol)
+def _period_rows_and_reconciliation(pf, mv, tree, order, total, tol, p, labels, run, flat=frozenset()):
+    tops = classify_tops(tree, mv, order, tol, total)
 
     def warn(message: str) -> None:
-        warnings.append((p.label, message))
+        run.warnings.append((p.label, message))
 
     _warn_dropped(tops, mv, labels, warn)
     base = sum(mv.amounts[m] for m in tops.segments)
@@ -233,7 +275,7 @@ def _period_rows_and_reconciliation(pf, mv, tree, order, total, tol, p, labels, 
     status, residual, used = _reconcile_top(base, len(tops.segments), total, candidates, tol)
 
     emitter = _RowEmitter(pf, mv, tops, labels, tol, warn,
-                          remaining=[c for c in candidates if c not in used])
+                          remaining=[c for c in candidates if c not in used], run=run, flat=flat)
     for m in tops.segments:
         emitter.emit(m, None, 0)
     rows = emitter.rows
@@ -242,7 +284,7 @@ def _period_rows_and_reconciliation(pf, mv, tree, order, total, tol, p, labels, 
                          0, "reconciling", c.source, c.value))
     if status == "unexplained":
         rows.append(_row(("unexplained",), "Unexplained difference", None, None, 0, "unexplained",
-                         "consolidated total less segments", total - base))
+                         "consolidated total less segments", residual))
     rec = Reconciliation(period=p.column, status=status, consolidated=total, segment_sum=base,
                          rows_used=tuple(c.member for c in used),
                          residual=residual, tolerance=tol.allowed(len(tops.segments) + len(used)))
@@ -285,9 +327,11 @@ def _reconcile_top(base, n_segments, total, candidates, tol):
 class _RowEmitter:
     """Emits a segment's row and, when its parts add up to it, the rows beneath it."""
 
-    def __init__(self, pf, mv, tops, labels, tol, warn, remaining: List[Candidate]):
+    def __init__(self, pf, mv, tops, labels, tol, warn, remaining: List[Candidate], run, flat):
         self.pf, self.mv, self.tops, self.labels, self.tol, self.warn = pf, mv, tops, labels, tol, warn
         self.remaining = remaining   # top-level candidates not used there; a parent may claim them
+        self.run = run               # records which members were shown nested or flat
+        self.flat = flat             # members to show flat: their parts fail in some period
         self.rows: list = []
 
     def emit(self, m: str, parent: Optional[str], level: int) -> None:
@@ -314,19 +358,26 @@ class _RowEmitter:
         """Whether m's parts add up to it, and the reconciling rows needed to make them."""
         if not child_vals:
             return False, []
+        if m in self.flat:
+            self.warn(f"the parts of {self.labels.member(m)} do not add up to it in every period; "
+                      f"shown without its parts")
+            return False, []
         target = self.mv.amounts[m]
         base = sum(child_vals.values())
         if self.tol(base, target, len(child_vals)):
+            self.run.nested.add(m)
             return True, []
         pool = parent_candidates(self.pf, self.mv, m) + list(self.remaining)
         found, _gap = search(base, len(child_vals), target, pool, self.tol)
         if found is None:
             self.warn(f"the parts of {self.labels.member(m)} do not add up to it; "
                       f"shown without its parts")
+            self.run.flat.add(m)
             return False, []
         for c in found:
             if c in self.remaining:
                 self.remaining.remove(c)
+        self.run.nested.add(m)
         return True, found
 
 

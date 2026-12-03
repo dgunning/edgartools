@@ -52,6 +52,8 @@ class Reconciliation:
     status: 'tie' (segments alone equal it), 'tie_with_reconciling' (segments plus
     `rows_used`), 'unexplained' (a residual remains and is shown as a row) or
     'not_checkable' (the concept has no consolidated fact for the period).
+    `residual` is the consolidated amount less the segments and rows used, the amount of the
+    'Unexplained difference' row when there is one.
     """
     period: str
     status: str
@@ -127,7 +129,8 @@ class Breakdown:
             if not self.periods:
                 raise ValidationError("This breakdown has no periods.", parameter="period")
             return self.periods[0]
-        text = str(period).strip()
+        text = (f"FY{period}" if isinstance(period, int) and not isinstance(period, bool)
+                else str(period).strip())
         for col in self.periods:
             if text.lower() in (col.lower(), self.period_keys.get(col, "").lower(),
                                 self.period_labels.get(col, "").lower()):

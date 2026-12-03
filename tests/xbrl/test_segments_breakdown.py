@@ -61,6 +61,8 @@ pgr = _fixture("pgr/10k_2025")
 wfc = _fixture("wfc/10k_2025")
 so = _fixture("so/10k_2025")
 pbhc = _fixture("pbhc/10k_2024")
+csx = _fixture("csx/10k_2025")
+hlt = _fixture("hlt/10k_2025")
 
 
 def _row(bd, member, parent="any"):
@@ -280,7 +282,7 @@ def _synthetic(values, decimals="-6"):
 
 
 def _reconcile(pf):
-    from edgar.xbrl.segments import _Labels, _period_rows_and_reconciliation
+    from edgar.xbrl.segments import _Labels, _period_rows_and_reconciliation, _Run
     from edgar.xbrl.segments.periods import ReportingPeriod
     from edgar.xbrl.segments.values import value_members
 
@@ -294,7 +296,7 @@ def _reconcile(pf):
     period = ReportingPeriod("duration_2025-01-01_2025-12-31", "2025-12-31", "FY2025",
                              "2025-01-01", "2025-12-31", "annual")
     labels = _Labels(_NoCatalog(), pd.DataFrame())
-    return _period_rows_and_reconciliation(pf, mv, {}, order, total, tol, period, labels, [])
+    return _period_rows_and_reconciliation(pf, mv, {}, order, total, tol, period, labels, _Run(None))
 
 
 def test_unexplained_gap_is_an_explicit_row():
@@ -304,9 +306,10 @@ def test_unexplained_gap_is_an_explicit_row():
     rows, rec = _reconcile(pf)
     assert rec.status == "unexplained"
     assert rec.rows_used == ()
-    assert rec.residual == -100 * M
+    assert rec.residual == 100 * M          # consolidated less segments: the row's sign
     unexplained = [r for r in rows if r["role"] == "unexplained"]
-    assert [r["value"] for r in unexplained] == [100 * M]
+    assert [r["value"] for r in unexplained] == [rec.residual]
+    assert rec.describe() == "+100,000,000 unexplained (shown as a row)"
     assert sum(r["value"] for r in rows if r["level"] == 0) == 1_000 * M
 
 
@@ -330,7 +333,7 @@ def test_tolerance_comes_from_decimals_not_a_percentage():
     gap = _synthetic({"total": 1_000_017 * M, "x:A": 600_000 * M, "x:B": 400_000 * M})
     _, rec = _reconcile(gap)
     assert rec.status == "unexplained"
-    assert rec.residual == -17 * M
+    assert rec.residual == 17 * M
     rounding = _synthetic({"total": 1_000_001 * M, "x:A": 600_000 * M, "x:B": 400_000 * M})
     assert _reconcile(rounding)[1].status == "tie"
     exact = Tolerance([])  # INF decimals: exact amounts
@@ -462,3 +465,129 @@ def test_documented_example_runs(unh):
     assert len(namespace["rows"]) == 7
     assert len(namespace["segments"]) == 4
     assert namespace["status"] == "tie_with_reconciling"
+
+
+# ---------------------------------------------------------------------------
+# Review fixes: precision, sign, needless rows, coincidences, periods
+# ---------------------------------------------------------------------------
+
+def test_duplicate_facts_keep_the_precise_one_and_tolerance_ignores_unsummed(csx):
+    """CSX FY2025 (0000277948-26-000006) tags consolidated revenue twice for one context:
+    14,092M at decimals -6 and 14.1B at -8. The precise one is the total, and the rounded
+    duplicate does not widen the tolerance 100x."""
+    bd = Financials(csx).breakdown("Revenue")
+    rec = bd.reconciliation["2025-12-31"]
+    assert bd.total("FY2025") == 14_092 * M
+    assert rec.tolerance == bd.reconciliation["2024-12-31"].tolerance
+    assert rec.tolerance < 3 * M
+
+
+def test_unexplained_row_and_residual_share_one_sign(hlt):
+    """HLT FY2025 (0001585689-26-000007): segments 4,808M against consolidated 12,039M."""
+    bd = Financials(hlt).breakdown("Revenue")
+    rec = bd.reconciliation["2025-12-31"]
+    row = next(r for r in bd.rows if r.role == "unexplained")
+    assert rec.status == "unexplained"
+    assert rec.residual == row.amounts["2025-12-31"] == 7_231 * M
+    assert rec.describe().startswith("+7,231,000,000")
+
+
+def test_segments_that_tie_take_no_reconciling_rows():
+    """1M apart with $1M rounding is a tie; two rows that net to -1M are not needed."""
+    pf = _synthetic({"total": 1_000 * M, "x:A": 600 * M, "x:B": 401 * M,
+                     "CI:us-gaap:CorporateNonSegmentMember": 3 * M,
+                     "CI:us-gaap:IntersegmentEliminationMember": -4 * M})
+    rows, rec = _reconcile(pf)
+    assert rec.status == "tie"
+    assert rec.rows_used == ()
+    assert [r for r in rows if r["role"] == "reconciling"] == []
+
+
+def test_a_segment_matching_others_by_coincidence_is_kept():
+    """A = B + C by value, but leaving A out moves the sum away from the total."""
+    names = ["x:A", "x:B", "x:C"]
+    mv = MemberValues(amounts={"x:A": 1_200.0, "x:B": 500.0, "x:C": 700.0},
+                      methods={m: "basis" for m in names})
+    assert classify_tops({}, mv, names, Tolerance([0])).segments == ["x:B", "x:C"]
+    tops = classify_tops({}, mv, names, Tolerance([0]), total=2_400.0)
+    assert tops.segments == names and tops.subtotals == {}
+
+
+def test_equal_split_parts_are_both_summed():
+    """Two countries reporting the same amount are two amounts, not an alias."""
+    from edgar.xbrl.segments.values import value_members
+    seg_col, geo_col = dim_column(SEGMENT_AXIS), dim_column("srt:StatementGeographicalAxis")
+    records = [{"numeric_value": 300.0, "decimals": "0", seg_col: None, geo_col: None}]
+    for country in ("country:US", "country:CA"):
+        records.append({"numeric_value": 150.0, "decimals": "0", seg_col: "x:A", geo_col: country})
+    pf = PeriodFacts(pd.DataFrame(records), [seg_col, geo_col])
+    mv = value_members(pf, ["x:A"], 300.0, Tolerance([0]))
+    assert mv.amounts["x:A"] == 300.0
+
+
+def _q_doc(fiscal_period, end="2026-06-30", document_type="10-Q"):
+    return DocumentContext(end=pd.Timestamp(end).date(), fiscal_year=2026,
+                           fiscal_period=fiscal_period, document_type=document_type, entity_name="X")
+
+
+def test_ytd_is_the_group_ending_on_the_document_date_not_the_longest():
+    """A Q2 10-Q that also tags a recast prior fiscal year: the six months are the YTD."""
+    periods = [("2026-04-01", "2026-06-30", "x:A"), ("2026-01-01", "2026-06-30", "x:A"),
+               ("2025-01-01", "2025-12-31", "x:A")]
+    frame = _period_frame(periods)
+    groups = reporting_periods(frame, frame, frame, _q_doc("Q2"))
+    assert [p.key for p in groups["ytd"]] == ["duration_2026-01-01_2026-06-30"]
+    assert "duration_2025-01-01_2025-12-31" not in [p.key for p in groups["default"] + groups["ytd"]]
+
+
+def test_q1_year_to_date_is_the_quarter_and_missing_focus_follows_the_form():
+    frame = _period_frame([("2026-01-01", "2026-03-31", "x:A"), ("2025-01-01", "2025-03-31", "x:A")])
+    groups = reporting_periods(frame, frame, frame, _q_doc("Q1", end="2026-03-31"))
+    assert groups["ytd"] == groups["default"] and len(groups["ytd"]) == 2
+    assert not _q_doc(None).is_annual
+    assert _q_doc(None, document_type="10-K").is_annual
+
+
+def test_two_annual_periods_ending_the_same_day_get_distinct_columns():
+    """A fiscal-year change: a full year and a short year both ending 2025-12-31."""
+    doc = _q_doc("FY", end="2025-12-31", document_type="10-K")
+    frame = _period_frame([("2025-01-01", "2025-12-31", "x:A"), ("2025-02-01", "2025-12-31", "x:A")])
+    columns = [p.column for p in reporting_periods(frame, frame, frame, doc)["default"]]
+    assert len(columns) == len(set(columns)) == 2
+
+
+def test_int_period_means_the_fiscal_year(unh):
+    bd = Financials(unh).breakdown("Revenue", period=2024)
+    assert bd.periods == ("2024-12-31",)
+    assert Financials(unh).breakdown("Revenue").total(2025) == 447_567 * M
+
+
+def test_a_member_keeps_one_shape_across_periods():
+    """P's parts add up in FY2025 but not in FY2024: P is shown flat in both years, so its
+    role is the same in every column and no child row stands without its parent."""
+    from edgar.xbrl.segments import _consistent_run, _Labels
+    from edgar.xbrl.segments.periods import ReportingPeriod
+
+    class _NoCatalog:
+        element_catalog = {}
+
+    seg_col, ci_col = dim_column(SEGMENT_AXIS), dim_column(CONSOLIDATION_AXIS)
+    amounts = {"2025": {"total": 1_000, "x:P": 600, "x:P1": 350, "x:P2": 250, "x:Q": 400},
+               "2024": {"total": 900, "x:P": 500, "x:P1": 300, "x:P2": 100, "x:Q": 400}}
+    records = []
+    for year, values in amounts.items():
+        for member, value in values.items():
+            records.append({"concept": "us-gaap:Revenues", "numeric_value": float(value) * M,
+                            "decimals": "-6", "period_start": f"{year}-01-01",
+                            "period_end": f"{year}-12-31", "period_instant": None,
+                            seg_col: None if member == "total" else member,
+                            ci_col: None if member == "total" else OPERATING_SEGMENTS})
+    cf = pd.DataFrame(records)
+    selected = [ReportingPeriod(f"duration_{y}-01-01_{y}-12-31", f"{y}-12-31", f"FY{y}",
+                                f"{y}-01-01", f"{y}-12-31", "annual") for y in amounts]
+    tree = {"x:P": None, "x:P1": "x:P", "x:P2": "x:P", "x:Q": None}
+    run = _consistent_run(selected, cf, [seg_col, ci_col], list(tree), tree,
+                          _Labels(_NoCatalog(), pd.DataFrame()), None)
+    for _, rows in run.per_period:
+        assert {r["member"]: r["role"] for r in rows if r["role"] != "unexplained"} == {
+            "x:P": "segment", "x:Q": "segment"}
