@@ -1307,13 +1307,6 @@ class XBRL:
         xbrl.parser.parse_directory(directory_path)
         xbrl._metalinks_source = directory_metalinks_source(Path(directory_path))
 
-        # Try to create legacy instance as well for compatibility
-        directory = Path(directory_path)
-        for file_path in directory.glob("*"):
-            if file_path.is_file() and file_path.name.lower().endswith('.xml') and '<xbrl' in file_path.read_text()[
-                :2000]:
-                break
-
         return xbrl
 
     @classmethod
