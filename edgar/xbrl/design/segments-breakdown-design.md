@@ -28,8 +28,10 @@ seg = fin.segments()
 seg.revenue            # Breakdown
 seg.profit             # Breakdown of the filer's primary segment profit measure
 seg.profit_measures    # every profit-like measure reported by segment
-seg.assets             # Breakdown, when tagged
-seg.views              # breakdowns that exist for this filing, e.g. ['segment', 'geography', 'product']
+seg.profit_choice      # how profit was chosen: rule, candidates, alternatives (section 7)
+seg.assets             # Breakdown, when tagged; else SegmentDataNotFoundError with the reason
+seg.views              # axes the revenue concept is tagged on, e.g. ['segment', 'geography', 'product']
+seg.breakdown(seg.profit_measures[1])   # any measure or QName by segment
 
 # B. drill-down from any statement line
 fin.income_statement()["Revenue"].breakdown("segment")
@@ -95,7 +97,9 @@ New package `edgar/xbrl/segments/`; nothing in it imports `edgar.financials`.
 | `hierarchy.py` | member tree from the role's presentation tree, subsegment-axis children, subtotals |
 | `reconcile.py` | reconciling candidates, minimum-residual search, decimals-based tolerance |
 | `periods.py` | reporting periods (section 8): end-date filter, grouping durations by rank, labels |
-| `models.py` | `Breakdown`, `BreakdownRow`, `Reconciliation`, `SegmentReport` (frozen dataclasses) |
+| `models.py` | `Breakdown`, `BreakdownRow`, `Reconciliation` (frozen dataclasses) |
+| `profit.py` | profit-like candidates, components, the family rule (section 7) |
+| `report.py` | `SegmentReport`, the object `segments()` returns |
 | `render.py` | rich rendering and `to_dataframe()` |
 | `__init__.py` | `breakdown(xbrl, concept, by, period=None)`, `segments(xbrl)` |
 
@@ -176,11 +180,58 @@ These come from the prototype's failures; each one has a test.
 ## 7. Profit measures
 
 The segment profit measure is chosen by each filer (ASU 2023-07), and nothing in XBRL marks it.
-Candidates are profit-like concepts reported on the revenue basis in the segment role:
-`OperatingIncomeLoss`, the pre-tax income family, `NetIncomeLoss`, `UnderwritingIncomeLoss`,
-`GrossProfit`, and filer concepts whose names contain Income, Profit or EBITDA. `profit` is the
-first one in presentation order; `profit_measures` lists all of them. Every display names the
-concept. When none is found, `profit` raises `SegmentDataNotFoundError` with the reason.
+Implemented in `profit.py` (`profit_measures`, `choose_primary`, `is_component`).
+
+**Candidates.** Monetary concepts with numeric facts on the segment axis for the latest period
+end, presented by a role that presents the axis and has "segment" in its title (every role
+presenting the axis only when none does), whose local name reads as profit: operating, net,
+pre-tax and continuing-operations income, `ProfitLoss`, `GrossProfit`, underwriting income,
+EBITDA, NOI, margin, `Adjusted…Income`, and not revenue, expense, a balance, a ratio, a share
+count or a per-share amount. The latest-period and segment-titled-role limits keep out one-off
+items tagged by segment elsewhere (PEP's FY2024 product recall charge in its FY2025 10-K, MET's
+market risk benefit roll-forward, whose "RiskMargin" reads as profit). `profit_measures` lists
+them in presentation order.
+
+**Pick.** The lowest family, then presentation order:
+
+| Rank | Family |
+|---|---|
+| 0 | company-specific (any non-us-gaap concept) or `UnderwritingIncomeLoss` |
+| 1 | `OperatingIncomeLoss` |
+| 2 | `NetIncomeLoss` |
+| 3 | `ProfitLoss`, `IncomeLossFromContinuingOperations`, `…Including…NoncontrollingInterest` |
+| 4 | pre-tax `…BeforeIncomeTax…`, and any other profit-like standard concept |
+| 5 | `GrossProfit` |
+| 6 | components and partial subtotals |
+
+A component is a listed standard concept (`IncomeLossFromEquityMethodInvestments`, the
+noncontrolling-interest net income concepts, preferred dividends) or a filer's own concept whose
+name or label marks a slice or a pre-deduction subtotal: other segment items, attributable to
+noncontrolling or minority interests, NCI, before provision, pre-provision. Standard concepts
+are never matched by words, because JNJ's measure itself names a noncontrolling interest. This
+skips Cigna's `ci:OtherSegmentItemsIncomeLossAttributableToNoncontrollingInterestsBeforeTax` and
+U.S. Bancorp's `usb:IncomeBeforeProvisionAndIncomeTaxes`.
+
+The pick is never presented as certain. `SegmentReport.profit_choice` holds the rule, every
+candidate and the alternatives (candidates of another family, components excluded), and the
+profit `Breakdown`'s first warning repeats them. When no candidate exists, `profit` raises
+`SegmentDataNotFoundError` with the reason. The CODM prose text block is not parsed.
+
+Reconciliation uses the revenue engine unchanged. A concept with no consolidated fact is
+`not_checkable`, and its display labels the last row "Sum of rows (no consolidated fact)".
+
+**Measured** (scripts outside the repo; truth adjudicated from each filing's CODM text):
+
+| Sample | Picks matching truth | Text-evidenced truth only |
+|---|---|---|
+| 39 10-Ks the family order was fitted on | 37 of 37 (BAC undetermined, O has no candidate) | 27 of 27 |
+| 30 held-out 10-Ks | 26 of 27 (3 have no segment facts) | 22 of 22 |
+
+The one miss is GS, whose truth (pre-tax earnings) is inferred, not stated; the rule picks net
+earnings. Reconciliation of the pick, latest period: in-sample 9 tie, 16 tie with reconciling
+rows, 8 unexplained, 5 not checkable; held-out 8, 10, 5 and 4. Unexplained profit is common
+because filers reconcile segment profit with items not on the consolidation axis (ABT, JNJ,
+CAT, PFE, ORCL); the engine does not loosen tolerances or add rows to close those gaps.
 
 ## 8. Periods
 
@@ -234,6 +285,9 @@ covers an invariant and asserts values checked by hand against the filing:
 | PGR | 0000080661-26-000086 | qualifier axis | segments = $81,661M premiums earned |
 | WFC | 0000072971-26-000133 | false-tie guard | 4 segments incl. Corporate & Investment Banking |
 | SO | 0000092122-26-000006 | alias dedupe | ties after dropping ElectricUtilities alias |
+| CI | 0001739940-26-000006 | profit: NCI component skipped | adjusted pre-tax income $9,870M, Evernorth $7,221M |
+| USB | 0000036104-26-000011 | profit: pre-provision subtotal skipped | pre-tax FTE income $9,633M, Payment Services $1,711M |
+| PNC | 0000713676-26-000020 | profit: no consolidated fact | NetIncomeLoss `not_checkable`, Retail Banking $5,045M |
 
 Silence checks: a pre-XBRL or untagged filing raises `SegmentDataNotFoundError`; an unknown alias
 raises `ValidationError`; MSFT product × segment raises with the "not tagged" reason.
@@ -246,7 +300,11 @@ any `unexplained` into a tie by using a non-standard row, fails review.
 
 1. Engine plus `fin.breakdown(concept, by="segment")`: values, basis, hierarchy, reconciliation,
    `to_dataframe()`, rich display. Revenue only.
-2. `fin.segments()`: discovery, `profit`, `profit_measures`, `assets`, `views`.
+2. `fin.segments()`: discovery, `profit`, `profit_measures`, `assets`, `views`. Done: returns
+   `SegmentReport`, which adds `profit_choice` (the rule, candidates and alternatives) and
+   `breakdown(concept)` for any other measure. `assets` raises `SegmentDataNotFoundError` when
+   `us-gaap:Assets` is not tagged by segment; `segments()` raises when neither a revenue concept
+   nor a profit measure is on the segment axis. Picks scored in section 7.
 3. `StatementLineItem.breakdown()` with concept-family matching.
 4. `geography`, `product` and `customer` aliases, and two-axis cross-cuts.
 

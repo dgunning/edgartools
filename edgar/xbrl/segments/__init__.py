@@ -1,7 +1,8 @@
 """Segment and breakdown engine: a concept broken down by reportable segment, reconciled.
 
-    from edgar.xbrl.segments import breakdown
+    from edgar.xbrl.segments import breakdown, segments
     bd = breakdown(xbrl, "Revenue", by="segment")
+    seg = segments(xbrl)          # revenue, profit, assets and views in one object
 
 The engine is a pure function of one filing's `XBRL` object. `Financials.breakdown()` is the
 user-facing wrapper. Design: edgar/xbrl/design/segments-breakdown-design.md.
@@ -20,10 +21,13 @@ from edgar.xbrl.segments.discovery import REVENUE_FAMILY, resolve_concept, segme
 from edgar.xbrl.segments.hierarchy import classify_tops, member_tree
 from edgar.xbrl.segments.models import Breakdown, BreakdownRow, Reconciliation, _frozen
 from edgar.xbrl.segments.periods import ReportingPeriod, document_context, reporting_periods
+from edgar.xbrl.segments.profit import ProfitChoice, ProfitMeasure
 from edgar.xbrl.segments.reconcile import Candidate, Tolerance, parent_candidates, search, top_candidates
+from edgar.xbrl.segments.report import SegmentReport, segments
 from edgar.xbrl.segments.values import PeriodFacts, describe_signature, value_members
 
-__all__ = ["breakdown", "Breakdown", "BreakdownRow", "Reconciliation", "SegmentDataNotFoundError"]
+__all__ = ["breakdown", "segments", "Breakdown", "BreakdownRow", "Reconciliation", "SegmentReport",
+           "ProfitMeasure", "ProfitChoice", "SegmentDataNotFoundError"]
 
 _LABEL_ROLES = ("http://www.xbrl.org/2003/role/terseLabel",
                 "http://www.xbrl.org/2003/role/label",
