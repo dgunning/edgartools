@@ -12,7 +12,7 @@ import tempfile
 import time
 import uuid
 import zipfile
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from enum import Enum
 from functools import wraps
@@ -1598,6 +1598,23 @@ def _bulk_staging(directory: Path, local_dir: str):
                     logger.warning("Failed to remove bulk staging %s: %s", staging, error)
 
 
+@asynccontextmanager
+async def _part_lock(path: Path, poll: float = 0.2):
+    """Hold ``path`` as the one writer of a part, without blocking the event loop.
+
+    A download holds this lock for as long as it runs, often minutes, so it never
+    waits in ``flock``: a second call for the same archive in the same event loop
+    would stop the loop the first call needs to finish (GH #2093). It tries without
+    blocking and sleeps between tries instead.
+    """
+    while True:
+        with _bulk_file_lock(path, blocking=False) as acquired:
+            if acquired:
+                yield
+                return
+        await asyncio.sleep(poll)
+
+
 def _content_range(value: Optional[str]) -> tuple[Optional[int], Optional[int]]:
     """Start and total length of a ``bytes start-end/total`` header, None where absent."""
     unit, _, spec = (value or "").partition(" ")
@@ -1815,9 +1832,10 @@ async def download_bulk_data(
         download_path.mkdir()
         # Download the file. The partial download sits beside the cache rather than in
         # staging, which every attempt recreates, so a retry or a later call resumes
-        # it instead of starting over. The coordinator keeps one writer per part.
+        # it instead of starting over. Its own lock keeps one writer per part; the
+        # coordinator is not held across the download, which can take hours.
         try:
-            with _bulk_file_lock(data_directory / f".{local_dir}.lock"):
+            async with _part_lock(data_directory / f".{filename}.part.lock"):
                 await _download_resumable(url, client=client, path=staging_path,
                                           part_path=data_directory / f"{filename}.part",
                                           disable_progress=disable_progress)

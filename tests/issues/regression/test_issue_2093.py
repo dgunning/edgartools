@@ -12,6 +12,7 @@ A fake transport stands in for the SEC, so nothing here touches the network.
 
 import asyncio
 import io
+import threading
 import zipfile
 
 import httpx2
@@ -97,10 +98,16 @@ def part(root):
     return root / "bulk.zip.part"
 
 
+def left_behind(root):
+    """What a finished download leaves: the cache, the coordinator and the part's lock
+    (lock files are kept, never unlinked, so their inode stays stable)."""
+    return {root / "bulk", root / ".bulk.lock", root / ".bulk.zip.part.lock"}
+
+
 def test_clean_download_leaves_only_the_cache(tmp_path):
     server = Server()
     assert tree(run(tmp_path, server)) == FILES
-    assert set(tmp_path.iterdir()) == {tmp_path / "bulk", tmp_path / ".bulk.lock"}
+    assert set(tmp_path.iterdir()) == left_behind(tmp_path)
     assert len(server.requests) == 1
     assert "Range" not in server.requests[0].headers
 
@@ -112,7 +119,7 @@ def test_dropped_connections_resume_instead_of_starting_over(tmp_path):
     assert ranges == [(None, None), ("bytes=100-", ETAG), ("bytes=100-", ETAG), ("bytes=250-", ETAG)]
     # Every byte crossed the wire once.
     assert server.sent == len(BODY)
-    assert set(tmp_path.iterdir()) == {tmp_path / "bulk", tmp_path / ".bulk.lock"}
+    assert set(tmp_path.iterdir()) == left_behind(tmp_path)
 
 
 def test_a_failed_call_keeps_the_part_beside_the_cache_and_the_next_call_continues(tmp_path):
@@ -138,7 +145,7 @@ def test_changed_file_on_the_server_replaces_the_part(tmp_path):
     server = Server()
     assert tree(run(tmp_path, server)) == FILES
     assert server.requests[0].headers["If-Range"] == '"v0"'
-    assert set(tmp_path.iterdir()) == {tmp_path / "bulk", tmp_path / ".bulk.lock"}
+    assert set(tmp_path.iterdir()) == left_behind(tmp_path)
 
 
 def test_partial_content_at_the_wrong_offset_is_never_appended(tmp_path):
@@ -184,6 +191,51 @@ def test_error_status_is_not_retried_and_keeps_the_part(tmp_path):
         run(tmp_path, server)
     assert len(server.requests) == 1
     assert part(tmp_path).read_bytes() == BODY[:50]
+
+
+class Paused(httpx2.AsyncByteStream):
+    """Send the body in two halves with a pause between, counting open responses."""
+
+    def __init__(self, counter: dict):
+        self.counter = counter
+
+    async def __aiter__(self):
+        self.counter["open"] += 1
+        self.counter["most"] = max(self.counter["most"], self.counter["open"])
+        try:
+            half = len(BODY) // 2
+            yield BODY[:half]
+            await asyncio.sleep(0.3)  # the other call starts while this one is mid-download
+            yield BODY[half:]
+        finally:
+            self.counter["open"] -= 1
+
+
+def test_two_calls_for_one_archive_in_one_event_loop_both_finish(tmp_path):
+    """The part's lock is held for the whole download, so waiting for it must not block
+    the event loop: a blocking wait stops the loop the first call needs, and both hang."""
+    counter = {"open": 0, "most": 0}
+
+    def handler(request):
+        return httpx2.Response(200, headers={"Content-Length": str(len(BODY)), "ETag": ETAG},
+                               stream=Paused(counter))
+
+    async def both():
+        async with httpx2.AsyncClient(transport=httpx2.MockTransport(handler)) as client:
+            return await asyncio.gather(
+                *(download_bulk_data(URL, tmp_path, client=client, disable_progress=True) for _ in range(2)))
+
+    outcome = {}
+    # A thread with a deadline: a blocked event loop cannot time itself out.
+    worker = threading.Thread(target=lambda: outcome.update(paths=asyncio.run(both())), daemon=True)
+    worker.start()
+    worker.join(timeout=20)
+    assert not worker.is_alive(), "two concurrent calls for one archive hung"
+    assert outcome["paths"] == [tmp_path / "bulk", tmp_path / "bulk"]
+    assert tree(tmp_path / "bulk") == FILES
+    # One writer per part: the second download starts only after the first has finished.
+    assert counter["most"] == 1
+    assert set(tmp_path.iterdir()) == left_behind(tmp_path)
 
 
 def test_stream_file_is_left_alone(tmp_path, monkeypatch):
