@@ -11,14 +11,21 @@ A fake transport stands in for the SEC, so nothing here touches the network.
 """
 
 import asyncio
+import gzip as _gzip
 import io
+import logging
+import os
 import threading
+import time
 import zipfile
+from datetime import datetime, timedelta
 
 import httpx2
 import pytest
 
+import edgar.settings
 from edgar import httprequests
+from edgar.storage import _management
 from tests.test_bulk_refresh_atomicity import FILES, PREVIOUS, tree
 
 pytestmark = pytest.mark.fast
@@ -55,10 +62,15 @@ class Dropped(httpx2.AsyncByteStream):
 
 
 class Server:
-    """A file server that honours Range and If-Range, with scripted failures."""
+    """A file server that honours Range and If-Range, with scripted failures.
 
-    def __init__(self, body=BODY, etag=ETAG, cuts=(), shift=0, status=None):
-        self.body, self.etag, self.cuts, self.shift, self.status = body, etag, list(cuts), shift, status
+    ``cap`` limits each 206 to that many bytes. ``gzip`` serves the body with
+    ``Content-Encoding: gzip``, as a proxy might; ranges then count encoded bytes.
+    """
+
+    def __init__(self, body=BODY, etag=ETAG, cuts=(), shift=0, status=None, cap=None, gzip=False):
+        self.body = _gzip.compress(body, mtime=0) if gzip else body
+        self.etag, self.cuts, self.shift, self.status, self.cap, self.gzip = etag, list(cuts), shift, status, cap, gzip
         self.requests, self.sent = [], 0
 
     def handler(self, request):
@@ -69,12 +81,19 @@ class Server:
         wanted, validator = request.headers.get("Range"), request.headers.get("If-Range")
         if wanted and self.etag and validator == self.etag:
             start, status = int(wanted.removeprefix("bytes=").removesuffix("-")), 206
+            if start >= len(self.body):
+                # What SEC sends for a range past the end of the file.
+                return httpx2.Response(416, headers={"Content-Range": f"bytes */{len(self.body)}"})
         body = self.body[start:]
+        if status == 206 and self.cap:
+            body = body[: self.cap]
         headers = {"Content-Length": str(len(body))}
         if self.etag:
             headers["ETag"] = self.etag
+        if self.gzip:
+            headers["Content-Encoding"] = "gzip"
         if status == 206:
-            headers["Content-Range"] = f"bytes {start + self.shift}-{len(self.body) - 1}/{len(self.body)}"
+            headers["Content-Range"] = f"bytes {start + self.shift}-{start + len(body) - 1}/{len(self.body)}"
         cut = self.cuts.pop(0) if self.cuts else None
         self.sent += len(body) if cut is None else cut
         return httpx2.Response(status, headers=headers, stream=Dropped(body, cut))
@@ -254,3 +273,124 @@ def test_content_range_of_a_real_sec_archive():
     assert httprequests._content_range("bytes 0-1023/3143880329") == (0, 3143880329)
     assert httprequests._content_range("bytes 100-199/*") == (100, None)
     assert httprequests._content_range(None) == (None, None)
+    # The form a 416 carries (RFC 9110 section 14.4): no range, only the length.
+    assert httprequests._content_range("bytes */3143880329") == (None, 3143880329)
+
+
+def stored_part(root, data, etag=ETAG):
+    part(root).write_bytes(data)
+    (root / "bulk.zip.part.etag").write_text(etag, encoding="utf-8")
+
+
+def test_a_complete_part_is_published_when_the_range_is_past_its_end(tmp_path):
+    # The process stopped after the last byte landed but before the part was moved.
+    stored_part(tmp_path, BODY)
+    server = Server()
+    assert tree(run(tmp_path, server)) == FILES
+    assert [r.headers.get("Range") for r in server.requests] == [f"bytes={len(BODY)}-"]
+    assert server.sent == 0
+    assert set(tmp_path.iterdir()) == left_behind(tmp_path)
+
+
+def test_a_part_longer_than_the_file_is_downloaded_again(tmp_path):
+    stored_part(tmp_path, BODY + b"stray")
+    server = Server()
+    assert tree(run(tmp_path, server)) == FILES
+    assert [r.headers.get("Range") for r in server.requests] == [f"bytes={len(BODY) + 5}-", None]
+
+
+def test_an_encoded_response_is_not_resumed(tmp_path):
+    # Decoded bytes on disk do not line up with ranges over the encoded body.
+    server = Server(gzip=True, cuts=[60])
+    assert tree(run(tmp_path, server)) == FILES
+    assert [r.headers.get("Range") for r in server.requests] == [None, None]
+
+
+def test_an_encoded_range_is_never_appended(tmp_path):
+    stored_part(tmp_path, BODY[:50])
+    server = Server(gzip=True)
+    assert tree(run(tmp_path, server)) == FILES
+    assert [r.headers.get("Range") for r in server.requests] == ["bytes=50-", None]
+
+
+def test_short_ranges_that_add_bytes_do_not_use_up_the_attempts(tmp_path, caplog):
+    caplog.set_level(logging.INFO, logger=httprequests.logger.name)
+    stored_part(tmp_path, BODY[:1])
+    server = Server(cap=4)
+    assert tree(run(tmp_path, server)) == FILES
+    assert len(server.requests) > httprequests.BULK_RESUME_ATTEMPTS
+    resumes = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Resuming")]
+    assert resumes and all(message.endswith("incomplete response") for message in resumes)
+
+
+def test_a_second_download_of_the_same_archive_says_it_is_waiting(tmp_path, caplog):
+    caplog.set_level(logging.INFO, logger=httprequests.logger.name)
+    result = {}
+    with httprequests._bulk_file_lock(tmp_path / ".bulk.zip.part.lock"):
+        worker = threading.Thread(target=lambda: result.update(path=run(tmp_path, Server())))
+        worker.start()
+        deadline = time.monotonic() + 10
+        while "Waiting" not in caplog.text and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert worker.is_alive()
+    worker.join(10)
+    waits = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Waiting")]
+    assert waits == [f"Waiting for another bulk download to release {tmp_path / '.bulk.zip.part.lock'}"]
+    assert tree(result["path"]) == FILES
+
+
+@pytest.fixture
+def data_directory(tmp_path, monkeypatch):
+    monkeypatch.setattr(edgar.settings, "get_edgar_data_directory", lambda: tmp_path)
+    monkeypatch.setattr(_management, "_storage_cache", None)
+    filings = tmp_path / "filings"
+    (filings / datetime.now().strftime("%Y%m%d")).mkdir(parents=True)
+    (filings / datetime.now().strftime("%Y%m%d") / "0000000000-26-000001.nc").write_bytes(b"a filing")
+    # Where download_bulk_data leaves them: beside the directory it fills.
+    parts = {
+        tmp_path / "companyfacts.zip.part": b"c" * 1000,
+        tmp_path / "companyfacts.zip.part.etag": b'"c1"',
+        filings / "20261116.nc.tar.gz.part": b"f" * 2000,
+        filings / "20261116.nc.tar.gz.part.etag": b'"f1"',
+    }
+    for path, data in parts.items():
+        path.write_bytes(data)
+    # The companyfacts part was abandoned 60 days ago; the feed part is in use.
+    old = (datetime.now() - timedelta(days=60)).timestamp()
+    for path in (tmp_path / "companyfacts.zip.part", tmp_path / "companyfacts.zip.part.etag"):
+        os.utime(path, (old, old))
+    return tmp_path, parts
+
+
+def test_storage_info_counts_partial_downloads(data_directory):
+    root, parts = data_directory
+    info = _management.storage_info(force_refresh=True)
+    assert info.by_type["partial_downloads"] == 4
+    assert info.by_type["filings"] == 1
+    assert info.file_count == 5
+    assert info.total_size_compressed == sum(len(data) for data in parts.values()) + len(b"a filing")
+
+
+def test_analyze_storage_reports_partial_downloads(data_directory):
+    analysis = _management.analyze_storage(force_refresh=True)
+    assert any("4 partial download files" in issue for issue in analysis.issues)
+    assert any("partial_only=True" in recommendation for recommendation in analysis.recommendations)
+
+
+def test_cleanup_storage_removes_partial_downloads_by_age(data_directory):
+    root, parts = data_directory
+    abandoned = [root / "companyfacts.zip.part", root / "companyfacts.zip.part.etag"]
+    expected = {"files_deleted": 2, "bytes_freed": 1000 + len(b'"c1"'), "errors": 0}
+
+    assert _management.cleanup_storage(days=30, dry_run=True, partial_only=True) == expected
+    assert all(path.exists() for path in parts)
+
+    assert _management.cleanup_storage(days=30, dry_run=False, partial_only=True) == expected
+    assert [path for path in parts if path.exists()] == [path for path in parts if path not in abandoned]
+    assert len(list((root / "filings").rglob("*.nc"))) == 1
+
+
+def test_cleanup_storage_includes_partial_downloads_with_old_filings(data_directory):
+    root, parts = data_directory
+    result = _management.cleanup_storage(days=30, dry_run=True)
+    assert result["files_deleted"] == 2
