@@ -44,7 +44,7 @@ The `annual_report_form` field reflects whether the issuer files annual reports 
 
 ## Access Exhibits
 
-6-K content is almost always in exhibits rather than inline in the cover page. The `exhibits` property returns all non-graphic attachments:
+6-K content is almost always in exhibits rather than inline in the cover page. The `exhibits` property returns the filing's `EX-*` documents. Graphics, the cover page and the XBRL files SEC adds to a filing (`R*.htm` viewer pages, linkbases, `Financial_Report.xlsx`) are left out:
 
 ```python
 six_k.has_exhibits   # True
@@ -128,7 +128,7 @@ for filing in recent:
 
 ## Get the Full Text
 
-`text()` returns the complete filing content, including all exhibit text rendered as plain text:
+`text()` returns the complete filing content, the cover page and every exhibit, rendered as plain text:
 
 ```python
 content = six_k.text()
@@ -151,7 +151,7 @@ if six_k.financials:
     financials.cash_flow_statement
 ```
 
-Most earnings data in 6-K filings is in HTML tables inside EX-99.x exhibits, not in XBRL. If you need structured financial data from a 6-K, parse the press release exhibits directly.
+Most earnings data in 6-K filings is in HTML tables inside EX-99.x exhibits, not in XBRL. To read those tables, use `EarningsRelease.from_filing(filing)` from `edgar.earnings`, which returns the press release's income statement and other tables as DataFrames. For the latest quarterly result, `Company.get_quarterly_financials()` also checks recent 6-K earnings exhibits for an income table. See [Financial data](financial-data.md#foreign-private-issuers-6-k) for its return types.
 
 ---
 

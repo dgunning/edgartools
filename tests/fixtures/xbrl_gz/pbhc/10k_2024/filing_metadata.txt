@@ -1,0 +1,6 @@
+ticker=PBHC
+accession=0000950170-25-047820
+form=10-K
+filing_date=2025-03-31
+cik=1609065
+company=Pathfinder Bancorp, Inc.

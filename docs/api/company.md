@@ -44,6 +44,22 @@ company = Company("0000320193")  # Zero-padded
 - `CompanyNotFoundError`: When company cannot be found
 - `ValueError`: When identifier format is invalid
 
+### Equality
+
+Two `Company` objects are equal when they have the same CIK, however they were
+created, so they de-duplicate in a set and work as dictionary keys. An `Entity`
+equals a `Company` with its CIK. A company is never equal to a bare CIK number.
+
+```python
+Company("AAPL") == Company(320193)                  # True
+len({Company("AAPL"), Company("0000320193")})       # 1
+Company("AAPL") == 320193                           # False: compare company.cik
+```
+
+A successor registrant and its predecessor have different CIKs, so they are not
+equal: `Company("XOM") != Company(34088)`, though `Company("XOM").get_filings()`
+includes the predecessor's filings. See [Successor registrants](#successor-registrants).
+
 ## Core Properties
 
 ### Basic Information
@@ -88,6 +104,8 @@ print(company.display_name)  # "AAPL - Apple Inc."
 def tickers(self) -> List[str]
 ```
 List of all ticker symbols associated with the company.
+
+`Company.tickers` is SEC's current ticker list. For the securities a filing registered, with their class of stock, use `filing.obj().trading_symbols`.
 
 ```python
 berkshire = Company("BRK-A")
@@ -202,7 +220,9 @@ def get_filings(
     is_xbrl: bool = None,
     is_inline_xbrl: bool = None,
     sort_by: str = "filing_date",
-    trigger_full_load: bool = False
+    trigger_full_load: bool = True,
+    report_date: str = None,
+    predecessors: bool = True
 ) -> EntityFilings
 ```
 
@@ -218,7 +238,9 @@ def get_filings(
 - `is_xbrl`: Filter for XBRL filings
 - `is_inline_xbrl`: Filter for inline XBRL filings
 - `sort_by`: Sort field (default: "filing_date")
-- `trigger_full_load`: Load all filing details upfront
+- `trigger_full_load`: Load the company's whole filing history, not just its most recent filings
+- `report_date`: Filter by exact period of report (YYYY-MM-DD)
+- `predecessors`: Include the filings of the registrant this company succeeded (default: True). See [Successor registrants](#successor-registrants)
 
 **Returns:** `EntityFilings` - Collection of company filings
 
@@ -245,6 +267,49 @@ xbrl_filings = company.get_filings(is_xbrl=True)
 # Exclude amendments
 original_only = company.get_filings(amendments=False)
 ```
+
+### Successor registrants
+
+When a company forms a holding company or redomiciles, SEC gives its ticker to a
+new CIK and leaves the earlier filings under the old one. `Company("XOM")` has been
+ExxonMobil Holdings Corp (CIK 2115436) since 2026-07-01; its 10-Ks up to FY2025
+were filed by Exxon Mobil Corp (CIK 34088).
+
+For successions reviewed by hand, `get_filings()`, `latest_tenk`, `get_financials()`
+and `get_facts()` include the predecessor's history. The company's `cik`, `name` and
+`tickers` stay the new registrant's, and the filings gain `cik` and `company`
+columns naming the filer of each row.
+
+```python
+xom = Company("XOM")
+fy2025 = xom.get_filings(form="10-K", report_date="2025-12-31")[0]
+fy2025.cik                                  # 34088: filed by Exxon Mobil Corp
+xom.get_filings(predecessors=False)         # the new CIK's own filings only
+
+xom.predecessor                             # Company(34088)
+Company(34088).successor                    # Company(2115436)
+```
+
+A predecessor contributes what it filed before the succession, plus 10-K, 10-Q,
+20-F and 40-F reports for periods that ended before it. A filing made under both
+CIKs is listed once. A succession that has not been reviewed is not merged: when
+such a company has no annual report, `get_financials()` emits a
+`PredecessorHistoryWarning` naming its 8-K12B.
+
+#### predecessor
+```python
+@property
+def predecessor(self) -> Optional[Company]
+```
+The registrant this company succeeded, or `None`.
+
+#### successor
+```python
+@property
+def successor(self) -> Optional[Company]
+```
+The registrant that continues this one, or `None`. `Company(34088)` itself is
+unchanged: its own filings and facts, with no tickers.
 
 ### latest()
 
@@ -328,19 +393,25 @@ if financials:
 
 ### get_quarterly_financials()
 
-Get financial statements from the latest 10-Q filing.
+Read the latest 10-Q or search recent unamended 6-Ks for quarterly results.
 
 ```python
-def get_quarterly_financials(self) -> Optional[Financials]
+def get_quarterly_financials(self, *, max_6k_filings: int = 10) -> Financials | QuarterlyIncome | None
 ```
 
-**Returns:** `Financials` object from latest quarterly report
+XBRL returns `Financials`. An eligible HTML earnings exhibit returns
+`QuarterlyIncome`, with income getters and an income table. The search
+examines at most `max_6k_filings` filings from the last 183 days and returns
+`None` if no supported quarterly result is available.
 
 **Example:**
 ```python
+from edgar import QuarterlyIncome
+
 quarterly = company.get_quarterly_financials()
-if quarterly:
-    q_income = quarterly.income_statement().to_dataframe()
+if quarterly is not None:
+    income = quarterly if isinstance(quarterly, QuarterlyIncome) else quarterly.income_statement()
+    q_income = income.to_dataframe()
     quarterly_revenue = quarterly.get_revenue()
 ```
 

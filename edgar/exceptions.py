@@ -57,9 +57,11 @@ __all__ = [
     "StatementNotFoundError",
     "SectionNotFoundError",
     "AttachmentNotFoundError",
+    "SegmentDataNotFoundError",
     # parsing
     "ParsingError",
     "XBRLProcessingError",
+    "LowConfidenceSectionError",
     "DataObjectError",
     # validation
     "ValidationError",
@@ -402,6 +404,31 @@ class AttachmentNotFoundError(NotFoundError, KeyError):
     """
 
 
+class SegmentDataNotFoundError(NotFoundError):
+    """A filing has no segment data to break a concept down with.
+
+    Raised by `Financials.breakdown()` when the filing tags no facts on the
+    segment axis for the concept, when no usable metric exists, or when the
+    requested periods carry none. The message names the filing and the reason;
+    `views` lists the axes that do carry facts for the concept, so the caller
+    knows what else the filing reports.
+    """
+
+    def __init__(self, message: str = "", *, filing: Optional[str] = None,
+                 reason: Optional[str] = None, views: Optional[List[str]] = None,
+                 **kwargs):
+        self.filing = filing
+        self.reason = reason
+        self.views = list(views or [])
+        if not message:
+            message = f"No segment data in {filing or 'this filing'}"
+            if reason:
+                message += f": {reason}"
+        if self.views and "suggestions" not in kwargs:
+            kwargs["suggestions"] = [f"facts exist on {', '.join(self.views)}"]
+        super().__init__(message, **kwargs)
+
+
 # --------------------------------------------------------------------------
 # Parsing — we got bytes and could not build the promised object
 # --------------------------------------------------------------------------
@@ -417,6 +444,31 @@ class ParsingError(EdgarError):
 
 class XBRLProcessingError(ParsingError):
     """An error occurred while processing XBRL."""
+
+
+class LowConfidenceSectionError(ParsingError):
+    """`report.section(item, strict=True)` found the item, but not reliably.
+
+    The section exists, so this is not a `SectionNotFoundError`: the parser
+    located it with a confidence below the caller's threshold, usually because
+    it came from a fallback detector or a size guardrail flagged it (an
+    incorporation-by-reference stub, content far larger or smaller than the
+    item normally is). `warnings` says which. The text is still reachable with
+    `strict=False`, which is the point of raising rather than returning None:
+    the caller decides whether a doubtful section is good enough.
+    """
+
+    def __init__(self, message: str = "", *, item=None, confidence=None,
+                 min_confidence=None, warnings=None, detection_method=None, **kwargs):
+        self.item = item
+        self.confidence = confidence
+        self.min_confidence = min_confidence
+        self.warnings = list(warnings or [])
+        self.detection_method = detection_method
+        if not message:
+            message = (f"Section {item!r} was located with confidence {confidence} "
+                       f"(below {min_confidence})")
+        super().__init__(message, **kwargs)
 
 
 class DataObjectError(ParsingError):

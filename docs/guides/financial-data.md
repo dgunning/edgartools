@@ -54,6 +54,27 @@ total_assets = financials.get_total_assets()
 
 All methods accept `period_offset` to access prior periods (0=current, 1=previous).
 
+### Reconstruct a missing total liabilities figure
+
+For a US GAAP balance sheet with no standalone total liabilities, call
+`derive_total_liabilities()` explicitly. The result gives the amount, reporting
+date, currency, filing accession (when known), and the inputs to both
+calculations. It requires the filed liability components to reconcile against
+assets less consolidated and separately presented temporary equity.
+
+```python
+from edgar.financials import LiabilityDerivationError
+
+if financials.get_total_liabilities() is None:
+    try:
+        result = financials.derive_total_liabilities()
+        print(result.value, result.currency, result.period)
+    except LiabilityDerivationError as error:
+        print(error.reason)
+```
+
+The existing getter and financial ratios continue to use filed totals.
+
 ---
 
 ## Available Statements
@@ -117,6 +138,46 @@ income = quarterly.income_statement()
 |------|--------|
 | Annual (10-K) | `company.get_financials()` |
 | Quarterly (10-Q) | `company.get_quarterly_financials()` |
+
+### Foreign private issuers (6-K)
+
+When a company has no 10-Q, `get_quarterly_financials()` checks up to 10
+unamended 6-Ks filed in the last 183 days, newest first. Each filing's XBRL
+takes priority. An HTML earnings exhibit with identifiable quarterly columns
+and explicit units can supply a `QuarterlyIncome` result. A monthly notice
+alone cannot. The search limit can be set with `max_6k_filings`.
+
+```python
+from edgar import Company, Financials, QuarterlyIncome
+
+quarterly = Company("TSM").get_quarterly_financials()
+if isinstance(quarterly, QuarterlyIncome):
+    print(quarterly.get_net_income())  # Actual currency units
+    print(quarterly.to_dataframe(include_unit=True))
+    print(quarterly.source_url, quarterly.notes)
+elif isinstance(quarterly, Financials):
+    print(quarterly.balance_sheet())
+```
+
+The income table preserves the exhibit's period labels. A `period_offset`
+of 1 selects the next reported comparison column, which can be a year earlier.
+`to_dataframe()` scales monetary amounts to currency units and leaves per-share
+values as reported. Generic EPS has no inferred basic or diluted classification.
+When no supported filing is found, the method returns `None`.
+
+To inspect a particular historical release and read the amounts in their
+original printed scale, use its accession:
+
+```python
+from edgar import find
+from edgar.earnings import EarningsRelease
+
+filing = find("0001046179-26-000726")        # TSMC's 3Q26 earnings release, filed 2026-10-15
+release = EarningsRelease.from_filing(filing)
+release.income_statement.dataframe
+```
+
+Net income for 3Q26 comes back as 763,064 against 452,302 a year earlier. The amounts are as printed in the release, which states its unit as "NT$ million", so check that note before comparing them with XBRL figures. To find the earnings releases among a company's 6-Ks, see the [6-K guide](sixk-data-object-guide.md).
 
 ---
 
@@ -309,6 +370,7 @@ print(xbrl.reporting_periods)
 | `financials.get_net_income()` | Net income value |
 | `financials.get_total_assets()` | Total assets value |
 | `financials.get_financial_metrics()` | Dict of all key metrics |
+| `financials.get_financial_metrics(include_periods=True)` | Same dict plus `periods`: the dates each metric covers (a 10-Q mixes quarter income with year-to-date cash flow) |
 
 ### Statement Object
 

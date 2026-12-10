@@ -1,0 +1,6 @@
+ticker=MSFT
+accession=0001193125-26-323660
+form=10-K
+filing_date=2026-07-29
+cik=789019
+company=MICROSOFT CORP

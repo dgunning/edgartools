@@ -7,7 +7,7 @@ analytics and AI-ready interfaces.
 
 import warnings
 from collections import OrderedDict, defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Optional, Union as TypingUnion
 
@@ -80,6 +80,67 @@ def load_company_facts_from_local(cik: int) -> Dict[str, Any]:
     return json.loads(company_facts_file.read_text())
 
 
+def _load_company_facts_json(cik: int) -> Dict[str, Any]:
+    if is_using_local_storage():
+        return load_company_facts_from_local(cik)
+    return download_company_facts_from_sec(cik)
+
+
+def _with_predecessor_facts(cik: int, company_facts_json: Dict[str, Any]) -> Dict[str, Any]:
+    """Add the history a successor registrant's predecessors filed under their own CIKs (GH #1821).
+
+    Follows the whole reviewed chain, nearest predecessor first, each with its own
+    effective date: the same chain ``Company.get_filings()`` follows (GH #2034).
+    """
+    from edgar.reference.successors import get_predecessor_chain
+    successor_cik = cik
+    for predecessor in get_predecessor_chain(cik):
+        try:
+            predecessor_json = _load_company_facts_json(predecessor.cik)
+        except CompanyFactsNotFoundError:
+            warnings.warn(f"No company facts found for CIK {predecessor.cik}, the predecessor of CIK {successor_cik}; "
+                          f"facts from before {predecessor.effective_date} are missing.", stacklevel=3)
+        else:
+            company_facts_json = merge_predecessor_facts(company_facts_json, predecessor_json,
+                                                         predecessor.effective_date)
+        # A hop with no facts does not end the chain: older registrants may still have them
+        successor_cik = predecessor.cik
+    return company_facts_json
+
+
+def merge_predecessor_facts(successor_json: Dict[str, Any], predecessor_json: Dict[str, Any],
+                            effective_date: str) -> Dict[str, Any]:
+    """
+    Merge a predecessor's companyfacts JSON into its successor's.
+
+    Only predecessor facts for periods that ended before ``effective_date`` are taken,
+    so a predecessor that keeps filing as a subsidiary adds nothing after the
+    succession. Where both CIKs report the same concept, unit and period, the
+    successor's value wins.
+
+    The inputs are not modified.
+    """
+    merged = dict(successor_json)
+    merged_facts = {taxonomy: dict(concepts) for taxonomy, concepts in successor_json.get('facts', {}).items()}
+    for taxonomy, concepts in predecessor_json.get('facts', {}).items():
+        target = merged_facts.setdefault(taxonomy, {})
+        for concept, body in concepts.items():
+            existing = target.get(concept)
+            units = dict(existing['units']) if existing else {}
+            for unit, rows in body.get('units', {}).items():
+                have = list(units.get(unit, []))
+                periods = {(row.get('start'), row.get('end')) for row in have}
+                have.extend(row for row in rows
+                            if row.get('end', '') < effective_date
+                            and (row.get('start'), row.get('end')) not in periods)
+                if have:
+                    units[unit] = have
+            if units:
+                target[concept] = {**(existing or body), 'units': units}
+    merged['facts'] = merged_facts
+    return merged
+
+
 # Revenue variants for get_revenue() and get_revenue_detailed(), in priority
 # order. The filed total, Revenues, comes first, as in the statement builder's
 # _REVENUE_CONCEPTS and Financials.get_revenue() (edgartools-jrqvs).
@@ -90,6 +151,30 @@ _REVENUE_VARIANTS = [
     'Revenue',
     'TotalRevenues',
     'NetSales',
+    # A utility's total operating revenue comes before its contract revenue
+    # filed beside it: Duke's FY2025 10-K files 32.237B and 31.741B.
+    'RegulatedAndUnregulatedOperatingRevenue',
+    'RevenueFromContractWithCustomerIncludingAssessedTax',
+    'RevenuesNetOfInterestExpense',
+    'ifrs-full:RevenueFromContractsWithCustomers',
+]
+
+# A variant written with a taxonomy prefix ('ifrs-full:Equity') matches only
+# that concept. A bare name is also tried as us-gaap and ifrs-full and falls
+# back to a lowercased label, so a bare 'Equity' would pick up any fact
+# labelled "Equity" (edgartools-8p5ci).
+#
+# Parent-attributable profit comes before ProfitLoss: under IFRS ProfitLoss
+# includes non-controlling interests, so BHP's FY2025 20-F returned $11.143B
+# for $9.019B attributable to owners (US-GAAP filers tag NetIncomeLoss, which
+# already ranks first).
+_NET_INCOME_VARIANTS = [
+    'NetIncomeLoss',
+    'ifrs-full:ProfitLossAttributableToOwnersOfParent',
+    'ProfitLoss',
+    'NetIncome',
+    'NetEarnings',
+    'NetIncomeLossAttributableToParent',
 ]
 
 _COMPANY_FACTS_CACHE_MAXSIZE = 1
@@ -125,10 +210,9 @@ def get_company_facts(cik: int):
         _company_facts_cache.move_to_end(cik)
         return cached
 
-    if is_using_local_storage():
-        company_facts_json = load_company_facts_from_local(cik)
-    else:
-        company_facts_json = download_company_facts_from_sec(cik)
+    company_facts_json = _load_company_facts_json(cik)
+    if company_facts_json:
+        company_facts_json = _with_predecessor_facts(cik, company_facts_json)
     if not company_facts_json:
         warnings.warn(
             f"Could not retrieve company facts for CIK {cik}. "
@@ -852,19 +936,18 @@ class EntityFacts:
                           'fiscal_period', 'fiscal_year') \
             .head(periods)
 
-        if not df.empty:
-            # Compute duration_days for duration facts; instant facts get None.
-            # Use a comprehension so date/datetime/None mixes are handled safely.
-            df = df.assign(
-                duration_days=[
-                    (e - s).days if (s is not None and e is not None) else None
-                    for s, e in zip(df['period_start'], df['period_end'])
-                ]
-            )
-            df = df[['period_start', 'period_end', 'duration_days',
-                     'numeric_value', 'fiscal_period', 'fiscal_year']]
-
-        return df
+        # Compute duration_days for duration facts; instant facts get None.
+        # Use a comprehension so date/datetime/None mixes are handled safely.
+        # An empty frame takes the same path: the documented columns are a
+        # property of the query, not of which rows matched (GH #1709).
+        df = df.assign(
+            duration_days=[
+                (e - s).days if (s is not None and e is not None) else None
+                for s, e in zip(df['period_start'], df['period_end'])
+            ]
+        )
+        return df[['period_start', 'period_end', 'duration_days',
+                   'numeric_value', 'fiscal_period', 'fiscal_year']]
 
     # DEI (Document and Entity Information) helpers
     def dei_facts(self, as_of: Optional[date] = None) -> pd.DataFrame:
@@ -1030,13 +1113,7 @@ class EntityFacts:
             >>> annual_income = facts.get_net_income(period="2024-FY")
         """
         return self._get_standardized_concept_value(
-            concept_variants=[
-                'NetIncomeLoss',
-                'ProfitLoss',
-                'NetIncome',
-                'NetEarnings',
-                'NetIncomeLossAttributableToParent'
-            ],
+            concept_variants=_NET_INCOME_VARIANTS,
             period=period,
             unit=unit,
             annual=annual
@@ -1064,7 +1141,9 @@ class EntityFacts:
             concept_variants=[
                 'Assets',
                 'TotalAssets',
-                'AssetsCurrent'  # Fallback for some filings
+                # No AssetsCurrent fallback: current assets are not total
+                # assets, and a filer without a total gets None, as
+                # get_total_liabilities does (GH #1279, edgartools-8p5ci).
             ],
             period=period,
             unit=unit,
@@ -1129,7 +1208,16 @@ class EntityFacts:
                 'ShareholdersEquity',
                 'TotalEquity',
                 'PartnersCapital',  # For partnerships
-                'MembersEquity'     # For LLCs
+                'MembersEquity',    # For LLCs
+                # The parent-attributable total wins when a filing has both
+                # (same filing date, so list order breaks the tie); the total
+                # including non-controlling interest answers only when no
+                # parent total is filed, as in Financials (#1442). IFRS splits
+                # equity the same way (IAS 1.54(q)-(r)): Shell's FY2025 20-F
+                # files $174.392B to owners beside $175.319B in total.
+                'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest',
+                'ifrs-full:EquityAttributableToOwnersOfParent',
+                'ifrs-full:Equity',
             ],
             period=period,
             unit=unit,
@@ -1158,7 +1246,8 @@ class EntityFacts:
                 'OperatingIncomeLoss',
                 'OperatingIncome',
                 'IncomeLossFromOperations',
-                'OperatingProfit'
+                'OperatingProfit',
+                'ifrs-full:ProfitLossFromOperatingActivities',
             ],
             period=period,
             unit=unit,
@@ -1215,6 +1304,7 @@ class EntityFacts:
         - Income statement: 'revenue', 'net_income', 'operating_income', 'gross_profit', 'ebitda'
         - Balance sheet: 'total_assets', 'total_liabilities', 'stockholders_equity', 'cash_and_equivalents'
         - Cash flow: 'operating_cash_flow', 'capex', 'free_cash_flow', 'dividends_paid'
+        - Cash paid: 'interest_paid', 'income_taxes_paid' (net), and their '_gross' variants
         - Leases: 'operating_lease_payments', 'operating_lease_liability' (Phil Oakley framework)
 
         Args:
@@ -1226,6 +1316,8 @@ class EntityFacts:
         Returns:
             Concept value as float, or None if not found.
             If return_metadata=True, returns dict with 'value', 'tag_used', 'period'.
+            Groups with a measurement basis (e.g. 'interest_paid') also carry
+            'basis' ('net' or 'gross'); there is no fallback between bases.
 
         Example:
             >>> facts = company.get_facts()
@@ -1272,9 +1364,13 @@ class EntityFacts:
             return (f.filing_date or date.min, f.period_end or date.min)
 
         def _build_result(value, tag, unit_used, fact):
+            if (group.name == 'operating_cash_flow'
+                    and fact.concept == 'us-gaap:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'
+                    and self._has_discontinued_operating_cash(fact)):
+                return None
             if not return_metadata:
                 return value
-            return {
+            result = {
                 'value': value,
                 # The fact's OWN qualified concept, not the lookup key that
                 # happened to match it. Since a concept is also indexed under its
@@ -1297,6 +1393,12 @@ class EntityFacts:
                 'concept_name': concept_name,
                 'synonyms_tried': synonyms_tried.copy(),
             }
+            # Measurement basis ('net' or 'gross') comes from the group
+            # definition, never from the name; groups without one (most of
+            # them) keep their existing metadata keys unchanged (GH #1858).
+            if group.basis is not None:
+                result['basis'] = group.basis
+            return result
 
         # Suppress warnings from get_fact() during synonym resolution
         self._suppress_warnings = True
@@ -1352,6 +1454,20 @@ class EntityFacts:
             return _build_result(value, tag, unit_used, fact)
 
         return None
+
+    def _has_discontinued_operating_cash(self, continuing: FinancialFact) -> bool:
+        # Match the actual dates: a quarter and a year-to-date fact can both be labeled Q2.
+        facts = self._fact_index['by_concept'].get(
+            'us-gaap:CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations', []
+        )
+        for fact in facts:
+            if (fact.period_start == continuing.period_start
+                    and fact.period_end == continuing.period_end
+                    and fact.unit == continuing.unit
+                    and not fact.is_dimensioned
+                    and fact.numeric_value not in (None, 0)):
+                return True
+        return False
 
     def discover_concept_tags(self, concept_name: str) -> List[str]:
         """
@@ -1802,11 +1918,60 @@ class EntityFacts:
 
         raise ValueError(f"Invalid date format: '{as_of}'. Use 'YYYY-MM-DD' or 'YYYY-QN'")
 
-    def get_ttm(self, concept: str, as_of: Optional[Union[date, str]] = None) -> 'TTMMetric':
-        """Calculate Trailing Twelve Months value for a concept."""
+    def _parse_filed_by(self, filed_by: Optional[Union[date, str]]) -> Optional[date]:
+        """Parse a ``filed_by`` cutoff: a date or an ISO 'YYYY-MM-DD' string (GH #1699).
+
+        A quarter string is rejected: it names a reporting period, not the day a
+        filing was made.
+        """
+        from edgar.exceptions import InvalidDateError
+
+        if filed_by is None:
+            return None
+        if isinstance(filed_by, datetime):
+            return filed_by.date()
+        if isinstance(filed_by, date):
+            return filed_by
+        if not isinstance(filed_by, str):
+            raise TypeError(f"filed_by must be date, str, or None, got {type(filed_by).__name__}")
+        try:
+            return date.fromisoformat(filed_by.strip())
+        except ValueError:
+            hint = ("a quarter names a reporting period, not a filing date; pass as_of for that"
+                    if 'Q' in filed_by.upper() else "expected an ISO date YYYY-MM-DD")
+            raise InvalidDateError(
+                f"Invalid filed_by '{filed_by}': {hint}.",
+                parameter="filed_by", invalid_value=filed_by,
+                suggestions=["filed_by='2024-08-02'"]) from None
+
+    def _facts_filed_by(self, filed_by: date) -> List[FinancialFact]:
+        """Facts filed on or before ``filed_by``, split-adjusted using only those facts.
+
+        Built per call: the cached split-adjusted facts were adjusted with splits
+        that may have been disclosed after the cutoff (GH #1699).
+        """
+        from edgar.ttm.calculator import facts_filed_by
+        from edgar.ttm.splits import apply_split_adjustments, detect_splits
+
+        eligible = facts_filed_by(self._facts or [], filed_by)
+        splits = detect_splits(eligible)
+        return apply_split_adjustments(eligible, splits) if splits else eligible
+
+    def get_ttm(self, concept: str, as_of: Optional[Union[date, str]] = None, *,
+                filed_by: Optional[Union[date, str]] = None) -> 'TTMMetric':
+        """Calculate Trailing Twelve Months value for a concept.
+
+        ``as_of`` is a reporting-period cutoff. ``filed_by`` (keyword-only) also
+        limits the facts to filings made on or before that date; given alone it
+        is both cutoffs. See `TTMCalculator.calculate_ttm`.
+        """
         from edgar.ttm.calculator import TTMCalculator
 
-        facts = self._get_split_adjusted_facts()
+        filed_by_date = self._parse_filed_by(filed_by)
+        if filed_by_date is None:
+            facts = self._get_split_adjusted_facts()
+        else:
+            facts = self._facts_filed_by(filed_by_date)
 
         if ':' not in concept:
             concept_candidates = [concept, f'us-gaap:{concept}', f'ifrs-full:{concept}']
@@ -1816,17 +1981,19 @@ class EntityFacts:
         target_facts = [fact for fact in facts if fact.concept in concept_candidates]
 
         if not target_facts:
-            raise KeyError(f"Concept '{concept}' not found in facts")
+            filed = f" filed on or before {filed_by_date}" if filed_by_date else ""
+            raise KeyError(f"Concept '{concept}' not found in facts{filed}")
 
         calc = TTMCalculator(target_facts)
         as_of_date = self._parse_ttm_date(as_of)
-        return calc.calculate_ttm(as_of=as_of_date)
+        return calc.calculate_ttm(as_of=as_of_date, filed_by=filed_by_date)
 
     def _best_ttm_across_concepts(
         self,
         concepts: List[str],
         as_of: Optional[Union[date, str]],
         not_found_message: str,
+        filed_by: Optional[Union[date, str]] = None,
     ) -> 'TTMMetric':
         """Compute TTM for each candidate concept and return the freshest result.
 
@@ -1837,25 +2004,46 @@ class EntityFacts:
         order of magnitude, with no error (GH #893). Instead we evaluate every
         candidate and pick the one whose window ends most recently (by
         ``as_of_date``), tie-broken by the caller's priority order.
+
+        With ``filed_by``, each concept's result is already its latest gap-free
+        window, so only qualifying windows are ranked (GH #1699).
         """
+        from edgar.exceptions import ValidationError
+
+        # With filed_by, parse before the loop: a bad argument must raise, not be
+        # skipped as "this concept has no TTM". (Without it, as_of keeps its
+        # existing handling.)
+        filed_by = self._parse_filed_by(filed_by)
+        if filed_by is not None:
+            as_of = self._parse_ttm_date(as_of)
         best = None  # ((as_of_date, -priority_index), TTMMetric)
+        insufficient = False
         for priority_index, concept in enumerate(concepts):
             try:
-                metric = self.get_ttm(concept, as_of)
-            except (KeyError, ValueError):
-                # KeyError: concept absent. ValueError: present but <4 quarters.
-                # Either way it cannot yield a TTM — skip and keep searching so a
+                metric = self.get_ttm(concept, as_of, filed_by=filed_by)
+            except KeyError:
+                continue
+            except ValueError:
+                # Present but no usable window. Skip and keep searching so a
                 # stale-but-resolvable earlier candidate never masks a fresh one.
+                insufficient = True
                 continue
             key = (metric.as_of_date, -priority_index)
             if best is None or key > best[0]:
                 best = (key, metric)
 
         if best is None:
+            if filed_by is not None and insufficient:
+                raise ValidationError(
+                    f"{not_found_message}: no candidate concept has four gap-free quarters "
+                    f"ending on or before {as_of or filed_by} in filings made on or before {filed_by}.",
+                    parameter="filed_by", invalid_value=filed_by,
+                    suggestions=["Pass a later filed_by date"])
             raise KeyError(not_found_message)
         return best[1]
 
-    def get_ttm_revenue(self, as_of: Optional[Union[date, str]] = None) -> 'TTMMetric':
+    def get_ttm_revenue(self, as_of: Optional[Union[date, str]] = None, *,
+                        filed_by: Optional[Union[date, str]] = None) -> 'TTMMetric':
         """Get Trailing Twelve Months revenue using common revenue concepts."""
         revenue_concepts = [
             'Revenues',
@@ -1864,14 +2052,15 @@ class EntityFacts:
             'Revenue',
         ]
         return self._best_ttm_across_concepts(
-            revenue_concepts, as_of, "Could not find revenue concept in company facts"
+            revenue_concepts, as_of, "Could not find revenue concept in company facts", filed_by=filed_by
         )
 
-    def get_ttm_net_income(self, as_of: Optional[Union[date, str]] = None) -> 'TTMMetric':
+    def get_ttm_net_income(self, as_of: Optional[Union[date, str]] = None, *,
+                           filed_by: Optional[Union[date, str]] = None) -> 'TTMMetric':
         """Get Trailing Twelve Months net income using common net income concepts."""
         income_concepts = ['NetIncomeLoss', 'NetIncome', 'ProfitLoss']
         return self._best_ttm_across_concepts(
-            income_concepts, as_of, "Could not find net income concept in company facts"
+            income_concepts, as_of, "Could not find net income concept in company facts", filed_by=filed_by
         )
 
     @cached_property
@@ -1916,6 +2105,35 @@ class EntityFacts:
             # ValidationError IS-A ValueError, so this stays catchable as one.
             raise ValidationError(
                 "period must be one of: 'annual', 'quarterly', 'ttm'",
+                parameter="period",
+                invalid_value=resolved,
+            )
+        return resolved
+
+    @classmethod
+    def _resolve_balance_sheet_period(cls,
+                                      period: Optional[str],
+                                      annual: Optional[bool]) -> str:
+        """Collapse period/annual into 'annual' or 'quarterly' for a balance sheet.
+
+        A balance sheet is point-in-time, so 'ttm' is rejected along with any
+        other name, as `ValidationError` (IS-A `ValueError`) like its siblings.
+        """
+        if annual is not None:
+            resolved = "annual" if annual else "quarterly"
+        elif period is not None:
+            resolved = period.lower()
+        else:
+            resolved = "annual"
+        if resolved == "ttm":
+            raise ValidationError(
+                "TTM not applicable for Balance Sheet (point-in-time data)",
+                parameter="period",
+                invalid_value=resolved,
+            )
+        if resolved not in {"annual", "quarterly"}:
+            raise ValidationError(
+                "period must be one of: 'annual', 'quarterly'",
                 parameter="period",
                 invalid_value=resolved,
             )
@@ -2038,14 +2256,7 @@ class EntityFacts:
             stmt = facts.balance_sheet(periods=4)
             df = stmt.to_dataframe()
         """
-        if annual is not None:
-            period = 'annual' if annual else 'quarterly'
-
-        period = period.lower()
-        if period == 'ttm':
-            raise ValueError("TTM not applicable for Balance Sheet (point-in-time data)")
-        if period not in {'annual', 'quarterly'}:
-            raise ValueError("period must be one of: 'annual', 'quarterly'")
+        period = self._resolve_balance_sheet_period(period, annual)
 
         if not as_of:
             return self._build_enhanced_statement(
@@ -2481,7 +2692,8 @@ class EntityFacts:
             if not prior.numeric_value:
                 continue  # growth from nil revenue is undefined
             local = concept.rsplit(':', 1)[-1]
-            rank = _REVENUE_VARIANTS.index(local) if local in _REVENUE_VARIANTS else len(_REVENUE_VARIANTS)
+            rank = next((i for i, v in enumerate(_REVENUE_VARIANTS) if v in (concept, local)),
+                        len(_REVENUE_VARIANTS))
             pairs.append((unit != 'USD', rank, current, prior))
         if not pairs:
             return None
@@ -2597,8 +2809,11 @@ class EntityFacts:
             # which used to "win" purely by being tried first.
             candidates = []
             for concept in concept_variants:
-                # Try with all known taxonomy prefixes
-                for concept_variant in [concept, f'us-gaap:{concept}', f'ifrs-full:{concept}']:
+                if ':' in concept:
+                    spellings = [concept]  # a prefixed variant names one taxonomy
+                else:
+                    spellings = [concept, f'us-gaap:{concept}', f'ifrs-full:{concept}']
+                for concept_variant in spellings:
                     # Use annual fact if requested and no specific period provided
                     if annual and period is None:
                         fact = self.get_annual_fact(concept_variant)
@@ -2645,7 +2860,7 @@ class EntityFacts:
         # Try fallback calculation if provided
         if fallback_calculation:
             try:
-                fallback_value = fallback_calculation(period, target_unit, strict_unit_match)
+                fallback_value = fallback_calculation(period, target_unit, strict_unit_match, annual=annual)
                 if fallback_value is not None:
                     if return_detailed:
                         return UnitResult(  # type: ignore[return-value]
@@ -2700,119 +2915,117 @@ class EntityFacts:
             return True
         return not strict_unit_match and UnitNormalizer.are_compatible(component_unit, target_unit)
 
-    def _calculate_revenue_from_components(self, period: Optional[str] = None, unit: str = 'USD',
-                                               strict_unit_match: bool = False) -> Optional[float]:
-        """
-        Calculate revenue from Gross Profit + Cost of Revenue when explicit revenue not available.
+    # Component concepts for the revenue and gross-profit fallbacks, in priority order
+    _COMPONENT_REVENUE = ('Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'SalesRevenueNet', 'Revenue')
+    _COMPONENT_GROSS_PROFIT = ('GrossProfit',)
+    _COMPONENT_COST = ('CostOfRevenue', 'CostOfGoodsAndServicesSold', 'CostOfGoodsSold', 'CostOfSales')
 
-        This follows the same logic as the enhanced_statement.py revenue deduplication.
+    # A fiscal year runs 52 or 53 weeks; SEC's FY tag also covers comparative quarters (#408)
+    _ANNUAL_MIN_DAYS = 300
+
+    def _component_facts(self, concepts) -> List[tuple]:
+        """Every usable fact for the concepts, as (priority, fact); priority is the concept's index."""
+        found, seen = [], set()
+        for priority, concept in enumerate(concepts):
+            for spelling in (concept, f'us-gaap:{concept}', f'ifrs-full:{concept}'):
+                for fact in self._fact_index['by_concept'].get(spelling, []):
+                    if (id(fact) in seen or fact.numeric_value is None or fact.is_dimensioned
+                            or fact.period_start is None or fact.period_end is None):
+                        continue
+                    seen.add(id(fact))
+                    found.append((priority, fact))
+        return found
+
+    def _matched_component_pair(self, anchor_concepts, other_concepts, period: Optional[str], annual: bool):
         """
+        The anchor fact and the other component's fact for the same reporting period (GH #1979).
+
+        The anchor (revenue, or gross profit) is chosen over every concept variant: for a
+        named ``period`` among that period's facts, otherwise the latest period, full-year
+        only when ``annual`` is set and a full-year fact exists. A same-ended 3-month and
+        year-to-date pair resolve to the shorter one. The other component must cover exactly
+        that period's start and end, so a quarter is never subtracted from a year, nor 2024
+        from 2025. An older period that has both is not used instead: it would answer a
+        current question with a stale year.
+
+        Returns:
+            (anchor_fact, other_fact), or None when the anchor's latest period has no match
+        """
+        anchors = self._component_facts(anchor_concepts)
+        if period:
+            period = normalize_period_to_entity_facts(period)
+            anchors = [(p, f) for p, f in anchors if f"{f.fiscal_year}-{f.fiscal_period}" == period]
+        elif annual:
+            full_year = [(p, f) for p, f in anchors
+                         if (f.period_end - f.period_start).days >= self._ANNUAL_MIN_DAYS]
+            anchors = full_year or anchors
+
+        others: Dict[tuple, tuple] = {}
+        for priority, fact in self._component_facts(other_concepts):
+            key = (fact.period_start, fact.period_end)
+            best = others.get(key)
+            # The higher-priority concept, then the latest filing (a restatement)
+            if best is None or (priority, -fact.filing_date.toordinal()) < (best[0], -best[1].filing_date.toordinal()):
+                others[key] = (priority, fact)
+
+        ranked = sorted(anchors, key=lambda pf: (-pf[1].period_end.toordinal(),
+                                                 (pf[1].period_end - pf[1].period_start).days,
+                                                 pf[0],
+                                                 -pf[1].filing_date.toordinal()))
+        if not ranked:
+            return None
+        # Only the anchor's latest period: when its cost is not tagged, an older year
+        # that has both would be a stale answer (Starbucks last tagged
+        # CostOfGoodsAndServicesSold for FY2019).
+        latest = (ranked[0][1].period_start, ranked[0][1].period_end)
+        other = others.get(latest)
+        if other is None:
+            return None
+        anchor = next(f for _, f in ranked if (f.period_start, f.period_end) == latest)
+        return anchor, other[1]
+
+    def _combine_components(self, first, second, sign: int, unit: str, strict_unit_match: bool) -> Optional[float]:
+        """first + sign * second, in the unit the caller asked for."""
         from edgar.entity.unit_handling import UnitNormalizer
 
-        self._suppress_warnings = True
-        try:
-            gross_profit_fact = self.get_fact('GrossProfit', period)
-            cost_of_revenue_fact = self.get_fact('CostOfRevenue', period)
+        a = UnitNormalizer.get_normalized_value(first, target_unit=unit, apply_scale=True,
+                                                strict_unit_match=strict_unit_match)
+        b = UnitNormalizer.get_normalized_value(second, target_unit=unit, apply_scale=True,
+                                                strict_unit_match=strict_unit_match)
+        if a.success and b.success:
+            return a.value + sign * b.value
 
-            # Try alternative cost concepts
-            if not cost_of_revenue_fact:
-                for cost_concept in ['CostOfGoodsAndServicesSold', 'CostOfGoodsSold', 'CostOfSales']:
-                    cost_of_revenue_fact = self.get_fact(cost_concept, period)
-                    if cost_of_revenue_fact:
-                        break
-        finally:
-            self._suppress_warnings = False
-
-        if (gross_profit_fact and cost_of_revenue_fact and
-            gross_profit_fact.numeric_value is not None and
-            cost_of_revenue_fact.numeric_value is not None):
-
-            # Use enhanced unit compatibility checking
-            gp_result = UnitNormalizer.get_normalized_value(gross_profit_fact, target_unit=unit, apply_scale=True,
-                                                            strict_unit_match=strict_unit_match)
-            cr_result = UnitNormalizer.get_normalized_value(cost_of_revenue_fact, target_unit=unit, apply_scale=True,
-                                                            strict_unit_match=strict_unit_match)
-
-            if gp_result.success and cr_result.success:
-                return gp_result.value + cr_result.value
-
-            # Try compatibility check if direct match failed.
-            #
-            # Compatibility BETWEEN THE COMPONENTS says only that they can be
-            # combined with each other. The result still has to answer the unit
-            # the caller asked for, and normalising with no target at all did
-            # not check that: Apple's GrossProfit and CostOfGoodsAndServicesSold
-            # are both USD, so their sum was returned as the answer to
-            # unit='EUR' and to unit='shares' alike.
-            if (UnitNormalizer.are_compatible(gross_profit_fact.unit, cost_of_revenue_fact.unit)
-                    and self._components_answer_unit(gross_profit_fact.unit, unit, strict_unit_match)):
-                # Same unit type but different representations - try calculation anyway
-                gp_normalized = UnitNormalizer.get_normalized_value(gross_profit_fact, apply_scale=True, strict_unit_match=False)
-                cr_normalized = UnitNormalizer.get_normalized_value(cost_of_revenue_fact, apply_scale=True, strict_unit_match=False)
-
-                if gp_normalized.success and cr_normalized.success:
-                    return gp_normalized.value + cr_normalized.value
-
+        # Try compatibility check if direct match failed.
+        #
+        # Compatibility BETWEEN THE COMPONENTS says only that they can be
+        # combined with each other. The result still has to answer the unit
+        # the caller asked for, and normalising with no target at all did
+        # not check that: Apple's GrossProfit and CostOfGoodsAndServicesSold
+        # are both USD, so their sum was returned as the answer to
+        # unit='EUR' and to unit='shares' alike.
+        if (UnitNormalizer.are_compatible(first.unit, second.unit)
+                and self._components_answer_unit(first.unit, unit, strict_unit_match)):
+            a = UnitNormalizer.get_normalized_value(first, apply_scale=True, strict_unit_match=False)
+            b = UnitNormalizer.get_normalized_value(second, apply_scale=True, strict_unit_match=False)
+            if a.success and b.success:
+                return a.value + sign * b.value
         return None
+
+    def _calculate_revenue_from_components(self, period: Optional[str] = None, unit: str = 'USD',
+                                           strict_unit_match: bool = False, annual: bool = True) -> Optional[float]:
+        """Revenue as Gross Profit + Cost of Revenue for one period, when no revenue is tagged."""
+        pair = self._matched_component_pair(self._COMPONENT_GROSS_PROFIT, self._COMPONENT_COST, period, annual)
+        if pair is None:
+            return None
+        return self._combine_components(pair[0], pair[1], +1, unit, strict_unit_match)
 
     def _calculate_gross_profit_from_components(self, period: Optional[str] = None, unit: str = 'USD',
-                                                    strict_unit_match: bool = False) -> Optional[float]:
-        """
-        Calculate gross profit from Revenue - Cost of Revenue when explicit gross profit not available.
-        """
-        from edgar.entity.unit_handling import UnitNormalizer
-
-        # Try to get revenue using standardized method (but avoid infinite recursion)
-        self._suppress_warnings = True
-        try:
-            revenue_fact = None
-            for concept in ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'SalesRevenueNet', 'Revenue']:
-                revenue_fact = self.get_fact(concept, period)
-                if revenue_fact:
-                    break
-
-            cost_of_revenue_fact = self.get_fact('CostOfRevenue', period)
-
-            # Try alternative cost concepts
-            if not cost_of_revenue_fact:
-                for cost_concept in ['CostOfGoodsAndServicesSold', 'CostOfGoodsSold', 'CostOfSales']:
-                    cost_of_revenue_fact = self.get_fact(cost_concept, period)
-                    if cost_of_revenue_fact:
-                        break
-        finally:
-            self._suppress_warnings = False
-
-        if (revenue_fact and cost_of_revenue_fact and
-            revenue_fact.numeric_value is not None and
-            cost_of_revenue_fact.numeric_value is not None):
-
-            # Use enhanced unit compatibility checking
-            rev_result = UnitNormalizer.get_normalized_value(revenue_fact, target_unit=unit, apply_scale=True,
-                                                             strict_unit_match=strict_unit_match)
-            cr_result = UnitNormalizer.get_normalized_value(cost_of_revenue_fact, target_unit=unit, apply_scale=True,
-                                                            strict_unit_match=strict_unit_match)
-
-            if rev_result.success and cr_result.success:
-                return rev_result.value - cr_result.value
-
-            # Try compatibility check if direct match failed.
-            #
-            # Compatibility BETWEEN THE COMPONENTS says only that they can be
-            # combined with each other. The result still has to answer the unit
-            # the caller asked for, and normalising with no target at all did
-            # not check that: Apple's GrossProfit and CostOfGoodsAndServicesSold
-            # are both USD, so their sum was returned as the answer to
-            # unit='EUR' and to unit='shares' alike.
-            if (UnitNormalizer.are_compatible(revenue_fact.unit, cost_of_revenue_fact.unit)
-                    and self._components_answer_unit(revenue_fact.unit, unit, strict_unit_match)):
-                # Same unit type but different representations - try calculation anyway
-                rev_normalized = UnitNormalizer.get_normalized_value(revenue_fact, apply_scale=True)
-                cr_normalized = UnitNormalizer.get_normalized_value(cost_of_revenue_fact, apply_scale=True)
-
-                if rev_normalized.success and cr_normalized.success:
-                    return rev_normalized.value - cr_normalized.value
-
-        return None
+                                                strict_unit_match: bool = False, annual: bool = True) -> Optional[float]:
+        """Gross profit as Revenue - Cost of Revenue for one period, when no gross profit is tagged."""
+        pair = self._matched_component_pair(self._COMPONENT_REVENUE, self._COMPONENT_COST, period, annual)
+        if pair is None:
+            return None
+        return self._combine_components(pair[0], pair[1], -1, unit, strict_unit_match)
 
     def get_concept_mapping_info(self, concept_variants: List[str]) -> Dict[str, Any]:
         """
@@ -2904,13 +3117,7 @@ class EntityFacts:
             UnitResult with value, unit info, and error details
         """
         return self._get_standardized_concept_value(
-            concept_variants=[
-                'NetIncomeLoss',
-                'ProfitLoss',
-                'NetIncome',
-                'NetEarnings',
-                'NetIncomeLossAttributableToParent'
-            ],
+            concept_variants=_NET_INCOME_VARIANTS,
             period=period,
             unit=unit,
             return_detailed=True,

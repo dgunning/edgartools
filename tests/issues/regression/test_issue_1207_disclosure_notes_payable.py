@@ -19,6 +19,7 @@ Roles whose definition does not contain "note" are classified exactly as
 before.
 """
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,21 @@ import pytest
 from edgar.xbrl.xbrl import XBRL
 
 DATA = Path(__file__).resolve().parents[3] / "data" / "xbrl" / "datafiles"
+
+
+def _without_schema(directory: Path, tmp_path: Path) -> XBRL:
+    """Load a fixture without its schema, so role definitions fall back to role names.
+
+    gahc and aeon save their schemas as `.xsd.xml`, which `from_directory()` skipped until
+    GH #2070. These tests pin the role-name fallback, which a filing loaded without its
+    schema still takes, so they load a copy that leaves the schema out.
+    """
+    copy = tmp_path / directory.name
+    copy.mkdir()
+    for path in directory.iterdir():
+        if path.is_file() and not path.name.endswith((".xsd", ".xsd.xml")):
+            shutil.copy(path, copy / path.name)
+    return XBRL.from_directory(copy)
 
 # `_declares_disclosure` and `_names_notes_section` are imported inside the
 # tests that use them, not here. They only exist on a tree carrying the fix, and
@@ -102,12 +118,12 @@ def test_roles_that_do_not_declare_a_disclosure_are_left_alone(definition, conce
 
 # --- end to end, on filings committed to the repository ---------------------
 
-def test_gahc_notes_payable_roles_are_disclosures():
+def test_gahc_notes_payable_roles_are_disclosures(tmp_path):
     """Global Arena Holding 10-Q: the debt roles hang from
     us-gaap_DebtDisclosureAbstract and were reported as Notes."""
     directory = DATA / "gahc"
     assert directory.exists(), f"missing fixture: {directory}"
-    xbrl = XBRL.from_directory(directory)
+    xbrl = _without_schema(directory, tmp_path)
 
     by_definition = {s["definition"]: s for s in xbrl.get_all_statements()}
     for definition in ("PromissoryNotesPayable",
@@ -205,12 +221,12 @@ def test_child_follows_its_nearest_stem_not_a_shorter_disclosure_stem():
     assert not _follows("NotesPayableRelatedParty", stems)
 
 
-def test_gahc_convertible_note_family_classifies_as_a_unit():
+def test_gahc_convertible_note_family_classifies_as_a_unit(tmp_path):
     """Global Arena Holding 10-Q: the whole family is returned by
     disclosures() and none of it by notes()."""
     directory = DATA / "gahc"
     assert directory.exists(), f"missing fixture: {directory}"
-    xbrl = XBRL.from_directory(directory)
+    xbrl = _without_schema(directory, tmp_path)
 
     by_definition = {s["definition"]: s for s in xbrl.get_all_statements()}
     family = [by_definition[d] for d in GAHC_CONVERTIBLE_FAMILY]
@@ -229,7 +245,7 @@ def test_gahc_convertible_note_family_classifies_as_a_unit():
             if s["category"] == "note"} == {"AccountingPolicies"}
 
 
-def test_gahc_notes_are_still_built_without_a_filing_summary():
+def test_gahc_notes_are_still_built_without_a_filing_summary(tmp_path):
     """`Notes._build_from_xbrl_only` used to select `category == 'note'`
     roles of type `Notes`.  Moving the family to `disclosure` emptied that
     bucket, so `Notes.from_xbrl` returned nothing and the concept index
@@ -239,7 +255,7 @@ def test_gahc_notes_are_still_built_without_a_filing_summary():
 
     directory = DATA / "gahc"
     assert directory.exists(), f"missing fixture: {directory}"
-    xbrl = XBRL.from_directory(directory)
+    xbrl = _without_schema(directory, tmp_path)
     assert xbrl._filing_summary is None
 
     notes = Notes.from_xbrl(xbrl)
@@ -266,11 +282,11 @@ def test_gahc_notes_are_still_built_without_a_filing_summary():
     assert [note.role for note in hits] == [convertible.role]
 
 
-def test_aeon_convertible_note_roles_are_disclosures():
+def test_aeon_convertible_note_roles_are_disclosures(tmp_path):
     """AEON Biopharma 10-Q: the role names lead with the Disclosure marker."""
     directory = DATA / "aeon"
     assert directory.exists(), f"missing fixture: {directory}"
-    xbrl = XBRL.from_directory(directory)
+    xbrl = _without_schema(directory, tmp_path)
 
     convertible = [s for s in xbrl.get_all_statements()
                    if "ConvertibleNote" in s["definition"]]

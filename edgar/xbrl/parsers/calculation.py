@@ -17,7 +17,8 @@ set. One role may legally be split across several extended links, or files.
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-from edgar.xbrl.core import extract_element_id
+from edgar.core import log
+from edgar.xbrl.core import catalog_entry, extract_element_id
 from edgar.xbrl.models import (
     CalculationArc,
     CalculationNode,
@@ -28,9 +29,18 @@ from edgar.xbrl.models import (
 )
 
 from .base import BaseParser
+from .concepts import resolve_balance
+from .relationships import arc_candidate, candidate_key, effective_relationships
 
 XLINK = "{http://www.w3.org/1999/xlink}"
 LINKBASE = "{http://www.xbrl.org/2003/linkbase}"
+
+# The arcroles of a calculation relationship: XBRL 2.1 section 5.2.5.2 and
+# Calculations 1.1 section 4.1. Each is its own network (a different base set),
+# and an arc with any other arcrole is not a summation at all.
+SUMMATION_ITEM = "http://www.xbrl.org/2003/arcrole/summation-item"
+SUMMATION_ITEM_2023 = "https://xbrl.org/2023/arcrole/summation-item"
+SUMMATION_ITEM_ARCROLES = frozenset({SUMMATION_ITEM, SUMMATION_ITEM_2023})
 
 
 class CalculationParser(BaseParser):
@@ -39,7 +49,8 @@ class CalculationParser(BaseParser):
     def __init__(self, calculation_roles: Dict[str, Dict[str, Any]],
                  calculation_trees: Dict[str, CalculationTree],
                  element_catalog: Dict[str, ElementCatalog],
-                 facts: Dict[str, Fact]):
+                 facts: Dict[str, Fact],
+                 role_types: Optional[Dict[str, Dict[str, Any]]] = None):
         """
         Initialize calculation parser with data structure references.
 
@@ -48,6 +59,7 @@ class CalculationParser(BaseParser):
             calculation_trees: Reference to calculation trees dictionary
             element_catalog: Reference to element catalog dictionary
             facts: Reference to facts dictionary
+            role_types: Shared dict of role type definitions from schema (human-readable definitions)
         """
         super().__init__()
 
@@ -56,10 +68,13 @@ class CalculationParser(BaseParser):
         self.calculation_trees = calculation_trees
         self.element_catalog = element_catalog
         self.facts = facts
+        self.role_types = role_types if role_types is not None else {}
 
-        # Every relationship seen so far, grouped by the role that declared it.
-        # The trees are rebuilt from this after each parse.
-        self._relationships_by_role: Dict[str, List[Dict[str, Any]]] = {}
+        # Every arc seen so far, prohibiting ones included, grouped by the role
+        # that declared it. The trees are rebuilt from the effective
+        # relationships among them after each parse: a prohibiting arc may sit
+        # in a later link or file than the arc it prohibits.
+        self._candidates_by_role: Dict[str, List[Dict[str, Any]]] = {}
         self._seen_arcs: set = set()
 
     def parse_calculation(self, file_path: Union[str, Path]) -> None:
@@ -92,17 +107,11 @@ class CalculationParser(BaseParser):
 
     def _record_role(self, role: str) -> None:
         """Store the human-readable identity of an extended link role."""
-        role_id = role.split('/')[-1] if '/' in role else role
-
-        self.calculation_roles[role] = {
-            'roleUri': role,
-            'definition': role_id.replace('_', ' '),
-            'roleId': role_id
-        }
+        self.calculation_roles[role] = self._role_record(role, self.role_types)
 
     def _collect_relationships(self, link, role: str) -> None:
         """Extract every calculation arc in one extended link into the store."""
-        relationships = self._relationships_by_role.setdefault(role, [])
+        candidates = self._candidates_by_role.setdefault(role, [])
 
         # Resolve every xlink:label once. Searching the link per arc is
         # quadratic, and an extended link can carry hundreds of each.
@@ -113,6 +122,10 @@ class CalculationParser(BaseParser):
                 labels.setdefault(label, element)
 
         for arc in link.findall(f'.//{LINKBASE}calculationArc'):
+            arcrole = arc.get(f'{XLINK}arcrole')
+            if arcrole not in SUMMATION_ITEM_ARCROLES:
+                continue
+
             from_ref = arc.get(f'{XLINK}from')
             to_ref = arc.get(f'{XLINK}to')
             if not from_ref or not to_ref:
@@ -131,33 +144,79 @@ class CalculationParser(BaseParser):
             from_element = extract_element_id(from_href)
             to_element = extract_element_id(to_href)
 
-            # Re-reading the same linkbase must not duplicate an edge
-            key = (role, from_element, to_element)
-            if key in self._seen_arcs:
-                continue
-            self._seen_arcs.add(key)
-
-            relationships.append({
+            candidate = arc_candidate(arc, role, from_element, to_element, {
                 'from_element': from_element,
                 'to_element': to_element,
                 'order': self._parse_order_attribute(arc),
                 'weight': self._parse_weight_attribute(arc),
+                'arcrole': arcrole,
             })
 
-    def _parse_weight_attribute(self, arc) -> float:
-        """Parse the weight attribute, defaulting to 1.0 when absent or unusable."""
+            # Re-reading the same linkbase must not duplicate an edge
+            key = candidate_key(candidate)
+            if key in self._seen_arcs:
+                continue
+            self._seen_arcs.add(key)
+            candidates.append(candidate)
+
+    def _parse_weight_attribute(self, arc) -> Optional[float]:
+        """The arc's weight, or None when it is missing, unparseable or zero.
+
+        `weight` is required on a calculationArc and MUST NOT be zero (XBRL 2.1
+        section 5.2.5.2.1). There is no default to fall back on: reading a
+        missing weight as 1.0 invented a contribution the filer never stated.
+        """
+        raw = arc.get('weight')
+        if raw is None:
+            return None
         try:
-            return float(arc.get('weight', '1.0'))
-        except (TypeError, ValueError):
-            return 1.0
+            weight = float(raw)
+        except ValueError:
+            return None
+        return weight if weight != 0 else None
 
     def _rebuild_calculation_trees(self) -> None:
         """Rebuild every role's tree from all the relationships seen so far."""
         self.calculation_trees.clear()
 
-        for role, relationships in self._relationships_by_role.items():
+        for role, candidates in self._candidates_by_role.items():
+            relationships = self._one_per_edge(role, effective_relationships(candidates))
             if relationships:
                 self._build_calculation_tree(role, relationships)
+
+    @staticmethod
+    def _one_per_edge(role: str, relationships: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """
+        One relationship per arcrole, parent and child, or none where they conflict.
+
+        Equivalent relationships are already one by now (XBRL 2.1 section
+        3.5.3.9.7.5). Two that differ only in `order` carry the same weight, so
+        the first is kept. Two with different weights are a duplicate
+        calculation relationship (Calculations 1.1 section 4.2,
+        calc11e:duplicateCalculationRelationships): the child's contribution
+        to that total is unknowable, so the edge is dropped with a warning
+        rather than resolved by document order. An arc with a missing, unusable
+        or zero weight is dropped the same way. Relationships with different
+        arcroles belong to different networks and are both kept.
+        """
+        edges: Dict[tuple, List[Dict[str, Any]]] = {}
+        for rel in relationships:
+            if rel['weight'] is None:
+                log.warning("Calculation arc %s -> %s in %s has a missing, unusable or zero "
+                            "weight and is not used.", rel['from_element'], rel['to_element'], role)
+                continue
+            edges.setdefault((rel['arcrole'], rel['from_element'], rel['to_element']), []).append(rel)
+
+        kept = []
+        for (_, parent, child), rels in edges.items():
+            weights = sorted({rel['weight'] for rel in rels})
+            if len(weights) > 1:
+                log.warning("Calculation arcs %s -> %s in %s have conflicting weights %s; "
+                            "the relationship is not used.", parent, child, role, weights)
+                continue
+            kept.append(rels[0])
+        # `edges` was filled in document order, so `kept` is in document order.
+        return kept
 
     def _build_calculation_tree(self, role: str, relationships: List[Dict[str, Any]]) -> None:
         """
@@ -205,6 +264,7 @@ class CalculationParser(BaseParser):
                     child_id=rel['to_element'],
                     weight=rel['weight'],
                     order=rel['order'],
+                    arcrole=rel['arcrole'],
                 )
                 for rel in relationships
             ],
@@ -248,17 +308,10 @@ class CalculationParser(BaseParser):
         )
 
         # Add element information if available
-        elem_info = None
-        if element_id in self.element_catalog:
-            elem_info = self.element_catalog[element_id]
-        else:
-            # Try alternative element ID formats (colon vs underscore)
-            alt_element_id = element_id.replace(':', '_') if ':' in element_id else element_id.replace('_', ':')
-            if alt_element_id in self.element_catalog:
-                elem_info = self.element_catalog[alt_element_id]
+        elem_info = catalog_entry(self.element_catalog, element_id)
 
+        node.balance_type = resolve_balance(elem_info.balance if elem_info else None, element_id)
         if elem_info:
-            node.balance_type = elem_info.balance
             node.period_type = elem_info.period_type
 
         # Add to collection

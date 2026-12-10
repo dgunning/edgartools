@@ -11,9 +11,11 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Iterable, List, Optional, Tuple, TypeVar, Union
 
 import pyarrow as pa
+import pyarrow.compute as pc
 
 if TYPE_CHECKING:
     import pandas as pd
+    from edgar._html_financials import QuarterlyIncome
     from edgar.entity.enhanced_statement import MultiPeriodStatement, StructuredStatement
     from edgar.entity.filings import EntityFilings
     from edgar.enums import FilerCategory, FormType, PeriodType
@@ -27,14 +29,16 @@ from rich.table import Table
 from rich.text import Text
 
 from edgar._filings import Filings
+from edgar.core import listify
 from edgar.company_reports import TenK, TenQ
 from edgar.display.styles import get_style, SYMBOLS
 from edgar.entity.data import Address, CompanyData, EntityData
 from edgar.entity.entity_facts import EntityFacts, get_company_facts
-from edgar.exceptions import CompanyFactsNotFoundError, CompanyNotFoundError
+from edgar.exceptions import CompanyFactsNotFoundError, CompanyNotFoundError, ValidationError
 from edgar.entity.tickers import get_icon_from_ticker
 from edgar.financials import Financials
 from edgar.display.formatting import cik_text, datefmt, reverse_name
+from edgar.reference.successors import Predecessor, get_predecessor, get_predecessor_chain, get_successor
 from edgar.reference.tickers import find_cik
 from edgar.richtools import Docs, repr_rich
 
@@ -242,6 +246,23 @@ class Entity(SecFiler):
 
         self._data = None
 
+    def __eq__(self, other):
+        """
+        Two entities are equal when they are the same registrant: the same CIK.
+
+        ``Company("XOM") == Company(2115436)`` whether it was found by ticker or
+        CIK, and an ``Entity`` equals a ``Company`` with its CIK. A successor and
+        its predecessor are different registrants and are never equal:
+        ``Company("XOM") != Company(34088)``, though one's history includes the
+        other's.
+        """
+        if not isinstance(other, Entity):
+            return NotImplemented
+        return self.cik == other.cik
+
+    def __hash__(self):
+        return hash((Entity, self.cik))
+
     @property
     def cik(self) -> int:
         """Get the CIK number for this entity."""
@@ -394,7 +415,9 @@ class Entity(SecFiler):
                    is_xbrl: Optional[bool] = None,
                    is_inline_xbrl: Optional[bool] = None,
                    sort_by: Optional[Union[str, List[Tuple[str, str]]]] = None,
-                   trigger_full_load: bool = True) -> 'EntityFilings':
+                   trigger_full_load: bool = True,
+                   report_date: Optional[str] = None,
+                   predecessors: bool = True) -> 'EntityFilings':
         """
         Get the entity's filings and optionally filter by multiple criteria.
 
@@ -411,18 +434,28 @@ class Entity(SecFiler):
             file_number: The file number e.g. 001-39504
             filing_date: Filter by filing date (YYYY-MM-DD or range)
             date: Alias for filing_date
+            report_date: Filter by exact period-of-report date (YYYY-MM-DD)
             amendments: Whether to include amendments (default: True)
             is_xbrl: Whether the filing is XBRL
             is_inline_xbrl: Whether the filing is Inline XBRL
             sort_by: Sort criteria
             trigger_full_load: Whether to load all historical filings if not already loaded
+            predecessors: Include the filings of the registrants this one succeeded
+                (default: True). When a company forms a holding company or
+                redomiciles, SEC gives its ticker to a new CIK and leaves the
+                earlier filings under the old one: Company("XOM") is ExxonMobil
+                Holdings Corp since 2026-07-01, and its 10-Ks up to FY2025 were
+                filed by Exxon Mobil Corp (CIK 34088). Only successions reviewed
+                by hand are followed. A predecessor contributes what it filed
+                before the succession, plus 10-K, 10-Q, 20-F and 40-F reports for
+                periods that ended before it. The result then has ``cik`` and
+                ``company`` columns naming each row's filer. Pass False for this
+                registrant's own filings only.
 
         Returns:
             Filtered filings matching the criteria
         """
-        # Simply delegate to the EntityData implementation
-        # This preserves the lazy-loading behavior while keeping the API clean
-        return self.data.get_filings(
+        query = dict(
             year=year,
             quarter=quarter,
             form=form,
@@ -433,8 +466,51 @@ class Entity(SecFiler):
             is_xbrl=is_xbrl,
             is_inline_xbrl=is_inline_xbrl,
             sort_by=sort_by,
-            trigger_full_load=trigger_full_load
+            trigger_full_load=trigger_full_load,
+            report_date=report_date,
         )
+        # EntityData keeps the lazy loading of this registrant's own filings
+        filings = self.data.get_filings(**query)
+        if not predecessors or filings is None:
+            return filings
+        if not self._predecessor_chain:
+            return filings
+        # An accession lookup the registrant's own filings answered needs nothing more
+        if accession_number and len(filings) >= len(set(listify(accession_number))):
+            return filings
+        return self._with_predecessor_filings(filings, query)
+
+    @cached_property
+    def _predecessor_chain(self) -> List[Tuple[Predecessor, 'Company']]:
+        """The registrants this one continues, nearest first, with their successions."""
+        return [(predecessor, Company(predecessor.cik)) for predecessor in get_predecessor_chain(self.cik)]
+
+    @property
+    def _predecessor_companies(self) -> List['Company']:
+        return [company for _, company in self._predecessor_chain]
+
+    def _with_predecessor_filings(self, filings: 'EntityFilings', query: dict) -> 'EntityFilings':
+        """This registrant's filings followed by those its predecessors filed for it (GH #2034)."""
+        from edgar.entity.filings import EntityFilings, before_succession, with_filer, without_reports_of
+        tables = [with_filer(filings.data, self.cik, self.name)]
+        seen = pa.array(filings.data['accession_number'].to_pylist(), pa.string())
+        for predecessor, company in self._predecessor_chain:
+            own = company.get_filings(**query, predecessors=False)
+            if own is None or own.empty:
+                continue
+            table = before_succession(own.data, predecessor.effective_date)
+            # A filing made under both CIKs is listed once, as the successor's
+            table = table.filter(pc.invert(pc.is_in(table['accession_number'], value_set=seen)))
+            # So is a period both registrants reported on separately after the succession
+            table = without_reports_of(table, tables[0], predecessor.effective_date)
+            seen = pa.concat_arrays([seen, table['accession_number'].combine_chunks().cast(pa.string())])
+            tables.append(with_filer(table, company.cik, company.name))
+        # An empty submissions list is built with a fixed schema that differs from the one
+        # inferred from SEC's JSON (string sizes, naive acceptance times): cast empties to match.
+        schema = next((t.schema for t in tables if t.num_rows), tables[0].schema)
+        merged = pa.concat_tables([t if t.schema == schema else t.cast(schema) for t in tables])
+        sort_by = query.get('sort_by') or [('filing_date', 'descending')]
+        return EntityFilings(merged.sort_by(sort_by), cik=self.cik, company_name=self.name)
 
     def _empty_company_filings(self):
         """
@@ -555,6 +631,10 @@ class Entity(SecFiler):
         return not self.not_found
 
 
+class PredecessorHistoryWarning(UserWarning):
+    """This company's earlier filings are under the CIK of the registrant it succeeded."""
+
+
 class Company(Entity):
     """
     Represents a public company that files with the SEC.
@@ -577,7 +657,11 @@ class Company(Entity):
 
     @property
     def tickers(self):
-        """Get all ticker symbols for this company."""
+        """Get all ticker symbols for this company.
+
+        This is SEC's current ticker list. For the securities a filing registered,
+        with their class of stock, use ``filing.obj().trading_symbols``.
+        """
         if hasattr(self.data, 'tickers'):
             return self.data.tickers
         return []
@@ -593,6 +677,77 @@ class Company(Entity):
         if hasattr(self.data, 'exchanges'):
             return self.data.exchanges
         return []
+
+    @cached_property
+    def predecessor(self) -> Optional['Company']:
+        """
+        The registrant this company succeeded, when its filing history stays there.
+
+        When a company forms a holding company or redomiciles, SEC gives the ticker to
+        the new CIK and leaves the earlier 10-Ks and XBRL facts under the old one.
+        get_facts() and get_filings() already include the predecessor's history, so
+        latest_tenk and get_financials() read its 10-Ks until this company files its
+        own. Only successions reviewed by hand are listed.
+
+        Example::
+
+            >>> Company("XOM").predecessor     # ExxonMobil Holdings Corp -> Exxon Mobil Corp
+            >>> Company("XOM").predecessor.get_financials()
+
+        Returns:
+            The predecessor Company, or None if this company has no listed predecessor
+        """
+        return self._predecessor_companies[0] if self._predecessor_companies else None
+
+    @cached_property
+    def successor(self) -> Optional['Company']:
+        """
+        The registrant that continues this one, when a reviewed succession lists it.
+
+        The reverse of ``predecessor``: Exxon Mobil Corp (CIK 34088) is continued by
+        ExxonMobil Holdings Corp (CIK 2115436), which holds the XOM ticker since
+        2026-07-01. This company's own filings and facts are unchanged.
+
+        Example::
+
+            >>> Company(34088).successor     # ExxonMobil Holdings Corp
+
+        Returns:
+            The successor Company, or None if no reviewed succession lists one
+        """
+        successor_cik = get_successor(self.cik)
+        return Company(successor_cik) if successor_cik else None
+
+    def _warn_history_with_predecessor(self, problem: str, method: str) -> None:
+        import warnings
+        predecessor = get_predecessor(self.cik)
+        if predecessor is None:
+            self._hint_unreviewed_succession(problem)
+            return
+        # get_filings() already searched the predecessor's recent filings too (GH #2034),
+        # so sending the user to Company(predecessor) would find nothing more.
+        warnings.warn(
+            f"{self.name} (CIK {self.cik}) {problem}, and neither has CIK {predecessor.cik}, which it "
+            f"succeeded on {predecessor.effective_date}, among its recent filings. "
+            f"company.get_filings(form='10-K') searches the full history of both.",
+            PredecessorHistoryWarning,
+            stacklevel=3,
+        )
+
+    def _hint_unreviewed_succession(self, problem: str) -> None:
+        # An 8-K12B marks a successor registrant; without a reviewed pair it may be
+        # a merger, so this only says where the history might be (GH #2034).
+        succession = self.get_filings(form='8-K12B', trigger_full_load=False, predecessors=False).latest()
+        if succession is None or not self.tickers:
+            return
+        import warnings
+        warnings.warn(
+            f"{self.name} (CIK {self.cik}) {problem}. It filed an 8-K12B on {succession.filing_date}, "
+            f"so it may continue an earlier registrant whose filings are under another CIK; "
+            f"this succession has not been reviewed yet.",
+            PredecessorHistoryWarning,
+            stacklevel=4,
+        )
 
     def get_financials(self) -> Optional[Financials]:
         """
@@ -626,36 +781,29 @@ class Company(Entity):
             filing = self.get_filings(form=form, amendments=False, trigger_full_load=False).latest()
             if filing is not None:
                 return Financials.extract(filing)
+        self._warn_history_with_predecessor("has filed no annual report yet", "get_financials")
         return None
 
-    def get_quarterly_financials(self) -> Optional[Financials]:
+    def get_quarterly_financials(self, *, max_6k_filings: int = 10) -> Optional[Union[Financials, 'QuarterlyIncome']]:
+        """Read the latest 10-Q, or search recent unamended 6-Ks newest first.
+
+        XBRL yields Financials. An HTML exhibit with explicit quarterly amounts
+        and units yields QuarterlyIncome, which exposes the income statement.
+        Returns None if neither is available. For a particular historical 6-K
+        use edgar.earnings.EarningsRelease.from_filing(filing).
+
+        max_6k_filings bounds the number examined within the last 183 days.
         """
-        Get financial statements from this company's latest quarterly report.
-
-        Checks 10-Q first, then falls back to 6-K (foreign private issuers).
-        Returns a Financials object with the same interface as get_financials(),
-        but with quarterly data instead of annual.
-
-        Returns:
-            Financials object, or None when there are no statements to read:
-            this company has filed no 10-Q or 6-K, or the latest one carries no
-            XBRL (most 6-Ks don't). It is never how a failure is reported; a
-            transport or parsing failure raises.
-
-        Example::
-
-            quarterly = Company("AAPL").get_quarterly_financials()
-            quarterly.income_statement()
-            quarterly.balance_sheet()
-        """
+        if isinstance(max_6k_filings, bool) or not isinstance(max_6k_filings, int) or max_6k_filings < 1:
+            raise ValidationError('max_6k_filings must be a positive integer',
+                                  parameter='max_6k_filings', invalid_value=max_6k_filings)
         tenq_filing = self.latest_tenq
         if tenq_filing is not None:
             return tenq_filing.financials
-        # Fall back to 6-K (foreign private issuers)
-        filing = self.get_filings(form='6-K', amendments=False, trigger_full_load=False).latest()
-        if filing is not None:
-            return Financials.extract(filing)
-        return None
+        from edgar._html_financials import _recent_quarterly_income
+
+        filings = self.get_filings(form='6-K', amendments=False, trigger_full_load=False)
+        return _recent_quarterly_income(filings, max_6k_filings, getattr(self, 'fiscal_year_end', None))
 
     @property
     def fiscal_year_end(self):
@@ -759,7 +907,8 @@ class Company(Entity):
         Returns:
             Set of form type strings (e.g., {'10-K', '10-Q', '8-K'})
         """
-        filings = self.get_filings(trigger_full_load=False)
+        # This registrant's own forms: a predecessor's would classify another filer
+        filings = self.get_filings(trigger_full_load=False, predecessors=False)
         if filings is None or filings.empty:
             return set()
 
@@ -1032,32 +1181,30 @@ class Company(Entity):
             concise_format: If True, display values as $1.0B, if False display as $1,000,000,000
 
         Returns:
-            MultiPeriodStatement, TTMStatement, or DataFrame with income statement data
+            MultiPeriodStatement, TTMStatement, or DataFrame with income statement data,
+            or None if SEC has no company facts for this company
+
+        Raises:
+            ValidationError: If period is not 'annual', 'quarterly' or 'ttm'
 
         Example:
             >>> company = Company("AAPL")
             >>> stmt = company.income_statement(period='ttm')  # Trailing 12 months
             >>> stmt = company.income_statement(period='quarterly', periods=8)
         """
-        # Handle legacy parameter
-        if annual is not None:
-            period = 'annual' if annual else 'quarterly'
+        # Validate before looking for facts: a bad argument is an error whether
+        # or not this company has facts (GH #1732). `annual` overrides `period`.
+        period = EntityFacts._resolve_period(period, annual)
 
         facts = self.facts
         if not facts:
             return None
-
-        try:
-            return facts.income_statement(
-                periods=periods,
-                period=period,
-                as_dataframe=as_dataframe,
-                concise_format=concise_format
-            )
-        except Exception as e:
-            from edgar.core import log
-            log.debug(f"Error getting income statement for {self.name}: {e}")
-        return None
+        return facts.income_statement(
+            periods=periods,
+            period=period,
+            as_dataframe=as_dataframe,
+            concise_format=concise_format
+        )
 
     def balance_sheet(
         self,
@@ -1078,30 +1225,24 @@ class Company(Entity):
             concise_format: If True, display values as $1.0B, if False display as $1,000,000,000
 
         Returns:
-            MultiPeriodStatement or DataFrame with balance sheet data
+            MultiPeriodStatement or DataFrame with balance sheet data,
+            or None if SEC has no company facts for this company
 
         Raises:
-            ValueError: If period='ttm' (not applicable for balance sheet)
+            ValidationError: If period is not 'annual' or 'quarterly' ('ttm' is not
+                applicable to a balance sheet). ValidationError IS-A ValueError.
         """
-        if annual is not None:
-            period = 'annual' if annual else 'quarterly'
-
-        if period == 'ttm':
-            raise ValueError("TTM not applicable for Balance Sheet (point-in-time data)")
+        period = EntityFacts._resolve_balance_sheet_period(period, annual)
 
         facts = self.facts
-        if facts:
-            try:
-                return facts.balance_sheet(
-                    periods=periods,
-                    period=period,
-                    as_dataframe=as_dataframe,
-                    concise_format=concise_format
-                )
-            except Exception as e:
-                from edgar.core import log
-                log.debug(f"Error getting balance sheet for {self.name}: {e}")
-        return None
+        if not facts:
+            return None
+        return facts.balance_sheet(
+            periods=periods,
+            period=period,
+            as_dataframe=as_dataframe,
+            concise_format=concise_format
+        )
 
     def cash_flow_statement(
         self,
@@ -1122,26 +1263,23 @@ class Company(Entity):
             concise_format: If True, display values as $1.0B, if False display as $1,000,000,000
 
         Returns:
-            MultiPeriodStatement, TTMStatement, or DataFrame with cash flow data
+            MultiPeriodStatement, TTMStatement, or DataFrame with cash flow data,
+            or None if SEC has no company facts for this company
+
+        Raises:
+            ValidationError: If period is not 'annual', 'quarterly' or 'ttm'
         """
-        if annual is not None:
-            period = 'annual' if annual else 'quarterly'
+        period = EntityFacts._resolve_period(period, annual)
 
         facts = self.facts
         if not facts:
             return None
-
-        try:
-            return facts.cash_flow_statement(
-                periods=periods,
-                period=period,
-                as_dataframe=as_dataframe,
-                concise_format=concise_format
-            )
-        except Exception as e:
-            from edgar.core import log
-            log.debug(f"Error getting cash flow for {self.name}: {e}")
-        return None
+        return facts.cash_flow_statement(
+            periods=periods,
+            period=period,
+            as_dataframe=as_dataframe,
+            concise_format=concise_format
+        )
 
     # -------------------------------------------------------------------------
     # Concept Discovery Methods
@@ -1242,7 +1380,8 @@ class Company(Entity):
     # TTM (Trailing Twelve Months) Methods
     # -------------------------------------------------------------------------
 
-    def get_ttm(self, concept: str, as_of: Optional[Union[date, str]] = None) -> TTMMetric:
+    def get_ttm(self, concept: str, as_of: Optional[Union[date, str]] = None, *,
+                filed_by: Optional[Union[date, str]] = None) -> TTMMetric:
         """Calculate Trailing Twelve Months value for a concept.
 
         Args:
@@ -1251,6 +1390,13 @@ class Company(Entity):
                    - date object
                    - ISO string 'YYYY-MM-DD'
                    - Quarter string 'YYYY-QN' (e.g., '2024-Q2')
+                   This is a reporting-period cutoff: a quarter may be read from a
+                   later filing's comparative.
+            filed_by: Keyword-only. Use only facts from filings made on or before
+                this date (inclusive, by SEC filing date): a date or ISO string
+                'YYYY-MM-DD' (quarter strings are rejected). Given alone it is also
+                the reporting cutoff. Returns the latest gap-free four-quarter
+                window, whose ``as_of_date`` may be earlier than the cutoff.
 
         Returns:
             TTMMetric with value, periods, and metadata
@@ -1263,19 +1409,27 @@ class Company(Entity):
             >>> company = Company("AAPL")
             >>> ttm = company.get_ttm("Revenues")
             >>> print(f"TTM Revenue: ${ttm.value / 1e9:.1f}B")
+            >>> # What was known from filings made by 2023-08-04
+            >>> ttm = company.get_ttm("RevenueFromContractWithCustomerExcludingAssessedTax", filed_by="2023-08-04")
         """
         facts = self.facts
         if not facts:
             raise KeyError("No company facts available")
-        return facts.get_ttm(concept, as_of)
+        return facts.get_ttm(concept, as_of, filed_by=filed_by)
 
-    def get_ttm_revenue(self, as_of: Optional[Union[date, str]] = None) -> TTMMetric:
+    def get_ttm_revenue(self, as_of: Optional[Union[date, str]] = None, *,
+                        filed_by: Optional[Union[date, str]] = None) -> TTMMetric:
         """Get Trailing Twelve Months revenue.
 
         Tries common revenue concepts in order of preference.
 
         Args:
-            as_of: Calculate TTM as of this date (optional)
+            as_of: Calculate TTM as of this date (optional); a reporting-period cutoff
+            filed_by: Keyword-only. Use only facts from filings made on or before
+                this date (inclusive, by SEC filing date): a date or ISO string
+                'YYYY-MM-DD' (quarter strings are rejected). Given alone it is also
+                the reporting cutoff. Returns the latest gap-free four-quarter
+                window, whose ``as_of_date`` may be earlier than the cutoff.
 
         Returns:
             TTMMetric with revenue value and metadata
@@ -1286,15 +1440,21 @@ class Company(Entity):
         facts = self.facts
         if not facts:
             raise KeyError("No company facts available")
-        return facts.get_ttm_revenue(as_of)
+        return facts.get_ttm_revenue(as_of, filed_by=filed_by)
 
-    def get_ttm_net_income(self, as_of: Optional[Union[date, str]] = None) -> TTMMetric:
+    def get_ttm_net_income(self, as_of: Optional[Union[date, str]] = None, *,
+                           filed_by: Optional[Union[date, str]] = None) -> TTMMetric:
         """Get Trailing Twelve Months net income.
 
         Tries common net income concepts in order of preference.
 
         Args:
-            as_of: Calculate TTM as of this date (optional)
+            as_of: Calculate TTM as of this date (optional); a reporting-period cutoff
+            filed_by: Keyword-only. Use only facts from filings made on or before
+                this date (inclusive, by SEC filing date): a date or ISO string
+                'YYYY-MM-DD' (quarter strings are rejected). Given alone it is also
+                the reporting cutoff. Returns the latest gap-free four-quarter
+                window, whose ``as_of_date`` may be earlier than the cutoff.
 
         Returns:
             TTMMetric with net income value and metadata
@@ -1305,7 +1465,7 @@ class Company(Entity):
         facts = self.facts
         if not facts:
             raise KeyError("No company facts available")
-        return facts.get_ttm_net_income(as_of)
+        return facts.get_ttm_net_income(as_of, filed_by=filed_by)
 
     def __str__(self):
         if self._data is not None and self._data.name:

@@ -1,0 +1,16 @@
+{
+ "accession": "0001809519-26-000230",
+ "filer": "GoodRx Holdings, Inc.",
+ "form": "10-Q",
+ "filing_date": "2026-11-24",
+ "role": "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnauditedParenthetical",
+ "page": "R7.htm",
+ "short_name": "Condensed Consolidated Statements of Operations (Unaudited) (Parenthetical)",
+ "sic": "7374",
+ "period_of_report": "2026-09-30",
+ "menu_categories": {
+  "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnaudited": "Statements",
+  "http://goodrx.com/role/CondensedConsolidatedStatementsofOperationsUnauditedParenthetical": "Statements"
+ },
+ "access": "income_statement(parenthetical=True)"
+}

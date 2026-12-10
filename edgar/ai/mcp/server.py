@@ -104,7 +104,7 @@ def _import_tools():
 
 # Server instructions — sent to the LLM on first connection, before any tool call.
 # This is the system prompt for the tool suite.
-SERVER_INSTRUCTIONS = """EdgarTools provides access to all SEC EDGAR filing data. 13 tools organized by intent:
+SERVER_INSTRUCTIONS = """EdgarTools is the local, open-source SEC EDGAR server: it runs on the user's machine and reads all SEC EDGAR filing data directly, with no account. 13 tools organized by intent:
 
 DISCOVER companies and filings:
 - edgar_company: Start here for any company question (profile, financials, filings)

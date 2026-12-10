@@ -14,8 +14,20 @@ Test case: 2012-11-14 Berkshire Hathaway 13F-HR filing (accession: 0001193125-12
 """
 
 import pytest
-from edgar import get_filings, find, Filing
+from edgar import find
 from edgar.thirteenf import ThirteenF
+
+# The Berkshire filing is pinned by accession rather than looked up in the 2012
+# Q4 quarterly index. SEC regenerated its full indexes on 2026-12-05 and the
+# 2012 Q2-Q4 files came back with a header and no rows, which failed these
+# tests on a lookup that has nothing to do with #469's TXT parsing.
+BRK_2012_13F = "0001193125-12-470800"
+
+
+def _brk_2012_13f():
+    filing = find(BRK_2012_13F)
+    assert filing is not None, f"the pinned Berkshire 13F {BRK_2012_13F} could not be fetched"
+    return filing
 
 
 @pytest.mark.network
@@ -27,21 +39,7 @@ def test_issue_469_txt_format_parsing():
     This tests the full parsing workflow for a 2012 Berkshire Hathaway filing
     that only has TXT format (no XML).
     """
-    # Get 2012 Q4 Berkshire Hathaway 13F filing
-    filings_2012 = get_filings(2012, 4, form="13F-HR")
-    brk_filings = filings_2012.filter(cik=1067983)
-
-    assert len(brk_filings) > 0, "Should find BRK 13F filing in 2012 Q4"
-
-    filing_data = brk_filings.data.to_pandas().iloc[0]
-
-    filing = Filing(
-        form=filing_data['form'],
-        filing_date=filing_data['filing_date'],
-        company=filing_data['company'],
-        cik=int(filing_data['cik']),
-        accession_no=filing_data['accession_number']
-    )
+    filing = _brk_2012_13f()
 
     # Verify this is the expected filing
     assert filing.accession_no == '0001193125-12-470800'
@@ -120,21 +118,7 @@ def test_issue_469_filing_obj_works_with_txt_only():
     This is the critical user-facing API - filing.obj() should return
     a ThirteenF object even for 2012-era filings without XML primary documents.
     """
-    # Get 2012 Q4 Berkshire Hathaway 13F filing
-    filings_2012 = get_filings(2012, 4, form="13F-HR")
-    brk_filings = filings_2012.filter(cik=1067983)
-
-    assert len(brk_filings) > 0, "Should find BRK 13F filing in 2012 Q4"
-
-    filing_data = brk_filings.data.to_pandas().iloc[0]
-
-    filing = Filing(
-        form=filing_data['form'],
-        filing_date=filing_data['filing_date'],
-        company=filing_data['company'],
-        cik=int(filing_data['cik']),
-        accession_no=filing_data['accession_number']
-    )
+    filing = _brk_2012_13f()
 
     # Verify this is a TXT-only filing (no primary XML)
     assert filing.xml() is None, "2012 filing should not have XML primary document"
@@ -206,21 +190,7 @@ def test_issue_469_repr_works_with_txt_only():
     The bug was at line 956 in thirteenf.py where self.signer (which is None for
     TXT-only filings) was passed directly to the table without a fallback.
     """
-    # Get 2012 Q4 Berkshire Hathaway 13F filing (TXT-only)
-    filings_2012 = get_filings(2012, 4, form="13F-HR")
-    brk_filings = filings_2012.filter(cik=1067983)
-
-    assert len(brk_filings) > 0, "Should find BRK 13F filing in 2012 Q4"
-
-    filing_data = brk_filings.data.to_pandas().iloc[0]
-
-    filing = Filing(
-        form=filing_data['form'],
-        filing_date=filing_data['filing_date'],
-        company=filing_data['company'],
-        cik=int(filing_data['cik']),
-        accession_no=filing_data['accession_number']
-    )
+    filing = _brk_2012_13f()
 
     # Create ThirteenF object
     thirteen_f = filing.obj()

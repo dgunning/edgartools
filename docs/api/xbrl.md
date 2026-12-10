@@ -195,6 +195,54 @@ noninterest = calc[calc.parent_concept == 'NoninterestIncome']
 
 See the [Calculation Linkbase guide](../xbrl/guides/calculation-linkbase.md) for the longer walkthrough.
 
+#### element_metadata()
+```python
+def element_metadata(self, concept: str) -> Optional[ElementMetadata]
+```
+What a concept is: its type, balance, period type, abstract status, FASB definition and Accounting Standards Codification references. Accepts `us-gaap:Assets` or `us-gaap_Assets`, and returns `None` when no source knows the concept. A concept without a namespace prefix raises `ValueError`.
+
+Each field comes from the first source that states it: the filing's own schema (extension concepts), then the bundled FASB element table (us-gaap and srt), then the filing's `MetaLinks.json`. A field no source states is `None`; nothing is guessed from the name. `documentation` and `references` come from `MetaLinks.json`, which the first call reads from the loaded submission or downloads as one small file. They are `None` when the filing has no `MetaLinks.json` (before about 2012) or the XBRL was built from local files without one.
+
+| Field | Type | Description |
+|---|---|---|
+| `concept`, `prefix`, `name` | str | `us-gaap_Assets`, `us-gaap`, `Assets` |
+| `is_standard` | bool | True for us-gaap, srt, dei, ifrs-full and the other SEC taxonomies |
+| `data_type` | str \| None | Declared type as its source spells it, e.g. `xbrli:monetaryItemType` |
+| `balance` | str \| None | `debit`, `credit`, or `None` when none is declared |
+| `period_type` | str \| None | `instant` or `duration` |
+| `abstract` | bool \| None | Declared abstract flag; `None` when no declaration was read (dei) |
+| `documentation` | str \| None | Definition text |
+| `references` | tuple[AuthRef] \| None | ASC references; `()` when `MetaLinks.json` lists none |
+| `enumeration` | EnumerationDomain \| None | For an extensible-enumeration concept: `domain` (QName as written, e.g. `us-gaap:AssetsAbstract`), `linkrole`, `head_usable` (absent attribute is `False`) and `is_set`; `None` for any other concept. For a us-gaap or srt concept these come from the FASB release whose namespace the filing binds (`http://fasb.org/us-gaap/2023` reads 2023), since FASB moved every linkrole in 2026 |
+
+**Example:**
+```python
+from edgar import find
+
+xbrl = find("0001193125-26-389274").xbrl()   # Oracle 10-Q, quarter ended 2026-08-31
+meta = xbrl.element_metadata("us-gaap:IncreaseDecreaseInContractWithCustomerLiability")
+meta.balance            # 'debit'
+[f"{r.topic}-{r.sub_topic}-{r.section}-{r.paragraph}" for r in meta.references]
+# ['912-310-45-11', '230-10-45-28']
+```
+
+#### enumeration_members()
+```python
+def enumeration_members(self, value: Optional[str]) -> Tuple[EnumerationMember, ...]
+```
+Splits an extensible-enumeration fact value (one or more whitespace-separated `namespace#LocalName` expanded names) into its members. Each `EnumerationMember` has the `namespace` URI, the local `name`, and the `concept` id built from the prefix this filing binds to the namespace, or `None` when the filing binds no prefix to it (no prefix is guessed from the URI). `None` or an empty (nil) value gives `()`; a token that is not an expanded name raises `ValidationError`. Members are not checked against the concept's domain. The same parser is available without an XBRL object as `edgar.xbrl.parse_enumeration_value(value, namespace_prefixes)`.
+
+**Example** (Apple FY2023 10-K, 0000320193-23-000106):
+```python
+concept = "us-gaap:HedgedAssetStatementOfFinancialPositionExtensibleEnumeration"
+xbrl.element_metadata(concept).enumeration
+# EnumerationDomain(domain='us-gaap:AssetsAbstract', linkrole='http://fasb.org/us-gaap/role/eedm/ExtensibleEnumerationLists',
+#                   head_usable=False, is_set=True)
+value = xbrl.facts.query().by_concept(concept).to_dataframe()['value'].iloc[0]
+[m.concept for m in xbrl.enumeration_members(value)]
+# ['us-gaap_MarketableSecuritiesCurrent', 'us-gaap_MarketableSecuritiesNoncurrent']
+```
+
 #### Data Conversion
 
 #### to_pandas()
@@ -371,11 +419,17 @@ Render the statement with rich formatting.
 ```python
 def to_dataframe(
     self,
+    period_filter: Optional[str] = None,
+    period_view: Optional[str] = None,
+    standard: bool = True,
     view: ViewType = None,
     *,
     include_unit: bool = False,
     include_point_in_time: bool = False,
-    presentation: bool = False
+    include_standardization: bool = False,
+    presentation: bool = True,
+    matrix: bool = False,
+    include_metadata: bool = True,
 ) -> pd.DataFrame
 ```
 Convert statement to pandas DataFrame with optional transformations.
@@ -385,39 +439,43 @@ Convert statement to pandas DataFrame with optional transformations.
   `include_dimensions`, which was removed in 6.0 (`True` is `"detailed"`, `False` is `"standard"`)
 - `include_unit`: Include unit column (USD, shares, etc.) (default: False)
 - `include_point_in_time`: Include point-in-time column for instant facts (default: False)
-- `presentation`: Apply HTML-matching transformations using preferred_sign (default: False)
-  - False (default): Raw instance values from XML
+- `presentation`: Apply HTML-matching transformations using preferred_sign (default: True)
   - True: Transform values to match SEC filing HTML display
+  - False: Raw instance values from XML
+- `include_metadata`: Include the metadata columns below (default: True). Set to
+  False to skip metadata lookups while preserving the selected rows and values.
 
 **Returns:** DataFrame with the following columns:
-- **Core columns**: `concept`, `label`, period columns (dates)
-- **Metadata columns** (always included):
+- **Core columns**: `concept`, `label`, period columns (dates), `level` (nesting depth),
+  and `abstract` (whether the row is a heading)
+- **Metadata columns** (with `include_metadata=True`):
   - `balance` — debit or credit (from XBRL taxonomy)
   - `weight` — calculation tree weight (+1 or -1)
   - `preferred_sign` — how the value should be displayed (from presentation linkbase)
-  - `level` — nesting depth in the presentation tree (0=root, 1=section header, 2=line item, etc.)
-  - `abstract` — True if this row is a section header, not a data row
   - `parent_concept` — calculation tree parent (the metric concept this rolls up to for summation math)
   - `parent_abstract_concept` — presentation tree parent (the section header this appears under for display hierarchy)
 - **Optional columns**: `dimension`, `unit`, `point_in_time`
 
 **Value Modes:**
-- **Raw mode** (default): Preserves values exactly as reported in instance document
-- **Presentation mode** (`presentation=True`): Applies transformations to match SEC HTML rendering
-  - Cash Flow: outflows with preferred_sign=-1 shown as negative
-  - Income Statement: applies preferred_sign transformations
+- **Raw mode** (`presentation=False`): Preserves values exactly as reported in instance document
+- **Presentation mode** (default): Applies transformations to match SEC HTML rendering
+  - Every statement, parentheticals and statements of equity included: a row with preferred_sign=-1 (a negated label on its presentation arc) has its values negated, as the SEC page shows them
+  - The result does not depend on how the statement was reached (`income_statement()` or `xbrl.statements[role]`)
 
 **Example:**
 ```python
 statement = xbrl.statements.income_statement()
 
-# Raw values (default)
-df_raw = statement.to_dataframe()
+# Raw values
+df_raw = statement.to_dataframe(presentation=False)
 # Returns actual XML values + metadata columns
 
 # Presentation mode (matches SEC HTML)
-df_presentation = statement.to_dataframe(presentation=True)
+df_presentation = statement.to_dataframe()
 # Returns transformed values matching 10-K HTML display
+
+df_lean = statement.to_dataframe(include_metadata=False)
+# Returns the same displayed values with fewer columns
 
 # Check metadata
 print(df_raw[['concept', 'balance', 'weight', 'preferred_sign']].head())
@@ -601,6 +659,20 @@ def by_concept(self, pattern: str, exact: bool = False) -> FactQuery
 def by_label(self, pattern: str, exact: bool = False) -> FactQuery
 ```
 
+#### by_extension()
+
+Filter a single filing's facts to concepts in the namespaces declared by its
+loaded extension schemas.
+
+```python
+extension_facts = xbrl.query().by_extension().to_dataframe()
+```
+
+If a filing schema with a target namespace wasn't loaded, the filter raises
+`ValidationError`. When loading local files, pass the extension schema as
+`schema_file` to `XBRL.from_files()`. Stitched queries raise
+`NotImplementedError`. Run the filter on each filing's XBRL separately.
+
 #### by_value()
 ```python
 def by_value(self, value_filter: Union[Callable, str, int, float, list, tuple]) -> FactQuery
@@ -656,6 +728,31 @@ facts_list = query.execute()
 facts_df = query.to_dataframe()
 count = len(facts_list)
 ```
+
+#### Nil facts
+
+A filer can report an item as `xsi:nil="true"`. Such a fact has `value == ''` and
+`numeric_value` of `None`, the same as an element filed with empty content, so the
+`is_nil` field tells the two apart. It appears on `Fact`, on every row of
+`execute()` and `FactsView.get_facts()`, as the last core column of
+`FactQuery.to_dataframe()` (nullable `boolean`), and in `FactsView.to_dataframe()`
+and `XBRL.to_pandas()['facts']`. It only records the filer's marker: it does not
+mean zero, not applicable, or a retraction of an earlier value.
+
+```python
+from edgar.xbrl import XBRL
+
+xbrl = XBRL.from_directory("tests/fixtures/xbrl/aapl/10k_2023")  # Apple FY2023 10-K
+nil = (xbrl.query()
+       .by_concept("us-gaap:CommitmentsAndContingencies", exact=True)
+       .to_dataframe("fact_id", "value", "numeric_value", "is_nil"))
+# fact_id f-194 and f-195: value '', numeric_value NaN, is_nil True
+```
+
+A nil fact and an empty non-nil fact with the same concept, context, decimals and
+unit are two rows in the DataFrame; two nil facts, or two empty ones, still
+collapse to one. Rows a query derives (aggregates) carry no nil marker, so their
+`is_nil` is `<NA>`.
 
 ## Multi-Period Analysis
 
@@ -989,7 +1086,7 @@ EdgarTools provides a two-layer system for XBRL value handling:
 
 All statement DataFrames include XBRL metadata columns:
 
-- **`balance`**: Debit or credit classification from schema (accounting semantics)
+- **`balance`**: Debit or credit classification (accounting semantics): the filing's own schema declaration, or for us-gaap and srt concepts the FASB taxonomy's; `None` where neither declares one (share counts, the cash-flow totals)
 - **`weight`**: Calculation weight from calculation linkbase (+1.0 or -1.0)
 - **`preferred_sign`**: Presentation hint from presentation linkbase (+1 or -1)
 

@@ -1,0 +1,780 @@
+<?xml version='1.0' encoding='utf-8'?>
+<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:dei="http://xbrl.sec.gov/dei/2026" xmlns:ecd="http://xbrl.sec.gov/ecd/2026" xmlns:gdrx="http://goodrx.com/20260930" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:srt="http://fasb.org/srt/2026" xmlns:us-gaap="http://fasb.org/us-gaap/2026" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xml:lang="en-US">
+    <link:schemaRef xlink:href="gdrx-20260930.xsd" xlink:type="simple"/>
+    <context id="c-1">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+        </entity>
+        <period>
+            <startDate>2026-01-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-2">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementClassOfStockAxis">us-gaap:CommonClassAMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2026-11-17</instant>
+        </period>
+    </context>
+    <context id="c-3">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementClassOfStockAxis">us-gaap:CommonClassBMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <instant>2026-11-17</instant>
+        </period>
+    </context>
+    <context id="c-10">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+        </entity>
+        <period>
+            <startDate>2026-07-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-11">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+        </entity>
+        <period>
+            <startDate>2025-07-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-12">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+        </entity>
+        <period>
+            <startDate>2025-01-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-13">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-07-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-14">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-07-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-15">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-01-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-16">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-01-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-17">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:ResearchAndDevelopmentExpense</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-07-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-18">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:ResearchAndDevelopmentExpense</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-07-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-19">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:ResearchAndDevelopmentExpense</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-01-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-20">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:ResearchAndDevelopmentExpense</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-01-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-21">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:SellingAndMarketingExpense</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-07-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-22">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:SellingAndMarketingExpense</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-07-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-23">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:SellingAndMarketingExpense</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-01-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-24">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:SellingAndMarketingExpense</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-01-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-25">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:GeneralAndAdministrativeExpense</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-07-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-26">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:GeneralAndAdministrativeExpense</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-07-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-27">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:GeneralAndAdministrativeExpense</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-01-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-28">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:typedMember dimension="us-gaap:StatementOfIncomeLocationBalanceAxis">
+                    <us-gaap:QName.domain>us-gaap:GeneralAndAdministrativeExpense</us-gaap:QName.domain>
+                </xbrldi:typedMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-01-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-34">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+        </entity>
+        <period>
+            <startDate>2026-01-01</startDate>
+            <endDate>2026-03-31</endDate>
+        </period>
+    </context>
+    <context id="c-35">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-01-01</startDate>
+            <endDate>2026-03-31</endDate>
+        </period>
+    </context>
+    <context id="c-41">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+        </entity>
+        <period>
+            <startDate>2026-04-01</startDate>
+            <endDate>2026-06-30</endDate>
+        </period>
+    </context>
+    <context id="c-43">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-04-01</startDate>
+            <endDate>2026-06-30</endDate>
+        </period>
+    </context>
+    <context id="c-50">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-07-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-60">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+        </entity>
+        <period>
+            <startDate>2025-01-01</startDate>
+            <endDate>2025-03-31</endDate>
+        </period>
+    </context>
+    <context id="c-61">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-01-01</startDate>
+            <endDate>2025-03-31</endDate>
+        </period>
+    </context>
+    <context id="c-68">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+        </entity>
+        <period>
+            <startDate>2025-04-01</startDate>
+            <endDate>2025-06-30</endDate>
+        </period>
+    </context>
+    <context id="c-69">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-04-01</startDate>
+            <endDate>2025-06-30</endDate>
+        </period>
+    </context>
+    <context id="c-76">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="us-gaap:StatementEquityComponentsAxis">us-gaap:RetainedEarningsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-07-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-124">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:PrescriptionTransactionsRevenueMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-07-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-125">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:PrescriptionTransactionsRevenueMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-07-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-126">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:PrescriptionTransactionsRevenueMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-01-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-127">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:PrescriptionTransactionsRevenueMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-01-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-128">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:SubscriptionRevenueMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-07-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-129">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:SubscriptionRevenueMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-07-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-130">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:SubscriptionRevenueMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-01-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-131">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:SubscriptionRevenueMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-01-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-132">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:PharmaManufacturerSolutionsRevenuesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-07-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-133">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:PharmaManufacturerSolutionsRevenuesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-07-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-134">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:PharmaManufacturerSolutionsRevenuesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-01-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-135">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:PharmaManufacturerSolutionsRevenuesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-01-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-136">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:OtherRevenueMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-07-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-137">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:OtherRevenueMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-07-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-138">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:OtherRevenueMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2026-01-01</startDate>
+            <endDate>2026-09-30</endDate>
+        </period>
+    </context>
+    <context id="c-139">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001809519</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">gdrx:OtherRevenueMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-01-01</startDate>
+            <endDate>2025-09-30</endDate>
+        </period>
+    </context>
+    <unit id="shares">
+        <measure>shares</measure>
+    </unit>
+    <unit id="usd">
+        <measure>iso4217:USD</measure>
+    </unit>
+    <unit id="usdPerShare">
+        <divide>
+            <unitNumerator>
+                <measure>iso4217:USD</measure>
+            </unitNumerator>
+            <unitDenominator>
+                <measure>shares</measure>
+            </unitDenominator>
+        </divide>
+    </unit>
+    <dei:EntityCentralIndexKey contextRef="c-1" id="f-26">0001809519</dei:EntityCentralIndexKey>
+    <dei:CurrentFiscalYearEndDate contextRef="c-1" id="f-27">--12-31</dei:CurrentFiscalYearEndDate>
+    <dei:DocumentFiscalYearFocus contextRef="c-1" id="f-28">2026</dei:DocumentFiscalYearFocus>
+    <dei:DocumentFiscalPeriodFocus contextRef="c-1" id="f-29">Q3</dei:DocumentFiscalPeriodFocus>
+    <dei:AmendmentFlag contextRef="c-1" id="f-30">false</dei:AmendmentFlag>
+    <dei:DocumentType contextRef="c-1" id="f-1">10-Q</dei:DocumentType>
+    <dei:DocumentQuarterlyReport contextRef="c-1" id="f-2">true</dei:DocumentQuarterlyReport>
+    <dei:DocumentPeriodEndDate contextRef="c-1" id="f-3">2026-09-30</dei:DocumentPeriodEndDate>
+    <dei:DocumentTransitionReport contextRef="c-1" id="f-4">false</dei:DocumentTransitionReport>
+    <dei:EntityFileNumber contextRef="c-1" id="f-5">001-39549</dei:EntityFileNumber>
+    <dei:EntityRegistrantName contextRef="c-1" id="f-6">GoodRx Holdings, Inc.</dei:EntityRegistrantName>
+    <dei:EntityIncorporationStateCountryCode contextRef="c-1" id="f-7">DE</dei:EntityIncorporationStateCountryCode>
+    <dei:EntityTaxIdentificationNumber contextRef="c-1" id="f-8">47-5104396</dei:EntityTaxIdentificationNumber>
+    <dei:EntityAddressAddressLine1 contextRef="c-1" id="f-9">2701 Olympic Boulevard</dei:EntityAddressAddressLine1>
+    <dei:EntityAddressCityOrTown contextRef="c-1" id="f-10">Santa Monica</dei:EntityAddressCityOrTown>
+    <dei:EntityAddressStateOrProvince contextRef="c-1" id="f-11">CA</dei:EntityAddressStateOrProvince>
+    <dei:EntityAddressPostalZipCode contextRef="c-1" id="f-12">90404</dei:EntityAddressPostalZipCode>
+    <dei:CityAreaCode contextRef="c-1" id="f-13">855</dei:CityAreaCode>
+    <dei:LocalPhoneNumber contextRef="c-1" id="f-14">268-2822</dei:LocalPhoneNumber>
+    <dei:Security12bTitle contextRef="c-1" id="f-15">Class A common stock, $0.0001 par value per share</dei:Security12bTitle>
+    <dei:TradingSymbol contextRef="c-1" id="f-16">GDRX</dei:TradingSymbol>
+    <dei:SecurityExchangeName contextRef="c-1" id="f-17">NASDAQ</dei:SecurityExchangeName>
+    <dei:EntityCurrentReportingStatus contextRef="c-1" id="f-18">Yes</dei:EntityCurrentReportingStatus>
+    <dei:EntityInteractiveDataCurrent contextRef="c-1" id="f-19">Yes</dei:EntityInteractiveDataCurrent>
+    <dei:EntityFilerCategory contextRef="c-1" id="f-20">Accelerated Filer</dei:EntityFilerCategory>
+    <dei:EntitySmallBusiness contextRef="c-1" id="f-21">false</dei:EntitySmallBusiness>
+    <dei:EntityEmergingGrowthCompany contextRef="c-1" id="f-22">false</dei:EntityEmergingGrowthCompany>
+    <dei:EntityShellCompany contextRef="c-1" id="f-23">false</dei:EntityShellCompany>
+    <dei:EntityCommonStockSharesOutstanding contextRef="c-2" decimals="0" id="f-24" unitRef="shares">117877491</dei:EntityCommonStockSharesOutstanding>
+    <dei:EntityCommonStockSharesOutstanding contextRef="c-3" decimals="0" id="f-25" unitRef="shares">226464187</dei:EntityCommonStockSharesOutstanding>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-10" decimals="-3" id="f-113" unitRef="usd">218398000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-11" decimals="-3" id="f-114" unitRef="usd">196028000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-1" decimals="-3" id="f-115" unitRef="usd">642588000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-12" decimals="-3" id="f-116" unitRef="usd">602068000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization contextRef="c-10" decimals="-3" id="f-117" unitRef="usd">26265000</us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization>
+    <us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization contextRef="c-11" decimals="-3" id="f-118" unitRef="usd">13419000</us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization>
+    <us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization contextRef="c-1" decimals="-3" id="f-119" unitRef="usd">71902000</us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization>
+    <us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization contextRef="c-12" decimals="-3" id="f-120" unitRef="usd">40133000</us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization>
+    <us-gaap:ResearchAndDevelopmentExpense contextRef="c-10" decimals="-3" id="f-121" unitRef="usd">26846000</us-gaap:ResearchAndDevelopmentExpense>
+    <us-gaap:ResearchAndDevelopmentExpense contextRef="c-11" decimals="-3" id="f-122" unitRef="usd">31012000</us-gaap:ResearchAndDevelopmentExpense>
+    <us-gaap:ResearchAndDevelopmentExpense contextRef="c-1" decimals="-3" id="f-123" unitRef="usd">84795000</us-gaap:ResearchAndDevelopmentExpense>
+    <us-gaap:ResearchAndDevelopmentExpense contextRef="c-12" decimals="-3" id="f-124" unitRef="usd">92087000</us-gaap:ResearchAndDevelopmentExpense>
+    <us-gaap:SellingAndMarketingExpense contextRef="c-10" decimals="-3" id="f-125" unitRef="usd">79530000</us-gaap:SellingAndMarketingExpense>
+    <us-gaap:SellingAndMarketingExpense contextRef="c-11" decimals="-3" id="f-126" unitRef="usd">83532000</us-gaap:SellingAndMarketingExpense>
+    <us-gaap:SellingAndMarketingExpense contextRef="c-1" decimals="-3" id="f-127" unitRef="usd">244226000</us-gaap:SellingAndMarketingExpense>
+    <us-gaap:SellingAndMarketingExpense contextRef="c-12" decimals="-3" id="f-128" unitRef="usd">252944000</us-gaap:SellingAndMarketingExpense>
+    <us-gaap:GeneralAndAdministrativeExpense contextRef="c-10" decimals="-3" id="f-129" unitRef="usd">29293000</us-gaap:GeneralAndAdministrativeExpense>
+    <us-gaap:GeneralAndAdministrativeExpense contextRef="c-11" decimals="-3" id="f-130" unitRef="usd">32014000</us-gaap:GeneralAndAdministrativeExpense>
+    <us-gaap:GeneralAndAdministrativeExpense contextRef="c-1" decimals="-3" id="f-131" unitRef="usd">83310000</us-gaap:GeneralAndAdministrativeExpense>
+    <us-gaap:GeneralAndAdministrativeExpense contextRef="c-12" decimals="-3" id="f-132" unitRef="usd">90023000</us-gaap:GeneralAndAdministrativeExpense>
+    <us-gaap:DepreciationAndAmortization contextRef="c-10" decimals="-3" id="f-133" unitRef="usd">20517000</us-gaap:DepreciationAndAmortization>
+    <us-gaap:DepreciationAndAmortization contextRef="c-11" decimals="-3" id="f-134" unitRef="usd">21431000</us-gaap:DepreciationAndAmortization>
+    <us-gaap:DepreciationAndAmortization contextRef="c-1" decimals="-3" id="f-135" unitRef="usd">64580000</us-gaap:DepreciationAndAmortization>
+    <us-gaap:DepreciationAndAmortization contextRef="c-12" decimals="-3" id="f-136" unitRef="usd">62072000</us-gaap:DepreciationAndAmortization>
+    <us-gaap:CostsAndExpenses contextRef="c-10" decimals="-3" id="f-137" unitRef="usd">182451000</us-gaap:CostsAndExpenses>
+    <us-gaap:CostsAndExpenses contextRef="c-11" decimals="-3" id="f-138" unitRef="usd">181408000</us-gaap:CostsAndExpenses>
+    <us-gaap:CostsAndExpenses contextRef="c-1" decimals="-3" id="f-139" unitRef="usd">548813000</us-gaap:CostsAndExpenses>
+    <us-gaap:CostsAndExpenses contextRef="c-12" decimals="-3" id="f-140" unitRef="usd">537259000</us-gaap:CostsAndExpenses>
+    <us-gaap:OperatingIncomeLoss contextRef="c-10" decimals="-3" id="f-141" unitRef="usd">35947000</us-gaap:OperatingIncomeLoss>
+    <us-gaap:OperatingIncomeLoss contextRef="c-11" decimals="-3" id="f-142" unitRef="usd">14620000</us-gaap:OperatingIncomeLoss>
+    <us-gaap:OperatingIncomeLoss contextRef="c-1" decimals="-3" id="f-143" unitRef="usd">93775000</us-gaap:OperatingIncomeLoss>
+    <us-gaap:OperatingIncomeLoss contextRef="c-12" decimals="-3" id="f-144" unitRef="usd">64809000</us-gaap:OperatingIncomeLoss>
+    <us-gaap:OtherNonoperatingIncomeExpense contextRef="c-10" decimals="-3" id="f-145" unitRef="usd">0</us-gaap:OtherNonoperatingIncomeExpense>
+    <us-gaap:OtherNonoperatingIncomeExpense contextRef="c-11" decimals="-3" id="f-146" unitRef="usd">0</us-gaap:OtherNonoperatingIncomeExpense>
+    <us-gaap:OtherNonoperatingIncomeExpense contextRef="c-1" decimals="-3" id="f-147" unitRef="usd">625000</us-gaap:OtherNonoperatingIncomeExpense>
+    <us-gaap:OtherNonoperatingIncomeExpense contextRef="c-12" decimals="-3" id="f-148" unitRef="usd">694000</us-gaap:OtherNonoperatingIncomeExpense>
+    <us-gaap:InterestIncomeOther contextRef="c-10" decimals="-3" id="f-149" unitRef="usd">2666000</us-gaap:InterestIncomeOther>
+    <us-gaap:InterestIncomeOther contextRef="c-11" decimals="-3" id="f-150" unitRef="usd">2309000</us-gaap:InterestIncomeOther>
+    <us-gaap:InterestIncomeOther contextRef="c-1" decimals="-3" id="f-151" unitRef="usd">5082000</us-gaap:InterestIncomeOther>
+    <us-gaap:InterestIncomeOther contextRef="c-12" decimals="-3" id="f-152" unitRef="usd">9044000</us-gaap:InterestIncomeOther>
+    <us-gaap:InterestExpenseNonoperating contextRef="c-10" decimals="-3" id="f-153" unitRef="usd">9946000</us-gaap:InterestExpenseNonoperating>
+    <us-gaap:InterestExpenseNonoperating contextRef="c-11" decimals="-3" id="f-154" unitRef="usd">10829000</us-gaap:InterestExpenseNonoperating>
+    <us-gaap:InterestExpenseNonoperating contextRef="c-1" decimals="-3" id="f-155" unitRef="usd">29523000</us-gaap:InterestExpenseNonoperating>
+    <us-gaap:InterestExpenseNonoperating contextRef="c-12" decimals="-3" id="f-156" unitRef="usd">32202000</us-gaap:InterestExpenseNonoperating>
+    <us-gaap:NonoperatingIncomeExpense contextRef="c-10" decimals="-3" id="f-157" unitRef="usd">-7280000</us-gaap:NonoperatingIncomeExpense>
+    <us-gaap:NonoperatingIncomeExpense contextRef="c-11" decimals="-3" id="f-158" unitRef="usd">-8520000</us-gaap:NonoperatingIncomeExpense>
+    <us-gaap:NonoperatingIncomeExpense contextRef="c-1" decimals="-3" id="f-159" unitRef="usd">-23816000</us-gaap:NonoperatingIncomeExpense>
+    <us-gaap:NonoperatingIncomeExpense contextRef="c-12" decimals="-3" id="f-160" unitRef="usd">-22464000</us-gaap:NonoperatingIncomeExpense>
+    <us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest contextRef="c-10" decimals="-3" id="f-161" unitRef="usd">28667000</us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest>
+    <us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest contextRef="c-11" decimals="-3" id="f-162" unitRef="usd">6100000</us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest>
+    <us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest contextRef="c-1" decimals="-3" id="f-163" unitRef="usd">69959000</us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest>
+    <us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest contextRef="c-12" decimals="-3" id="f-164" unitRef="usd">42345000</us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest>
+    <us-gaap:IncomeTaxExpenseBenefit contextRef="c-10" decimals="-3" id="f-165" unitRef="usd">12251000</us-gaap:IncomeTaxExpenseBenefit>
+    <us-gaap:IncomeTaxExpenseBenefit contextRef="c-11" decimals="-3" id="f-166" unitRef="usd">4981000</us-gaap:IncomeTaxExpenseBenefit>
+    <us-gaap:IncomeTaxExpenseBenefit contextRef="c-1" decimals="-3" id="f-167" unitRef="usd">28991000</us-gaap:IncomeTaxExpenseBenefit>
+    <us-gaap:IncomeTaxExpenseBenefit contextRef="c-12" decimals="-3" id="f-168" unitRef="usd">17331000</us-gaap:IncomeTaxExpenseBenefit>
+    <us-gaap:NetIncomeLoss contextRef="c-10" decimals="-3" id="f-169" unitRef="usd">16416000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-11" decimals="-3" id="f-170" unitRef="usd">1119000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-1" decimals="-3" id="f-171" unitRef="usd">40968000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-12" decimals="-3" id="f-172" unitRef="usd">25014000</us-gaap:NetIncomeLoss>
+    <us-gaap:EarningsPerShareBasic contextRef="c-10" decimals="2" id="f-173" unitRef="usdPerShare">0.05</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareBasic contextRef="c-11" decimals="2" id="f-174" unitRef="usdPerShare">0.00</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareBasic contextRef="c-1" decimals="2" id="f-175" unitRef="usdPerShare">0.12</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareBasic contextRef="c-12" decimals="2" id="f-176" unitRef="usdPerShare">0.07</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareDiluted contextRef="c-10" decimals="2" id="f-177" unitRef="usdPerShare">0.05</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:EarningsPerShareDiluted contextRef="c-11" decimals="2" id="f-178" unitRef="usdPerShare">0.00</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:EarningsPerShareDiluted contextRef="c-1" decimals="2" id="f-179" unitRef="usdPerShare">0.12</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:EarningsPerShareDiluted contextRef="c-12" decimals="2" id="f-180" unitRef="usdPerShare">0.07</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="c-10" decimals="-3" id="f-181" unitRef="shares">341922000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="c-11" decimals="-3" id="f-182" unitRef="shares">346776000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="c-1" decimals="-3" id="f-183" unitRef="shares">340500000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="c-12" decimals="-3" id="f-184" unitRef="shares">360746000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="c-10" decimals="-3" id="f-185" unitRef="shares">350058000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="c-11" decimals="-3" id="f-186" unitRef="shares">347810000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="c-1" decimals="-3" id="f-187" unitRef="shares">346437000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="c-12" decimals="-3" id="f-188" unitRef="shares">361423000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-13" decimals="-3" id="f-189" unitRef="usd">58000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-14" decimals="-3" id="f-190" unitRef="usd">86000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-15" decimals="-3" id="f-191" unitRef="usd">168000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-16" decimals="-3" id="f-192" unitRef="usd">308000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-17" decimals="-3" id="f-193" unitRef="usd">4079000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-18" decimals="-3" id="f-194" unitRef="usd">5050000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-19" decimals="-3" id="f-195" unitRef="usd">12990000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-20" decimals="-3" id="f-196" unitRef="usd">17043000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-21" decimals="-3" id="f-197" unitRef="usd">3864000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-22" decimals="-3" id="f-198" unitRef="usd">4456000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-23" decimals="-3" id="f-199" unitRef="usd">12476000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-24" decimals="-3" id="f-200" unitRef="usd">16267000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-25" decimals="-3" id="f-201" unitRef="usd">7114000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-26" decimals="-3" id="f-202" unitRef="usd">8526000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-27" decimals="-3" id="f-203" unitRef="usd">23765000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:AllocatedShareBasedCompensationExpense contextRef="c-28" decimals="-3" id="f-204" unitRef="usd">25089000</us-gaap:AllocatedShareBasedCompensationExpense>
+    <us-gaap:NetIncomeLoss contextRef="c-35" decimals="-3" id="f-223" unitRef="usd">4960000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-34" decimals="-3" id="f-224" unitRef="usd">4960000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-43" decimals="-3" id="f-242" unitRef="usd">19592000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-41" decimals="-3" id="f-243" unitRef="usd">19592000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-50" decimals="-3" id="f-263" unitRef="usd">16416000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-10" decimals="-3" id="f-264" unitRef="usd">16416000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-61" decimals="-3" id="f-288" unitRef="usd">11052000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-60" decimals="-3" id="f-289" unitRef="usd">11052000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-69" decimals="-3" id="f-311" unitRef="usd">12843000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-68" decimals="-3" id="f-312" unitRef="usd">12843000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-76" decimals="-3" id="f-331" unitRef="usd">1119000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-11" decimals="-3" id="f-332" unitRef="usd">1119000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-1" decimals="-3" id="f-340" unitRef="usd">40968000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-12" decimals="-3" id="f-341" unitRef="usd">25014000</us-gaap:NetIncomeLoss>
+    <us-gaap:DepreciationAndAmortization contextRef="c-1" decimals="-3" id="f-342" unitRef="usd">64580000</us-gaap:DepreciationAndAmortization>
+    <us-gaap:DepreciationAndAmortization contextRef="c-12" decimals="-3" id="f-343" unitRef="usd">62072000</us-gaap:DepreciationAndAmortization>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-124" decimals="-3" id="f-507" unitRef="usd">101642000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-125" decimals="-3" id="f-508" unitRef="usd">127294000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-126" decimals="-3" id="f-509" unitRef="usd">321724000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-127" decimals="-3" id="f-510" unitRef="usd">419281000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-128" decimals="-3" id="f-511" unitRef="usd">29179000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-129" decimals="-3" id="f-512" unitRef="usd">20724000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-130" decimals="-3" id="f-513" unitRef="usd">82086000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-131" decimals="-3" id="f-514" unitRef="usd">62264000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-132" decimals="-3" id="f-515" unitRef="usd">83640000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-133" decimals="-3" id="f-516" unitRef="usd">43372000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-134" decimals="-3" id="f-517" unitRef="usd">227271000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-135" decimals="-3" id="f-518" unitRef="usd">107001000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-136" decimals="-3" id="f-519" unitRef="usd">3937000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-137" decimals="-3" id="f-520" unitRef="usd">4638000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-138" decimals="-3" id="f-521" unitRef="usd">11507000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-139" decimals="-3" id="f-522" unitRef="usd">13522000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-10" decimals="-3" id="f-523" unitRef="usd">218398000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-11" decimals="-3" id="f-524" unitRef="usd">196028000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-1" decimals="-3" id="f-525" unitRef="usd">642588000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="c-12" decimals="-3" id="f-526" unitRef="usd">602068000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    <us-gaap:NetIncomeLoss contextRef="c-10" decimals="-3" id="f-548" unitRef="usd">16416000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-11" decimals="-3" id="f-549" unitRef="usd">1119000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-1" decimals="-3" id="f-550" unitRef="usd">40968000</us-gaap:NetIncomeLoss>
+    <us-gaap:NetIncomeLoss contextRef="c-12" decimals="-3" id="f-551" unitRef="usd">25014000</us-gaap:NetIncomeLoss>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="c-10" decimals="-3" id="f-552" unitRef="shares">341922000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="c-11" decimals="-3" id="f-553" unitRef="shares">346776000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="c-1" decimals="-3" id="f-554" unitRef="shares">340500000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfSharesOutstandingBasic contextRef="c-12" decimals="-3" id="f-555" unitRef="shares">360746000</us-gaap:WeightedAverageNumberOfSharesOutstandingBasic>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="c-10" decimals="-3" id="f-560" unitRef="shares">350058000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="c-11" decimals="-3" id="f-561" unitRef="shares">347810000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="c-1" decimals="-3" id="f-562" unitRef="shares">346437000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding contextRef="c-12" decimals="-3" id="f-563" unitRef="shares">361423000</us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding>
+    <us-gaap:EarningsPerShareBasic contextRef="c-10" decimals="2" id="f-564" unitRef="usdPerShare">0.05</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareBasic contextRef="c-11" decimals="2" id="f-565" unitRef="usdPerShare">0.00</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareBasic contextRef="c-1" decimals="2" id="f-566" unitRef="usdPerShare">0.12</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareBasic contextRef="c-12" decimals="2" id="f-567" unitRef="usdPerShare">0.07</us-gaap:EarningsPerShareBasic>
+    <us-gaap:EarningsPerShareDiluted contextRef="c-10" decimals="2" id="f-568" unitRef="usdPerShare">0.05</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:EarningsPerShareDiluted contextRef="c-11" decimals="2" id="f-569" unitRef="usdPerShare">0.00</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:EarningsPerShareDiluted contextRef="c-1" decimals="2" id="f-570" unitRef="usdPerShare">0.12</us-gaap:EarningsPerShareDiluted>
+    <us-gaap:EarningsPerShareDiluted contextRef="c-12" decimals="2" id="f-571" unitRef="usdPerShare">0.07</us-gaap:EarningsPerShareDiluted>
+    </xbrl>

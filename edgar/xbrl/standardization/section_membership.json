@@ -2,22 +2,26 @@
   "_metadata": {
     "description": "Maps standard concepts to their statement sections for context-aware disambiguation",
     "version": "2.0.0",
-    "total_concepts": 229
+    "total_concepts": 230
   },
   "BalanceSheet": {
     "Current Assets": [
       "AccountsReceivableGross",
       "AllowanceForDoubtfulAccounts",
       "CashAndMarketableSecurities",
+      "CashCashEquivalentsAndShortTermInvestments",
       "ContractAssets",
+      "CryptoAssetsCurrent",
       "DeferredTaxCurrentAssets",
       "IncomeTaxReceivable",
       "Inventories",
       "OtherNonOperatingCurrentAssets",
       "OtherOperatingCurrentAssets",
       "PrepaidExpenses",
+      "ResaleAgreementAssets",
       "RestrictedCashCurrent",
       "RetirementRelatedCurrentAssets",
+      "SecuritiesBorrowed",
       "ShortTermInvestments",
       "TradeReceivables"
     ],
@@ -58,6 +62,7 @@
       "AccumulatedAmortizationIntangibles",
       "AccumulatedDepreciation",
       "AssetsHeldForSale",
+      "CryptoAssetsNoncurrent",
       "DeferredPolicyAcquisitionCosts",
       "DeferredTaxNoncurrentAssets",
       "DefinedBenefitPlanAssets",
@@ -89,12 +94,14 @@
       "DeferredTaxNonCurrentLiabilities",
       "DefinedBenefitPlanObligations",
       "DefiniteLivedOperatingProvisions(DecommissioningEtc)",
+      "FuturePolicyBenefits",
       "LongTermDebt",
       "OngoingOperatingProvisions(WarrantiesEtc)",
       "OperatingLeaseNonCurrentDebtEquivalent",
       "OtherNonOperatingNonCurrentLiabilities",
       "OtherOperatingNonCurrentLiabilities",
       "PensionObligations",
+      "PolicyholderFunds",
       "RegulatedLiabilities",
       "RestructuringProvisions",
       "RetirementRelatedNonCurrentLiabilities"
@@ -117,11 +124,14 @@
       "ProvisionForCreditLosses"
     ],
     "Banking Revenue": [
+      "InterestIncomePaidInKind",
+      "InvestmentBankingRevenue",
       "NetInterestIncome",
       "NetInterestIncomeAfterProvision",
       "NonInterestIncome",
       "OtherNonInterestIncome",
-      "TotalInterestIncomeOperating"
+      "TotalInterestIncomeOperating",
+      "TradingGainsLosses"
     ],
     "Cost of Revenue": [
       "CostOfGoodsAndServicesSold"
@@ -202,14 +212,17 @@
       "HealthCareRevenue",
       "LicensingRevenue",
       "ManagementFeeRevenue",
+      "NetRevenueAfterInterestExpense",
       "OilAndGasRevenue",
       "ProductRevenue",
+      "RegulatedOperatingRevenue",
       "RentalAndLeasingRevenue",
       "Revenue",
       "RoyaltyRevenue",
       "SubscriptionRevenue",
       "TechnologyServicesRevenue",
-      "TenantReimbursementsRevenue"
+      "TenantReimbursementsRevenue",
+      "UnregulatedOperatingRevenue"
     ]
   },
   "CashFlowStatement": {
@@ -236,6 +249,8 @@
     "Investing Activities": [
       "AcquisitionsNet",
       "CapitalExpenses",
+      "CryptoPurchases",
+      "CryptoSaleProceeds",
       "DivestitureProceeds",
       "InvestmentProceeds",
       "InvestmentPurchases",
@@ -244,6 +259,7 @@
       "PurchaseOfIntangibleAssets"
     ],
     "Operating Activities": [
+      "CryptoConversionProceeds",
       "DeferredIncomeTaxCF",
       "DepreciationAmortizationCF",
       "GainLossOnAssetSalesCF",

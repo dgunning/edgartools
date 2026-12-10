@@ -1,0 +1,6 @@
+ticker=BXP
+accession=0001037540-26-000006
+form=10-K
+filing_date=2026-02-27
+cik=1037540
+company=BXP, Inc.

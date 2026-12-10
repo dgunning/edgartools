@@ -25,6 +25,7 @@ __all__ = [
     'extract_fee_tables',
     'extract_performance_table',
     'extract_fund_metadata',
+    'extract_cover_ticker',
 ]
 
 
@@ -371,6 +372,59 @@ def _is_fee_label(text: str) -> bool:
     return any(kw in norm for kw in fee_keywords)
 
 
+_BLANK_CELL_CHARS = ' \t\n\xa0\u200b\ufeff'
+
+
+def _is_fee_reduction_label(label: str) -> bool:
+    """Return whether a normalized fee-table label names a waiver/reimbursement row.
+
+    Matches the word stems so "Fees waived and/or expenses reimbursed" counts
+    as well as "Fee Waiver and Reimbursement", plus "Less ... Reductions".
+    """
+    return ('waive' in label or 'reimburs' in label
+            or 'reduction' in label or label.startswith('less'))
+
+
+def _operating_expense_field(label: str, data: Dict) -> Optional[str]:
+    """Route a normalized operating-expense row label to its field name.
+
+    ``data`` holds the fields already read for this share class; the net row
+    is sometimes recognisable only by its position after the waiver.
+    """
+    # A waiver row can name the fee it reduces ("Less Management Fee
+    # Reductions and/or Expense Reimbursements"), so the plain
+    # management-fee test must not claim waiver-shaped labels.
+    if 'management fee' in label and not _is_fee_reduction_label(label):
+        return 'management_fee'
+    if '12b-1' in label or ('distribution' in label and 'service' in label):
+        return 'twelve_b1_fee'
+    if 'other expense' in label:
+        return 'other_expenses'
+    if 'acquired fund' in label:
+        return 'acquired_fund_fees'
+    if 'total annual' in label and 'after' not in label:
+        # Some filers qualify the GROSS row ("... (before fee waivers ...)")
+        # and leave the net row plain, so a second unqualified total that
+        # follows the waiver is the net.
+        if ('before' not in label and 'total_annual_expenses' in data
+                and 'fee_waiver' in data):
+            return 'net_expenses'
+        return 'total_annual_expenses'
+    # Net expenses must be tested before the waiver, because the standard SEC
+    # wording for the net row, "Total Annual Fund Operating Expenses After Fee
+    # Waiver and Reimbursement", contains "fee waiver" too. Anchored on the
+    # start of the label: filers sometimes spill the footnote prose into the
+    # waiver's own label cell, and that prose routinely contains both
+    # "total ... expenses" and "after", which an unanchored match would misread
+    # as the net row.
+    if ('net expense' in label or label.startswith('net')
+            or (label.startswith('total') and 'after' in label)):
+        return 'net_expenses'
+    if _is_fee_reduction_label(label):
+        return 'fee_waiver'
+    return None
+
+
 def _extract_operating_expenses(rows: List[List[str]]) -> List[Dict]:
     """
     Extract operating expenses from a table.
@@ -419,38 +473,22 @@ def _extract_operating_expenses(rows: List[List[str]]) -> List[Dict]:
             label = _normalize(row[0]) if row[0] else ''
             value = row[col_idx] if col_idx < len(row) else ''
 
-            if 'management fee' in label:
-                data['management_fee'] = _parse_percentage(value)
-            elif '12b-1' in label or ('distribution' in label and 'service' in label):
-                data['twelve_b1_fee'] = _parse_percentage(value)
-            elif 'other expense' in label:
-                data['other_expenses'] = _parse_percentage(value)
-            elif 'acquired fund' in label:
-                data['acquired_fund_fees'] = _parse_percentage(value)
-            elif 'total annual' in label and 'after' not in label:
-                data['total_annual_expenses'] = _parse_percentage(value)
-            # Net expenses must be tested before the waiver, because the
-            # standard SEC wording for the net row — "Total Annual Fund
-            # Operating Expenses After Fee Waiver and Reimbursement" —
-            # contains "fee waiver" too. Matching the waiver first captured
-            # the net ratio as the waiver and left net_expenses unreachable.
-            # Anchored on the start of the label: filers sometimes spill the
-            # footnote prose into the waiver's own label cell, and that prose
-            # routinely contains both "total ... expenses" and "after", which
-            # an unanchored match would misread as the net row.
-            elif ('net expense' in label or
-                  label.startswith('net') or
-                  (label.startswith('total') and 'after' in label)):
-                data['net_expenses'] = _parse_percentage(value)
-            elif 'fee waiver' in label or 'reimbursement' in label:
+            field = _operating_expense_field(label, data)
+            if field is None:
+                continue
+            parsed = _parse_percentage(value)
+            # A label that wraps onto a second row ("... After Waivers and" /
+            # "Reimbursements") leaves the continuation row with blank value
+            # cells. It must not overwrite the value read from the first row.
+            if parsed is None and not value.strip(_BLANK_CELL_CHARS) and data.get(field) is not None:
+                continue
+            if field == 'fee_waiver' and parsed is not None and parsed > 0:
                 # Filers render the waiver either parenthesized ("(0.19)%") or
                 # bare ("0.03%"). Normalize to a signed reduction so that
                 # total_annual_expenses + fee_waiver == net_expenses holds
                 # regardless of how the filer wrote it.
-                waiver = _parse_percentage(value)
-                if waiver is not None and waiver > 0:
-                    waiver = -waiver
-                data['fee_waiver'] = waiver
+                parsed = -parsed
+            data[field] = parsed
 
         results.append(data)
 
@@ -704,37 +742,43 @@ def _extract_quarter_data(rows: List[List[str]]) -> Tuple[Optional[Tuple[Decimal
         label = _normalize(row[0]) if row[0] else ''
 
         if 'highest' in label or 'best' in label:
-            # Look for return value and date in remaining cells
-            return_val = None
-            date_str = None
-            for cell in row[1:]:
-                cell_text = cell.strip()
-                if '%' in cell_text or re.match(r'-?\d+\.?\d*', cell_text):
-                    pct = _parse_percentage(cell_text)
-                    if pct is not None:
-                        return_val = pct
-                elif re.search(r'(january|february|march|april|may|june|july|august|'
-                               r'september|october|november|december)', cell_text.lower()):
-                    date_str = cell_text
-            if return_val is not None:
-                best = (return_val, date_str or '')
-
+            best = _quarter_row_value(row) or best
         elif 'lowest' in label or 'worst' in label:
-            return_val = None
-            date_str = None
-            for cell in row[1:]:
-                cell_text = cell.strip()
-                if '%' in cell_text or re.match(r'-?\d+\.?\d*', cell_text):
-                    pct = _parse_percentage(cell_text)
-                    if pct is not None:
-                        return_val = pct
-                elif re.search(r'(january|february|march|april|may|june|july|august|'
-                               r'september|october|november|december)', cell_text.lower()):
-                    date_str = cell_text
-            if return_val is not None:
-                worst = (return_val, date_str or '')
+            worst = _quarter_row_value(row) or worst
 
     return best, worst
+
+
+# Period labels seen in highest/lowest-quarter rows: "March 31, 2020",
+# "4Q 2023", "Q2 2020", "Q1/2023", "12/31/2023".
+_QUARTER_DATE_RE = re.compile(
+    r'january|february|march|april|may|june|july|august|september|october|november|december'
+    r'|\b[1-4]q\s*\d{4}\b'
+    r'|\bq[1-4]\s*[/,-]?\s*\d{4}\b'
+    r'|\b\d{1,2}/\d{1,2}/\d{2,4}\b'
+)
+
+
+def _quarter_row_value(row: List[str]) -> Optional[Tuple[Decimal, str]]:
+    """Return (return, period label) from a highest/lowest-quarter row.
+
+    Each cell is tested independently as a period label and as a return.
+    Numeric dates ("12/31/2023") and quarter labels ("4Q 2023") start with
+    digits, so routing cells to one test or the other dropped their labels;
+    every date shape parses to None as a percentage.
+    """
+    return_val = None
+    date_str = None
+    for cell in row[1:]:
+        cell_text = cell.strip()
+        if _QUARTER_DATE_RE.search(cell_text.lower()):
+            date_str = cell_text
+        pct = _parse_percentage(cell_text)
+        if pct is not None:
+            return_val = pct
+    if return_val is None:
+        return None
+    return return_val, date_str or ''
 
 
 # ---------------------------------------------------------------------------
@@ -945,6 +989,75 @@ def extract_fund_metadata(html: str) -> Dict:
             pass
 
     return result
+
+
+# The cover ends where the summary's first section starts.
+_COVER_END_RE = re.compile(
+    r'\b(?:investment\s+(?:objective|goal)s?|fees\s+and\s+expenses)\b', re.IGNORECASE
+)
+_LABELLED_TICKER_RE = re.compile(
+    r'(?i:\b(?:ticker(?:\s+symbol)?|trading\s+symbol))\s*[:\-\u2013\u2014]?\s*'
+    r'(?P<ticker>[A-Z]{1,5})(?![\w/.])'
+)
+# "(Cboe BZX — XDSQ)": the listing exchange, a dash or colon, the ticker.
+_EXCHANGE_TICKER_RE = re.compile(
+    r'(?i:\b(?:cboe(?:\s+bzx)?|nyse(?:\s+arca)?|nasdaq))[^()]{0,30}?\s[:\-\u2013\u2014]\s*'
+    r'(?P<ticker>[A-Z]{2,5})(?![\w/.])'
+)
+# Past this many text blocks it is not the cover any more (a supplement has no
+# "Investment Objective" heading to stop at).
+_COVER_BLOCKS = 40
+_BARE_TICKER_RE = re.compile(r'^[A-Z]{2,5}$')
+_NOT_A_TICKER = frozenset({
+    'ETF', 'ETFS', 'FUND', 'LLC', 'INC', 'LP', 'USA', 'NYSE', 'ARCA', 'CBOE', 'BZX', 'NAV', 'TRUST',
+    'CLASS', 'SHARE', 'SHARES', 'THE', 'AND', 'FOR', 'II', 'III', 'IV', 'VI', 'VII', 'VIII', 'IX',
+})
+_BLOCK_XPATH = (
+    'descendant-or-self::*[self::p or self::div or self::td or self::th or self::center '
+    'or self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6]'
+    '[not(.//p or .//div or .//td or .//th or .//table)]'
+)
+
+
+def extract_cover_ticker(html: str) -> Optional[str]:
+    """
+    The one ticker a summary prospectus prints on its cover, or None.
+
+    Filers often leave ``<CLASS-CONTRACT-TICKER-SYMBOL>`` out of the SGML header
+    for a newly launched ETF class, and the ticker then appears only on the
+    cover: Ocean Park High Income ETF (0001580642-24-004234) prints ``DUKH`` as
+    a centred paragraph above "Primary Listing Exchange for the Fund". The cover
+    is read up to the first section heading ("Investment Objective", "Fees and
+    Expenses"), at most 40 text blocks; a ticker is a block that is nothing but
+    2-5 capitals, the value after a "Ticker"/"Ticker Symbol" label, or the value
+    after a listing exchange ("(Cboe BZX — XDSQ)"). More than one distinct
+    candidate is ambiguous and yields None, so this only answers for a cover
+    that names exactly one ticker.
+    """
+    root = _parse_html(html)
+    if root is None:
+        return None
+    found = []
+    blocks = 0
+    for block in root.xpath(_BLOCK_XPATH):
+        text = ' '.join(chunk.strip() for chunk in block.itertext() if chunk.strip())
+        text = re.sub(r'\s+', ' ', text.replace('\xa0', ' ')).strip()
+        if not text:
+            continue
+        blocks += 1
+        if blocks > _COVER_BLOCKS or _COVER_END_RE.search(text):
+            break
+        candidates = [
+            match.group('ticker')
+            for pattern in (_LABELLED_TICKER_RE, _EXCHANGE_TICKER_RE)
+            for match in pattern.finditer(text)
+        ]
+        if not candidates and _BARE_TICKER_RE.match(text):
+            candidates = [text]
+        for candidate in candidates:
+            if candidate not in _NOT_A_TICKER and candidate not in found:
+                found.append(candidate)
+    return found[0] if len(found) == 1 else None
 
 
 # ---------------------------------------------------------------------------

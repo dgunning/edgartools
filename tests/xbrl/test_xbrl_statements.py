@@ -46,7 +46,9 @@ def test_xbrl_entity_info_and_dei(aapl_xbrl):
     # DEI entity info (5 exact values)
     assert aapl_xbrl.entity_info.get('entity_name') == 'Apple Inc.'
     assert aapl_xbrl.entity_info.get('identifier') == '320193'
-    assert aapl_xbrl.entity_info.get('reporting_end_date') == datetime.date(2023, 10, 20)
+    # The document period end; the latest instant (the cover share-count date) is its own key (GH #1208)
+    assert aapl_xbrl.entity_info.get('reporting_end_date') == datetime.date(2023, 9, 30)
+    assert aapl_xbrl.entity_info.get('max_instant_context_date') == datetime.date(2023, 10, 20)
     assert aapl_xbrl.entity_info.get('fiscal_year') == '2023'
     assert aapl_xbrl.entity_info.get('fiscal_period') == 'FY'
 
@@ -384,7 +386,8 @@ def test_render_statement_preserves_types(tsla_xbrl):
     # This same local Tesla fixture declares a real parenthetical balance sheet.
     paren_statement = tsla_xbrl.render_statement("BalanceSheet", parenthetical=True)
     assert paren_statement is not None
-    assert paren_statement.title == "ConsolidatedBalanceSheetsParenthetical"
+    # The title is the schema's role definition, read since GH #2070
+    assert paren_statement.title == "Consolidated Balance Sheets (Parenthetical)"
     assert paren_statement.statement_type == "BalanceSheetParenthetical"
     assert [period.key for period in paren_statement.periods] == [
         "instant_2024-06-30", "instant_2023-12-31"

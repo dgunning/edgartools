@@ -4,6 +4,8 @@ Filings-related classes for the Entity package.
 This module contains classes related to SEC filings for entities, including
 collections of filings and filing facts.
 """
+import datetime
+import warnings
 from typing import List, Optional, Union
 
 import pandas as pd
@@ -50,17 +52,21 @@ class EntityFiling(Filing):
             **Solution for Legacy Filings**: Use the ``parsed_items`` property to extract
             accurate items from the filing document text. This works for all 8-K filings.
 
-        acceptance_datetime (datetime): When SEC accepted the filing, read from
-            ``acceptanceDateTime`` in SEC's submissions JSON.
+        reported_acceptance_datetime (datetime): When SEC accepted the filing, as
+            ``acceptanceDateTime`` in SEC's submissions JSON reports it.
 
-            **Not reliably UTC**: SEC labels this value UTC, but for some filers it is
-            hours off. Apple's 10-Q ``0000320193-26-000020`` was accepted at 10:01:02
-            UTC, and on 2026-10-08 read as 14:01:02 here. The offset varies by filer
-            and by day, so it cannot be corrected after the fact.
+            **Not reliably UTC**: SEC labels this value UTC, but has served it hours
+            off for whole companies at a time. Apple's 10-Q ``0000320193-26-000020``
+            was accepted at 10:01:02 UTC and read 14:01:02 between 2026-10-08 and
+            2026-10-22. The offset follows each rebuild of a company's file, so it
+            cannot be corrected after the fact (GH #1501).
 
-            **For a precise time**: Use ``filing.header.acceptance_datetime``, which
-            reads the filing's own SGML header (naive Eastern time) and matches the
-            "Accepted" time on SEC's index page. It costs one extra request per filing.
+            **For the exact time**: use ``filing.accepted_at``, read from the
+            filing's own header (one small request), or ``filings.accepted_at()``
+            for many filings.
+
+        acceptance_datetime (datetime): Deprecated alias of
+            ``reported_acceptance_datetime``; removed in 7.0.
     """
 
     def __init__(self,
@@ -69,7 +75,7 @@ class EntityFiling(Filing):
                  form: str,
                  filing_date: str,
                  report_date: str,
-                 acceptance_datetime: str,
+                 reported_acceptance_datetime: str,
                  accession_no: str,
                  file_number: str,
                  items: str,
@@ -80,7 +86,7 @@ class EntityFiling(Filing):
                  is_inline_xbrl: bool):
         super().__init__(cik=cik, company=company, form=form, filing_date=filing_date, accession_no=accession_no)
         self.report_date = report_date
-        self.acceptance_datetime = acceptance_datetime
+        self.reported_acceptance_datetime = reported_acceptance_datetime
         self.file_number: str = file_number
         self.items: str = items  # See class docstring for important notes on data source and limitations
         self.size: int = size
@@ -88,6 +94,22 @@ class EntityFiling(Filing):
         self.primary_doc_description: str = primary_doc_description
         self.is_xbrl: bool = is_xbrl
         self.is_inline_xbrl: bool = is_inline_xbrl
+
+    @property
+    def acceptance_datetime(self):
+        """Deprecated: renamed ``reported_acceptance_datetime``, removed in 7.0.
+
+        The new name says what the value is, SEC's reported (not verified) time;
+        ``accepted_at`` is the exact one (GH #1501).
+        """
+        warnings.warn(
+            "EntityFiling.acceptance_datetime is deprecated and will be removed in edgartools 7.0. "
+            "It is the submissions-JSON value, which SEC has served hours off: use "
+            "filing.accepted_at for the exact acceptance time, or "
+            "filing.reported_acceptance_datetime for the same value under its new name.",
+            DeprecationWarning, stacklevel=2,
+        )
+        return self.reported_acceptance_datetime
 
     def related_filings(self):
         """Get all the filings related to this one by file number."""
@@ -178,6 +200,13 @@ class EntityFilings(Filings):
 
     This extends the base Filings class with additional methods and properties
     specific to entity filings.
+
+    The ``to_pandas()`` columns keep the field names of SEC's submissions JSON
+    (``reportDate``, ``acceptanceDateTime``, ``fileNumber`` ...). The
+    ``acceptanceDateTime`` column is SEC's reported value, the same as
+    ``EntityFiling.reported_acceptance_datetime``: tz-aware UTC as SEC labels it,
+    but SEC has served it hours off for whole companies at a time (GH #1501).
+    For the exact acceptance time use ``filings.accepted_at()``.
     """
 
     def __init__(self,
@@ -209,13 +238,18 @@ class EntityFilings(Filings):
 
     def get_filing_at(self, item: int):
         """Get the filing at the specified index."""
+        # Filings merged across a successor and its predecessors name each row's filer (GH #2034)
+        if 'cik' in self.data.column_names:
+            cik, company = self.data['cik'][item].as_py(), self.data['company'][item].as_py()
+        else:
+            cik, company = self.cik, self.company_name
         return EntityFiling(
-            cik=self.cik,
-            company=self.company_name,
+            cik=cik,
+            company=company,
             form=self.data['form'][item].as_py(),
             filing_date=self.data['filing_date'][item].as_py(),
             report_date=self.data['reportDate'][item].as_py(),
-            acceptance_datetime=self.data['acceptanceDateTime'][item].as_py(),
+            reported_acceptance_datetime=self.data['acceptanceDateTime'][item].as_py(),
             accession_no=self.data['accession_number'][item].as_py(),
             file_number=self.data['fileNumber'][item].as_py(),
             items=self.data['items'][item].as_py(),
@@ -251,6 +285,23 @@ class EntityFilings(Filings):
         Returns:
             Filtered EntityFilings
         """
+        if ticker:
+            # Entity filings may have no cik column, and merged ones list a successor's
+            # predecessors under their own CIKs, which hold no ticker (GH #2034)
+            from edgar.reference.successors import get_predecessor_chain
+            from edgar.reference.tickers import find_cik
+            ticker_ciks = {c for c in (find_cik(t) for t in listify(ticker)) if c}
+            ticker_ciks |= {p.cik for c in list(ticker_ciks) for p in get_predecessor_chain(c)}
+            if 'cik' in self.data.column_names:
+                cik = sorted(ticker_ciks | {int(c) for c in listify(cik)} if cik else ticker_ciks) or [-1]
+            elif int(self.cik) not in ticker_ciks:
+                return EntityFilings(data=self.data.slice(0, 0), cik=self.cik, company_name=self.company_name)
+            ticker = None
+        if cik and 'cik' not in self.data.column_names:
+            # One registrant's own filings: every row is self.cik
+            if int(self.cik) not in {int(c) for c in listify(cik)}:
+                return EntityFilings(data=self.data.slice(0, 0), cik=self.cik, company_name=self.company_name)
+            cik = None
         # The super filter returns Filings. We want EntityFilings
         res = super().filter(form=form,
                              amendments=amendments,
@@ -659,6 +710,57 @@ COMPANY_FILINGS_SCHEMA = schema = pa.schema([
             ('primaryDocument', pa.string()),
             ('primaryDocDescription', pa.string())
         ])
+
+# Periodic reports a predecessor may file after the succession for a period before it
+_PERIODIC_FORMS = pa.array(['10-K', '10-Q', '20-F', '40-F', '10-KT', '10-QT', '20-FT'])
+
+
+def before_succession(data: pa.Table, effective_date: str) -> pa.Table:
+    """
+    The rows of a predecessor's filings that belong to its successor's history.
+
+    Everything filed before ``effective_date``, plus periodic reports (and their
+    amendments) for a period that ended before it: Summit Midstream's predecessor
+    filed its 10-Q for the quarter to 2024-06-30 after the 2024-08-01 succession.
+    What the predecessor files afterwards as a subsidiary (8-Ks, Form 4s,
+    prospectuses) stays on its own CIK.
+    """
+    filed_before = pc.less(data['filing_date'], pa.scalar(datetime.date.fromisoformat(effective_date)))
+    base_form = pc.replace_substring(data['form'], pattern='/A', replacement='')
+    report_date = pc.fill_null(data['reportDate'], '')
+    late_periodic = pc.and_(
+        pc.is_in(base_form, value_set=_PERIODIC_FORMS),
+        pc.and_(pc.not_equal(report_date, ''), pc.less(report_date, effective_date)))
+    return data.filter(pc.fill_null(pc.or_(filed_before, late_periodic), False))
+
+
+def without_reports_of(data: pa.Table, successor: pa.Table, effective_date: str) -> pa.Table:
+    """
+    Drop a predecessor's report filed after the succession for a period the successor reported too.
+
+    NorthWestern Corp and NorthWestern Energy Group each filed a 10-Q for the quarter to
+    2023-09-30 after the 2023-10-02 succession, under separate accession numbers. The
+    successor's is kept. Reports filed before the succession are never dropped.
+    """
+    if data.num_rows == 0 or successor.num_rows == 0:
+        return data
+    reported = {(form, report) for form, report in zip(successor['form'].to_pylist(),
+                                                      successor['reportDate'].to_pylist(), strict=True) if report}
+    if not reported:
+        return data
+    succession = datetime.date.fromisoformat(effective_date)
+    keep = [filed < succession or (form, report) not in reported
+            for form, report, filed in zip(data['form'].to_pylist(), data['reportDate'].to_pylist(),
+                                           data['filing_date'].to_pylist(), strict=True)]
+    return data.filter(pa.array(keep))
+
+
+def with_filer(data: pa.Table, cik: int, company_name: str) -> pa.Table:
+    """Add ``cik`` and ``company`` columns naming the filer of every row."""
+    rows = data.num_rows
+    data = data.append_column('cik', pa.array([int(cik)] * rows, pa.int64()))
+    return data.append_column('company', pa.array([company_name] * rows, pa.string()))
+
 
 def empty_company_filings(cik:IntString, company_name:str):
     """

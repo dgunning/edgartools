@@ -1,0 +1,6 @@
+ticker=CAT
+accession=0000018230-26-000008
+form=10-K
+filing_date=2026-02-13
+cik=18230
+company=CATERPILLAR INC
