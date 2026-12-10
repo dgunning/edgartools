@@ -1,0 +1,1 @@
+**`get_filings()` returned no filings for 2012 Q2, Q3 and Q4.** SEC's rebuild of its quarterly full index on 2026-12-05 left those quarters header-only. A finished quarter whose index is empty is now rebuilt from SEC's daily indexes, which missed 0.7% of rows against the intact 2013 Q3 index, and an empty `xbrl` index returns no rows with a warning instead of a pyarrow error.
