@@ -6,6 +6,7 @@ workflow across all specialized parser components while maintaining
 API compatibility with the original monolithic parser.
 """
 
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
@@ -29,6 +30,39 @@ from .instance import InstanceParser
 from .labels import LabelsParser
 from .presentation import PresentationParser
 from .schema import SchemaParser
+
+_XBRL_ROOT_RE = re.compile(r'<(?:[A-Za-z_][\w.-]*:)?xbrl(?:\s|>|/)', re.IGNORECASE)
+_SCHEMA_AND_LINKBASE_SUFFIXES = ('.xsd.xml', '_lab.xml', '_pre.xml', '_cal.xml', '_def.xml')
+
+
+def _is_xbrl_instance(file_path: Path) -> bool:
+    """Return True if file_path has an XBRL instance root element (<xbrl or <prefix:xbrl)."""
+    try:
+        with file_path.open('rb') as f:
+            head = f.read(8192).decode('utf-8', errors='replace')
+    except OSError:
+        return False
+
+    pos = 1 if head.startswith('\ufeff') else 0
+    length = len(head)
+
+    while pos < length:
+        while pos < length and head[pos].isspace():
+            pos += 1
+        if head.startswith('<?', pos):
+            end = head.find('?>', pos + 2)
+            if end == -1:
+                return False
+            pos = end + 2
+        elif head.startswith('<!--', pos):
+            end = head.find('-->', pos + 4)
+            if end == -1:
+                return False
+            pos = end + 3
+        else:
+            break
+
+    return bool(_XBRL_ROOT_RE.match(head, pos))
 
 
 class XBRLParser:
@@ -268,11 +302,18 @@ class XBRLParser:
                     parser_method(linkbase_file)
 
             # Parse instance files last (they depend on schemas and linkbases)
-            instance_files = list(directory.glob('*.xml'))
-            # Filter out schema and linkbase files
-            instance_files = [f for f in instance_files if not any(
-                f.name.endswith(suffix) for suffix in ['.xsd.xml', '_lab.xml', '_pre.xml', '_cal.xml', '_def.xml']
-            )]
+            candidate_files = sorted(directory.glob('*.xml'))
+            instance_files: List[Path] = []
+            for candidate in candidate_files:
+                if candidate.name.endswith(_SCHEMA_AND_LINKBASE_SUFFIXES):
+                    continue
+                if not _is_xbrl_instance(candidate):
+                    log.debug(f"Skipping non-XBRL XML file: {candidate}")
+                    continue
+                instance_files.append(candidate)
+
+            if not instance_files:
+                raise XBRLProcessingError(f"No XBRL instance document found in directory: {directory_path}")
 
             for instance_file in instance_files:
                 log.debug(f"Parsing instance: {instance_file}")
@@ -281,6 +322,8 @@ class XBRLParser:
 
             log.info(f"Successfully parsed XBRL directory with {len(self.facts)} facts")
 
+        except XBRLProcessingError:
+            raise
         except Exception as e:
             raise XBRLProcessingError(f"Error parsing directory {directory_path}: {str(e)}") from e
 
