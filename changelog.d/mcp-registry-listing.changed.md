@@ -1,1 +1,0 @@
-**The Official MCP Registry entry now says it is the local Python library.** The title becomes "EdgarTools (Python library)", the 99-character description leads with "Local open-source", and the entry links to the MCP setup guide, so it reads apart from the hosted edgar.tools server in a registry search.

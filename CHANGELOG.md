@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.6.0] - 2026-12-09
+
+### Added
+
+- **`Financials.breakdown("Revenue", by="segment")` breaks a concept down by reportable segment and reconciles it to the consolidated total.** It returns every reporting period with segments, subtotals and the reconciling rows that close the gap, and reports a period that does not tie as unexplained. On a 39-filing sample of 10-Ks, 33 tie to the consolidated fact.
+
+### Changed
+
+- **`compare_statements()` reports a repeated presentation arc as a presentation outcome, not a dropped row.** When a filer points two arcs from one parent at the same concept, the page prints a row for each and the library shows one by design (GH #825); the extra page row is now `repeat_arc_collapsed`. On Park Aerospace's 10-Q (0001437749-26-001184) the statement of equity's 24 `row_dropped` rows become `repeat_arc_collapsed`.
+- **The Official MCP Registry entry now says it is the local Python library.** The title becomes "EdgarTools (Python library)", the 99-character description leads with "Local open-source", and the entry links to the MCP setup guide, so it reads apart from the hosted edgar.tools server in a registry search.
+
+### Fixed
+
+- **`filing.obj()` failed for minutes when SEC answered a `.txt` with a 502 or 504 page.** edgartools kept getting the page for 4m47s while a new client already got the filing (`0000947871-26-001066`). It now refetches with a new client, and raises an error naming the URL if the page is still there. (GH #2068)
+- **MCP tools honor "Always allow" in Claude Desktop.** Tools now advertise `readOnlyHint=true` and `destructiveHint=false`, so the client stops prompting on every call. (GH #2100)
+- **Filings download whole on httpx2 2.18 and later.** httpx2 2.18 rejects any line over 1 MiB, and filing agents often write a whole inline XBRL document on one line, so `Filing.sgml()` fell back to the filing index and lost its documents. Lines of any length are read again: the body of Apple's FY2024 10-K is one line of 1,502,685 characters. (GH #2108)
+- **`compare_statements()` aligns rows under a typed axis whose values are QNames.** The library writes such a value with `_`, as it names concepts (GH #1761), and the check now recovers the filed value from the filing's contexts instead of reporting the row as dropped. On GoodRx's 10-Q (0001809519-26-000230) the four stock-based compensation rows of the parenthetical statement of operations now match, with all 16 cells per surface.
+- **10-D objects render when the filing date is a string.** `TenD.filing_date` now parses the ISO string a directly constructed `Filing` carries, so printing a `TenD` no longer raises `AttributeError` (Wells Fargo Commercial Mortgage Trust 2026-5C10, filed 2026-12-01).
+
 ## [6.5.0] - 2026-11-29
 
 ### Added
