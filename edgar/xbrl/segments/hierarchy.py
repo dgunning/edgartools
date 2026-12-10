@@ -26,15 +26,26 @@ def _qname(node_id: str) -> str:
     return node_id.replace("_", ":", 1)
 
 
-def member_tree(role) -> Dict[str, Optional[str]]:
-    """{member QName: parent member QName or None}, in presentation order.
+# Members of the ISO country and US state taxonomies are named by code ('country_US', 'stpr_CA'),
+# not '...Member'; geography axes use them for most of their members. The segment axis keeps
+# its original rule, so its trees are unchanged.
+_CODE_PREFIXES = ("country_", "stpr_", "currency_")
+
+
+def _is_member(node_id: str, codes: bool = True) -> bool:
+    return node_id.endswith("Member") or (codes and node_id.startswith(_CODE_PREFIXES))
+
+
+def member_tree(role, axis: str = SEGMENT_AXIS) -> Dict[str, Optional[str]]:
+    """{member QName: parent member QName or None} under `axis`, in presentation order.
 
     Domain nodes are passed through: their member children become top level.
     """
     tree: Dict[str, Optional[str]] = {}
     if role is None:
         return tree
-    axis_id = element_id(SEGMENT_AXIS)
+    axis_id = element_id(axis)
+    codes = axis != SEGMENT_AXIS
     if axis_id not in role.all_nodes:
         return tree
 
@@ -45,7 +56,7 @@ def member_tree(role) -> Dict[str, Optional[str]]:
         if node is None:
             return
         for child in node.children:
-            if child.endswith("Member"):
+            if _is_member(child, codes):
                 q = _qname(child)
                 tree.setdefault(q, parent)
                 walk(child, q, depth + 1)

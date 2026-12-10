@@ -6,6 +6,7 @@ from typing import List, Optional, Sequence, Union
 import pandas as pd
 
 from edgar.exceptions import ValidationError
+from edgar.xbrl.segments.axes import row_noun
 from edgar.xbrl.segments.models import FIXED_COLUMNS, ROLES
 
 __all__ = ["to_dataframe", "render_rich", "validation_messages", "render_segment_report"]
@@ -48,17 +49,22 @@ def validation_messages(bd) -> List[str]:
         if rec is None:
             continue
         name = bd.period_labels.get(col, col)
-        messages.append(f"{name}: {rec.describe(_reconciling_labels(bd))}.")
+        messages.append(f"{name}: {rec.describe(_reconciling_labels(bd), row_noun(bd.by))}.")
         if rec.consolidated is None:
             continue
         leaves = sum(r.amounts.get(col) or 0.0 for r in bd.rows if r.role == "segment")
         excess = leaves - rec.consolidated
-        if excess > rec.tolerance:
+        if excess > rec.tolerance and bd.by == "segment":
             messages.append(
                 f"{name}: reportable segments sum to {leaves:,.0f}, {excess:,.0f} more than the "
                 f"consolidated {rec.consolidated:,.0f}. Segment amounts include intersegment "
                 f"sales or sit under subtotals; the reconciling rows remove the difference, "
                 f"so use total() or the level-0 rows rather than summing every segment.")
+        elif excess > rec.tolerance:
+            messages.append(
+                f"{name}: the {row_noun(bd.by)} sum to {leaves:,.0f}, {excess:,.0f} more than the "
+                f"consolidated {rec.consolidated:,.0f}, because some sit under subtotals; use "
+                f"total() or the level-0 rows rather than summing every row.")
     for w in bd.warnings:
         messages.append(f"Note: {w}")
     return messages
@@ -94,7 +100,8 @@ def render_rich(bd):
 
     scale, scale_note = _scale(bd)
     title = f"{bd.entity_name + ' — ' if bd.entity_name else ''}{bd.concept_label} by {bd.by}"
-    caption = f"{bd.concept}" + (f" · {scale_note}" if scale_note else "")
+    caption = (f"{bd.concept}" + (f" · {bd.classification}" if bd.classification else "")
+               + (f" · {scale_note}" if scale_note else ""))
     table = Table(title=title, caption=caption, box=box.SIMPLE_HEAVY, show_lines=False)
     table.add_column("", no_wrap=True, min_width=24)
     for p in bd.periods:
@@ -138,7 +145,7 @@ def _status_lines(bd) -> list:
         rec = bd.reconciliation.get(p)
         if rec is not None:
             mark = "✓" if rec.ok else ("?" if rec.status == "not_checkable" else "✗")
-            lines.append(Text(f"{mark} {bd.period_labels.get(p, p)}: {rec.describe(names)}",
+            lines.append(Text(f"{mark} {bd.period_labels.get(p, p)}: {rec.describe(names, row_noun(bd.by))}",
                               style="green" if rec.ok else "yellow"))
     for w in bd.warnings:
         lines.append(Text(f"Note: {w}", style="dim"))

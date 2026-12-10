@@ -52,8 +52,14 @@ fin.breakdown("Revenue", by=["segment", "geography"], period="FY2025")
 | `geography` | `srt:StatementGeographicalAxis` |
 | `customer` | `srt:MajorCustomersAxis` |
 
+`segment`, `geography` and `product` are answered. `customer` raises `ValidationError` saying
+why: major customers are tagged almost only as `ConcentrationRiskPercentage1`, and the few
+amounts tagged never add up to the total. `subsegment` raises too, since subsegments appear under
+their segment in `by="segment"`. Cross-cuts (`by=[...]`) raise until step 5 of section 11.
+
 `Breakdown` exposes `.rows`, `.periods`, `.concept`, `.axis`, `.basis`, `.reconciliation`,
-`.warnings`, `.to_dataframe()`, `.total()`, `.tree` and `.validate()`, and renders with rich.
+`.warnings`, `.classification`, `.to_dataframe()`, `.total()`, `.tree` and `.validate()`, and
+renders with rich. A row's `role` is `segment` for a member of whichever axis is broken down.
 
 ### DataFrame
 
@@ -113,6 +119,22 @@ presentation trees. Every stage after hierarchy runs once per period.
 
 1. **Resolve axes.** Alias or QName to a `dim_` column. Unknown names raise `ValidationError`
    with close matches. An axis with no facts for the concept raises `SegmentDataNotFoundError`.
+   **Classification** (geography and product only). These axes often carry several
+   classifications at once: MSFT tags product versus service on its income statement and ten
+   product lines in a disclosure, each adding up to revenue; BA tags non-U.S. revenue and the
+   regions inside it. Each presentation role that shows the axis and the concept is one
+   classification, made of the members that role presents (ISO `country:` and `stpr:` codes
+   count as members). Every period is run once per role; the first role whose members reconcile
+   in the latest period is used, preferring the most rows, and is named in
+   `Breakdown.classification`; other roles that reconcile are named in a warning. Member labels
+   come from that role's preferred labels: a member's fact label is the last one assigned
+   anywhere (JNJ's `country:US` reads "U.S. Plans", from its pension note). When no role
+   reconciles, every member tagged is used, as for the segment axis. On the 69 10-Ks of
+   section 7, run over every member, product reconciled for 24 of the 44 filings that tag
+   revenue by product, and geography's subtotal test alone gave 35 of 43; with one role per
+   classification, product reconciles for 34 and geography for 38. The segment axis is
+   unchanged: revenue, assets, operating income and net income break down identically on all
+   69.
 2. **Discover** (only for `segments()`). Candidate roles are presentation roles containing the
    segment axis; a title containing "segment" (case-insensitive) ranks first. The metric is the
    first concept, in a fixed family order, that has segment facts and a consolidated fact:
@@ -163,7 +185,8 @@ These come from the prototype's failures; each one has a test.
 2. **One basis per period.** CAT's plain PowerEnergy value is external revenue ($27.143B) while
    the other segments carry only the including-intersegment basis; mixing them breaks the total.
 3. **Never sum an axis that is not a split.** MSFT's ProductOrServiceAxis holds two overlapping
-   classifications that each total $331.839B.
+   classifications that each total $331.839B. Product and geography rows are the members of one
+   presentation role (section 4, step 1), never a subset chosen by value.
 4. **Never invent nesting.** A tree is built only from the presentation tree or from facts that
    carry both axes. An empty intersection (MSFT tags no product × segment facts) raises with
    that explanation.
@@ -322,7 +345,11 @@ any `unexplained` into a tie by using a non-standard row, fails review.
 3. `StatementLineItem.breakdown()`. Done: the line's own concept only, for the statement's
    columns; a related family concept is named in the error, never substituted (section 4,
    step 2). `period=` also takes a list of periods.
-4. `geography`, `product` and `customer` aliases, and two-axis cross-cuts.
+4. `geography` and `product`. Done: one classification per presentation role (section 4,
+   step 1), `Breakdown.classification`, labels from the role, and `by=` on
+   `StatementLineItem.breakdown()`. `customer` raises with the reason (section 2).
+5. Two-axis cross-cuts (`by=["segment", "geography"]`), and customer concentration as a
+   percentage view.
 
 Each step updates the skill YAML so agents can find the feature, and adds a documented example
 that runs as a test.
@@ -337,6 +364,12 @@ that runs as a test.
   first, and always listing the rows used, keeps that visible rather than hidden.
 - Members with negative revenue (DIS eliminations on the segment axis) could be classed as
   reconciling by sign. Not yet tested.
+- A memo member inside a classification's role (BSX's Emerging Markets, which overlaps its
+  regions) is summed with the others, so the breakdown shows an unexplained gap of minus that
+  member. Dropping it would mean choosing members by value, so the gap stays visible.
+- The finest classification that reconciles wins; when a disclosure table overlaps internally
+  (COST's item categories sum to about twice revenue), the income statement's two lines
+  (net sales 297,247M, membership fees 5,907M) are used instead.
 
 ## Open decisions
 

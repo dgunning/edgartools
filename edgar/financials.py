@@ -326,12 +326,16 @@ class Financials:
         return self.xb.statements.cover_page()
 
     def breakdown(self, concept: str = "Revenue", by: str = "segment", period: Optional[str] = None):
-        """Break a concept down by reportable segment, reconciled to the consolidated total.
+        """Break a concept down by segment, geography or product, reconciled to the consolidated total.
 
         Args:
-            concept: 'Revenue' (the first revenue concept the filing tags by segment) or a
+            concept: 'Revenue' (the first revenue concept the filing tags on the axis) or a
                 QName such as 'us-gaap:Revenues'.
-            by: 'segment' (or its axis QName, 'us-gaap:StatementBusinessSegmentsAxis').
+            by: 'segment' (reportable segments), 'geography' (srt:StatementGeographicalAxis)
+                or 'product' (srt:ProductOrServiceAxis), or an axis QName. A filing often
+                tags several geographic or product classifications on one axis (MSFT: product
+                versus service, and ten product lines); the rows are the members of one table
+                that add up, named by `Breakdown.classification`.
             period: None for every reporting period (fiscal years of a 10-K, quarters of a
                 10-Q), 'YTD' for a 10-Q's year-to-date, one period such as 'FY2025', or a
                 list of periods in the order to show them.
@@ -341,8 +345,15 @@ class Financials:
             gap, one column per period. Its level-0 rows add up to `total()`.
 
         Raises:
-            SegmentDataNotFoundError: the filing tags no segment facts for the concept.
+            SegmentDataNotFoundError: the filing tags no facts for the concept on the axis.
             ValidationError: an unknown `by=` or `period=`.
+
+        Example (Microsoft FY2026 10-K, 0001193125-26-323660):
+            bd = fin.breakdown("Revenue", by="product")
+            lines = len(bd.to_dataframe(roles="segment"))  # 10 product and service lines
+            table = bd.classification   # 'Revenue Classified by Significant Product and Service Offerings'
+            us = fin.breakdown("Revenue", by="geography").to_dataframe(roles="segment").iloc[0]
+            us_revenue = us["2026-06-30"]                  # 170,794,000,000 (United States)
 
         Example (UnitedHealth FY2025 10-K, 0000731766-26-000062):
             bd = fin.breakdown("Revenue", by="segment")

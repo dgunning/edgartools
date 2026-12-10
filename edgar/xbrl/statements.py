@@ -2421,21 +2421,21 @@ class StatementLineItem:
         return get_notes_for_concept(self.concept, xbrl)
 
     def breakdown(self, by: str = "segment", period=None):
-        """Break this line down by reportable segment, reconciled to the line's own value.
+        """Break this line down by segment, geography or product, reconciled to the line's own value.
 
         Uses the line's own concept, never a related one, and checks it against the number on
         the statement: the rows add up to it, or the gap is shown. By default it covers the periods the
         statement shows: a 10-K's fiscal years, or a 10-Q's quarters and year to date.
 
         Args:
-            by: 'segment' (or its axis QName).
+            by: 'segment', 'geography' or 'product' (or an axis QName).
             period: None for the statement's periods; otherwise as `Financials.breakdown()`.
 
         Returns:
             Breakdown: the segment hierarchy, reconciling rows and a status per period.
 
         Raises:
-            SegmentDataNotFoundError: the line's concept is not tagged by segment. The reason
+            SegmentDataNotFoundError: the line's concept is not tagged on the axis. The reason
                 names related concepts that are, with their amounts.
             ValidationError: the line is a heading, or one member of an axis.
 

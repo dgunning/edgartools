@@ -22,24 +22,27 @@ Signature = FrozenSet[Tuple[str, str]]
 
 @dataclass(frozen=True)
 class Fact:
-    pairs: Signature          # every (axis, member) on the fact, the segment axis included
+    pairs: Signature          # every (axis, member) on the fact, the target axis included
     value: float
     decimals: Optional[int]   # None for INF or unparseable
+    axis: str = SEGMENT_AXIS  # the axis being broken down by (segment, geography, product ...)
 
     @property
     def segment(self) -> Optional[str]:
-        return dict(self.pairs).get(SEGMENT_AXIS)
+        """The fact's member on the target axis (a segment, a region, a product line)."""
+        return dict(self.pairs).get(self.axis)
 
     @property
     def signature(self) -> Signature:
-        """The pairs other than the segment axis."""
-        return frozenset(p for p in self.pairs if p[0] != SEGMENT_AXIS)
+        """The pairs other than the target axis."""
+        return frozenset(p for p in self.pairs if p[0] != self.axis)
 
 
 class PeriodFacts:
     """The concept's numeric facts for one period, indexed by signature."""
 
-    def __init__(self, frame: pd.DataFrame, dim_columns: List[str]):
+    def __init__(self, frame: pd.DataFrame, dim_columns: List[str], axis: str = SEGMENT_AXIS):
+        self.axis = axis
         axes = [(c, axis_from_column(c)) for c in dim_columns]
         # Duplicate facts for one context (a precise amount and a rounded restatement, such as
         # CSX's 14,092M at decimals -6 beside 14.1B at -8) carry one value: the most precise.
@@ -48,7 +51,7 @@ class PeriodFacts:
         for values in frame[["numeric_value", "decimals", *dim_columns]].to_dict("records"):
             pairs = frozenset((axis, values[col]) for col, axis in axes
                               if isinstance(values.get(col), str) and values[col])
-            fact = Fact(pairs, float(values["numeric_value"]), _decimals(values.get("decimals")))
+            fact = Fact(pairs, float(values["numeric_value"]), _decimals(values.get("decimals")), axis)
             held = by_pairs.get(pairs)
             if held is None or _precision(fact) > _precision(held):
                 by_pairs[pairs] = fact
@@ -139,7 +142,7 @@ def _qualifier_axes(seg_facts: List[Fact]) -> Dict[str, str]:
 
 def value_members(pf: PeriodFacts, members: List[str], total: Optional[float],
                   close: Callable[[float, float, int], bool]) -> MemberValues:
-    """Value every member on the segment axis for one period.
+    """Value every member on the target axis (`pf.axis`) for one period.
 
     `members` is the presentation order (tree members first, then members seen in facts).
     `close(a, b, n_terms)` is the decimals-based tolerance test.
@@ -152,7 +155,8 @@ def value_members(pf: PeriodFacts, members: List[str], total: Optional[float],
     for f in seg_facts:
         by_member.setdefault(f.segment, {}).setdefault(f.signature, f.value)
 
-    _collect_subsegments(by_member, out)
+    if pf.axis == SEGMENT_AXIS:     # SubsegmentsAxis nests under reportable segments only
+        _collect_subsegments(by_member, out)
     _value_on_basis(by_member, out)
     _value_by_splits(pf, by_member, out, total, close)
     out.unvalued = [m for m, sigs in by_member.items() if sigs and m not in out.amounts]

@@ -420,10 +420,15 @@ def test_unknown_axis_alias_raises_validation_error(unh):
     assert "segment" in err.value.suggestions
 
 
-@pytest.mark.parametrize("alias", ["geography", "product", "customer", "subsegment"])
-def test_planned_aliases_say_they_are_not_supported_yet(unh, alias):
-    with pytest.raises(ValidationError, match="not supported yet"):
+@pytest.mark.parametrize("alias, reason", [
+    ("customer", "tagged almost only as a percentage of revenue"),
+    ("subsegment", "shown under their reportable segment by by='segment'"),
+])
+def test_unsupported_aliases_say_why(unh, alias, reason):
+    with pytest.raises(ValidationError, match="is not supported") as err:
         Financials(unh).breakdown("Revenue", by=alias)
+    assert reason in str(err.value)
+    assert err.value.suggestions == ["segment", "geography", "product"]
 
 
 def test_cross_cut_is_not_supported_yet(unh):
