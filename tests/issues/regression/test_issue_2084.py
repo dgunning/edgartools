@@ -42,10 +42,12 @@ def test_cost_directory_skips_filing_summary():
 
     assert called_with == ["cost-20210829_htm.xml"]
 
+    # Skipping FilingSummary.xml leaves the load unchanged: Costco's FY2021 10-K
+    # (0000909832-21-000014) gives the same counts it did before the filter.
     xbrl = XBRL.from_directory(COST_10K_2021)
-    assert len(xbrl.facts) > 0
-    assert len(xbrl.contexts) > 0
-    assert len(xbrl.get_all_statements()) > 0
+    assert len(xbrl.facts) == 1026
+    assert len(xbrl.contexts) == 193
+    assert len(xbrl.get_all_statements()) == 58
 
 
 def test_ibm_directory_skips_non_instance_xml():
