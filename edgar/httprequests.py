@@ -615,8 +615,13 @@ def is_unreachable(exc: BaseException) -> bool:
     not help, a fallback path will not help, and the diagnostic message each one
     carries is the entire value of raising it. Swallowing those as "offline"
     would throw away the only thing that tells the user what to change.
+
+    `SECHTMLResponseError` is excluded too: SEC's server responded, with an error
+    page instead of the submission text.
     """
-    if isinstance(exc, (SSLVerificationError, IdentityNotSetError)):
+    from edgar.sgml.sgml_parser import SECHTMLResponseError
+
+    if isinstance(exc, (SSLVerificationError, IdentityNotSetError, SECHTMLResponseError)):
         return False
     if isinstance(exc, TransportError):
         return exc.status_code is None
