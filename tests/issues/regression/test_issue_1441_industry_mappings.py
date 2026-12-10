@@ -23,7 +23,7 @@ from edgar.xbrl import XBRL
 from edgar.xbrl.standardization import reverse_index as reverse_index_module
 from edgar.xbrl.standardization.core import ConceptMapper, MappingStore, standardize_statement
 from edgar.xbrl.standardization.exclusions import EXCLUDED_TAGS
-from edgar.xbrl.standardization.reverse_index import get_reverse_index
+from edgar.xbrl.standardization.reverse_index import REQUIRE_SECTION_EVIDENCE, get_reverse_index
 from edgar.xbrl.standardization.sections import get_section_for_concept, get_statement_for_concept
 from edgar.xbrl.standardization.sic_industry import _FF48_SIC_RANGES
 
@@ -103,7 +103,8 @@ def test_explicit_lookups(index):
 
 @pytest.mark.parametrize(
     "section, expected",
-    [("Non-Current Liabilities", "LongTermDebt"), ("Current Liabilities", "ShortTermDebt"), (None, "LongTermDebt")],
+    # No section is no evidence: the first candidate is not a side (GH #1438 scope decision).
+    [("Non-Current Liabilities", "LongTermDebt"), ("Current Liabilities", "ShortTermDebt"), (None, None)],
 )
 def test_fhlb_advances_take_the_side_of_their_section(index, section, expected):
     context = {"statement_type": "BalanceSheet", "section": section} if section else None
@@ -155,7 +156,7 @@ def test_standardization_preserves_filed_data(mapper, tag, statement_type):
     assert len(result) == 1
     assert {key: value for key, value in result[0].items() if key != "standard_concept"} == item
     expected = EXPECTED[tag]
-    if expected is None:
+    if expected is None or tag in REQUIRE_SECTION_EVIDENCE:
         assert "standard_concept" not in result[0]
     else:
         assert result[0]["standard_concept"] in expected

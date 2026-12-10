@@ -88,6 +88,21 @@ patterns:
       item.note.text                                     # narrative explanation
       bs.search('debt')                                  # fuzzy → ranked list of StatementLineItems
 
+  - name: Revenue by Segment
+    when: Need revenue split by reportable business segment, reconciled to the consolidated total
+    code: |
+      bd = financials.breakdown("Revenue", by="segment")   # every fiscal year in the 10-K
+      print(bd)                                    # segments, subtotals, reconciling rows
+      bd.to_dataframe()                            # label, member, parent, level, role, method, concept, periods...
+      bd.to_dataframe(roles="segment")             # reportable segments only (revenue mix)
+      bd.total("FY2025")                           # consolidated amount the rows reconcile to
+      bd.reconciliation["2025-12-31"].status       # tie | tie_with_reconciling | unexplained | not_checkable
+    note: |
+      Do not sum every row: subtotals repeat their segments and segment revenue includes
+      intersegment sales. Level-0 rows add up to total(). period="FY2024" picks one year;
+      on a 10-Q the default is the quarter, period="YTD" gives year-to-date. Only by="segment"
+      exists today. No segment facts raises SegmentDataNotFoundError (edgar.exceptions).
+
   - name: Cash Interest and Income Taxes Paid
     when: Need cash paid for interest or income taxes (not the accrual expense)
     code: |

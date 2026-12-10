@@ -21,6 +21,7 @@ Features:
 import json
 import logging
 import re
+from calendar import monthrange
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -258,36 +259,149 @@ def _classify_row_type(label: str, parent_context: str = '') -> RowType:
     return RowType.AMOUNT
 
 
+# A thousands separator ("45,043"): a percentage never prints one
+_THOUSANDS_GROUP = re.compile(r'\d,\d{3}(?!\d)')
+_CURRENCY_SYMBOLS = ('$', '€', '£', '¥')
+
+
+def _row_marks(cells: List[str]) -> Optional[str]:
+    """What a row's value cells say about its unit, beside the label (GH #2079).
+
+    "percent" when every number carries a "%" and none a currency symbol (Nike's "% of
+    revenues" 32.4%); "amount" when no cell carries either and a number has a thousands
+    separator (Microsoft's "Gross margin" 45,043); otherwise None, and the label decides.
+    """
+    numbers = [c for c in cells if isinstance(_parse_numeric(c), float)]
+    if not numbers:
+        return None
+    percent = ['%' in c for c in numbers]
+    currency = any(sym in c for c in numbers for sym in _CURRENCY_SYMBOLS)
+    if all(percent) and not currency:
+        return "percent"
+    if not any(percent) and not currency and any(_THOUSANDS_GROUP.search(c) for c in numbers):
+        return "amount"
+    return None
+
+
+def _row_type_from_cells(row_type: RowType, marks: Optional[str]) -> RowType:
+    """Correct a label-based row type with the row's cell marks.
+
+    The label alone cannot settle "Gross margin", a dollar line at Apple and a percentage at
+    Nike, and "% of revenues" matched no percentage pattern, so it was scaled as dollars.
+    """
+    if marks == "percent":
+        return RowType.PERCENTAGE
+    if marks == "amount" and row_type == RowType.PERCENTAGE:
+        return RowType.AMOUNT
+    return row_type
+
+
 # ── Period header parsing ──────────────────────────────────────────────────
 
-# Regex for "Three Months Ended June 30, 2025" style headers
+# A period-end date: "June 30, 2025", "Dec 27, 2025" or "11/30/2024"
+_DATE = (
+    r'(?:(?P<month>[A-Za-z]+)\.?\s+(?P<day>\d{1,2}),?\s*(?P<year>\d{4})'
+    r'|(?P<mm>\d{1,2})/(?P<dd>\d{1,2})/(?P<yyyy>\d{4}))'
+)
+
+# Regex for "Three Months Ended June 30, 2025" style headers. Plurals ("Quarters Ended",
+# "Years Ended"), "Fiscal Year Ended" and week counts ("12 Weeks Ended") are written too (GH #2076).
 _DURATION_HEADER = re.compile(
-    r'(?:(?P<word>Three|Six|Nine|Twelve)\s+Months|(?P<n>\d+)\s+Months|'
-    r'(?P<qy>Quarter|Year))\s+'
-    r'Ended\s*[-–—]?\s*'
-    r'(?P<month>\w+)\s+(?P<day>\d{1,2}),?\s*(?P<year>\d{4})',
+    r'(?:(?P<word>Three|Six|Nine|Twelve)\s+Months|(?P<n>\d+)\s+Months|(?P<weeks>\d+)\s+Weeks|'
+    r'(?P<qy>Quarters?|(?:Fiscal\s+)?Years?))\s+'
+    r'Ended\s*[-–—]?\s*' + _DATE,
     re.IGNORECASE,
 )
 
-# Regex for bare date headers like "December 31, 2024"
+# Regex for bare date headers like "December 31, 2024" or "11/30/2024"
 _BARE_DATE = re.compile(
-    r'^(?P<month>January|February|March|April|May|June|July|August|September|'
-    r'October|November|December)\s+(?P<day>\d{1,2}),?\s*(?P<year>\d{4})$',
+    r'^(?:(?P<month>January|February|March|April|May|June|July|August|September|'
+    r'October|November|December)\s+(?P<day>\d{1,2}),?\s*(?P<year>\d{4})'
+    r'|(?P<mm>\d{1,2})/(?P<dd>\d{1,2})/(?P<yyyy>\d{4}))$',
     re.IGNORECASE,
 )
+
+# A footnote marker between the words of a header: "Three Months Ended (1) - February 2, 2025"
+_FOOTNOTE_MARKER = re.compile(r'\s*\(\d{1,2}\)')
+
+# Headers that name a fiscal quarter or year without a date: "Q4 - 2024", "4Q24", "Q4 FY25",
+# "Fourth-Quarter - 2024", "Full Year - 2024", "Fiscal 2025 - Q2" (GH #2076). The whole header
+# must match, so "4Q23 - O/(U) %" or "Q4 - % Change" stays unparsed.
+_ORDINAL_QUARTERS = {'first': 1, 'second': 2, 'third': 3, 'fourth': 4,
+                     '1st': 1, '2nd': 2, '3rd': 3, '4th': 4}
+_FISCAL_LABELS = [
+    re.compile(r'^Q(?P<q>[1-4])\s*-?\s*(?:FY\s*)?(?P<y>\d{4}|\d{2})$', re.IGNORECASE),
+    re.compile(r'^(?P<q>[1-4])Q\s*-?\s*(?P<y>\d{4}|\d{2})$', re.IGNORECASE),
+    re.compile(r'^(?P<ordinal>First|Second|Third|Fourth|1st|2nd|3rd|4th)[\s-]+Quarter\s*-?\s*'
+               r'(?:Fiscal\s+|FY\s*)?(?P<y>\d{4}|\d{2})$', re.IGNORECASE),
+    re.compile(r'^Fiscal\s+(?P<y>\d{4})\s*-\s*Q(?P<q>[1-4])$', re.IGNORECASE),
+    re.compile(r'^(?:Full[\s-]+Year|Fiscal\s+Year)\s*-?\s*(?P<y>\d{4})$', re.IGNORECASE),
+]
 
 _MONTH_NUMBERS = {
     'january': 1, 'february': 2, 'march': 3, 'april': 4,
     'may': 5, 'june': 6, 'july': 7, 'august': 8,
     'september': 9, 'october': 10, 'november': 11, 'december': 12,
     'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4,
-    'jun': 6, 'jul': 7, 'aug': 8, 'sep': 9,
+    'jun': 6, 'jul': 7, 'aug': 8, 'sep': 9, 'sept': 9,
     'oct': 10, 'nov': 11, 'dec': 12,
 }
 
 _WORD_TO_MONTHS = {
     'three': 3, 'six': 6, 'nine': 9, 'twelve': 12,
 }
+
+
+def _match_date(m) -> Optional[date]:
+    """The period-end date a _DURATION_HEADER or _BARE_DATE match names, or None."""
+    try:
+        if m.group('mm'):
+            return date(int(m.group('yyyy')), int(m.group('mm')), int(m.group('dd')))
+        month_num = _MONTH_NUMBERS.get(m.group('month').lower())
+        if month_num is None:
+            return None
+        return date(int(m.group('year')), month_num, int(m.group('day')))
+    except ValueError:
+        return None
+
+
+def _weeks_to_months(weeks: int) -> int:
+    """The quarter count a week-based period stands for: 12-16 weeks is a quarter, 52-53 a year."""
+    for limit, months in ((17, 3), (28, 6), (41, 9), (54, 12)):
+        if weeks <= limit:
+            return months
+    return round(weeks / 4.345)
+
+
+def _parse_fiscal_label(header: str) -> Optional[Dict[str, object]]:
+    """A header that names a fiscal period without dates: fiscal year and period, no dates.
+
+    Turning "Q4 - 2024" into dates needs the company's fiscal calendar (GH #2074), so
+    period_start and period_end stay None.
+    """
+    for pattern in _FISCAL_LABELS:
+        m = pattern.match(header)
+        if not m:
+            continue
+        year = int(m.group('y'))
+        if year < 100:
+            year += 2000
+        groups = m.groupdict()
+        if groups.get('ordinal'):
+            quarter = _ORDINAL_QUARTERS[groups['ordinal'].lower()]
+        elif groups.get('q'):
+            quarter = int(groups['q'])
+        else:
+            quarter = None
+        return {
+            'period_type': 'duration',
+            'period_start': None,
+            'period_end': None,
+            'fiscal_year': year,
+            'fiscal_period': f'Q{quarter}' if quarter else 'FY',
+            'duration_months': 3 if quarter else 12,
+        }
+    return None
 
 
 def _parse_period_header(header: str) -> Dict[str, object]:
@@ -305,46 +419,50 @@ def _parse_period_header(header: str) -> Dict[str, object]:
     header = header.strip()
     if not header or header.startswith('Col_'):
         return empty
+    header = _FOOTNOTE_MARKER.sub('', header)
+    header = re.sub(r'\s+', ' ', header).strip()
     # A header built from stacked rows joins them with " - ": "September 30, - 2025"
-    header = re.sub(r'(\d{1,2}),?\s*-\s*((?:19|20)\d{2})\b', r'\1, \2', header)
+    # (the day must start a word, or "Q4 - 2024" would read as "Q4, 2024")
+    header = re.sub(r'\b(\d{1,2}),?\s*-\s*((?:19|20)\d{2})\b', r'\1, \2', header)
 
     # Try duration pattern first
     m = _DURATION_HEADER.search(header)
     if m:
-        month_name = m.group('month').lower()
-        month_num = _MONTH_NUMBERS.get(month_name)
-        if month_num is None:
+        period_end = _match_date(m)
+        if period_end is None:
             return empty
-        day = int(m.group('day'))
-        year = int(m.group('year'))
-        try:
-            period_end = date(year, month_num, day)
-        except ValueError:
-            return empty
+        month_num = period_end.month
+        year = period_end.year
 
         # Determine duration in months
         word = (m.group('word') or '').lower()
         qy = (m.group('qy') or '').lower()
         n_str = m.group('n')
+        weeks = int(m.group('weeks')) if m.group('weeks') else None
         if word in _WORD_TO_MONTHS:
             duration_months = _WORD_TO_MONTHS[word]
         elif n_str:
             duration_months = int(n_str)
-        elif qy == 'quarter':
+        elif weeks:
+            duration_months = _weeks_to_months(weeks)
+        elif qy.startswith('quarter'):
             duration_months = 3
-        elif qy == 'year':
+        elif qy:
             duration_months = 12
         else:
             duration_months = 3  # default
 
-        # Compute period_start: go back duration_months, day 1
-        # e.g. 3 months ended June 30 → start April 1
-        start_month = month_num - duration_months + 1
-        start_year = year
-        while start_month <= 0:
-            start_month += 12
-            start_year -= 1
-        period_start = date(start_year, start_month, 1)
+        if weeks:
+            # A week count is exact: 12 weeks ended February 16, 2025 began November 25, 2024
+            period_start = period_end - timedelta(days=7 * weeks - 1)
+        else:
+            # Go back duration_months, day 1: 3 months ended June 30 → start April 1
+            start_month = month_num - duration_months + 1
+            start_year = year
+            while start_month <= 0:
+                start_month += 12
+                start_year -= 1
+            period_start = date(start_year, start_month, 1)
 
         fiscal_year = period_end.year
         fiscal_period = _duration_to_fiscal_period(duration_months, month_num)
@@ -361,27 +479,19 @@ def _parse_period_header(header: str) -> Dict[str, object]:
     # Try bare date (instant / balance sheet)
     m = _BARE_DATE.match(header)
     if m:
-        month_name = m.group('month').lower()
-        month_num = _MONTH_NUMBERS.get(month_name)
-        if month_num is None:
+        period_end = _match_date(m)
+        if period_end is None:
             return empty
-        day = int(m.group('day'))
-        year = int(m.group('year'))
-        try:
-            period_end = date(year, month_num, day)
-        except ValueError:
-            return empty
-
         return {
             'period_type': 'instant',
             'period_start': None,
             'period_end': period_end,
-            'fiscal_year': year,
+            'fiscal_year': period_end.year,
             'fiscal_period': None,
             'duration_months': None,
         }
 
-    return empty
+    return _parse_fiscal_label(header) or empty
 
 
 def _duration_to_fiscal_period(duration_months: int, end_month: int) -> str:
@@ -396,6 +506,64 @@ def _duration_to_fiscal_period(duration_months: int, end_month: int) -> str:
     if duration_months == 9:
         return '9M'
     return f'{duration_months}M'
+
+
+_FISCAL_YEAR_END = re.compile(r'(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])')
+
+# A 52/53-week year closes on the weekday nearest its nominal end, so it can close up to a
+# week after the month-day in the filing header: Costco's "0831" year closed on 2023-09-03.
+_YEAR_END_DRIFT = timedelta(days=7)
+_DAYS_PER_QUARTER = 365.25 / 4
+
+
+def _validate_fiscal_year_end(fiscal_year_end: Optional[str]) -> Optional[str]:
+    """The fiscal year end as "MMDD" (Microsoft: "0630"), or None; anything else raises."""
+    if fiscal_year_end is None:
+        return None
+    if not isinstance(fiscal_year_end, str) or not _FISCAL_YEAR_END.fullmatch(fiscal_year_end):
+        from edgar.exceptions import ValidationError
+        raise ValidationError(f"fiscal_year_end must be a 'MMDD' string such as '0630', got {fiscal_year_end!r}",
+                              parameter='fiscal_year_end', invalid_value=fiscal_year_end,
+                              suggestions=["'0630' (June 30)", "'1231' (December 31)"])
+    return fiscal_year_end
+
+
+def _nominal_year_end(year: int, fiscal_year_end: str) -> date:
+    """The fiscal year end's month-day in ``year`` ("0229" is February 28 outside leap years)."""
+    month, day = int(fiscal_year_end[:2]), int(fiscal_year_end[2:])
+    return date(year, month, min(day, monthrange(year, month)[1]))
+
+
+def _fiscal_labels(period_end: Optional[date], duration_months: Optional[int],
+                   fiscal_year_end: Optional[str]) -> Tuple[Optional[int], Optional[str]]:
+    """fiscal_year and fiscal_period of a period by the company's fiscal calendar (GH #2074).
+
+    The fiscal year is named by the calendar year it ends in, as in
+    ``edgar.dates.calculate_fiscal_year_for_label``: Oracle's quarter ended 2024-11-30
+    (year end "0531") is FY2025 Q2. The quarter comes from the days since the prior year
+    end, not from the end month, so a 52/53-week quarter that closes a few days from a
+    month end still counts. A period that doesn't line up with the fiscal calendar (a
+    trailing twelve months ending mid-year) keeps its fiscal year but no fiscal period.
+    Without a fiscal year end both are None: a calendar guess is not a fiscal label.
+    """
+    if period_end is None or fiscal_year_end is None:
+        return None, None
+    year_end = next(end for end in (_nominal_year_end(y, fiscal_year_end)
+                                    for y in (period_end.year - 1, period_end.year, period_end.year + 1))
+                    if period_end <= end + _YEAR_END_DRIFT)
+    prior_end = _nominal_year_end(year_end.year - 1, fiscal_year_end)
+    quarters = (period_end - prior_end).days / _DAYS_PER_QUARTER
+    quarter = round(quarters)
+    # 0.3 of a quarter (27 days) admits Costco's 12-12-12-16-week quarters
+    if abs(quarters - quarter) > 0.3 or not 1 <= quarter <= 4:
+        return year_end.year, None
+    if duration_months is None:
+        return year_end.year, None
+    periods = {3: f'Q{quarter}', 6: {2: 'H1', 4: 'H2'}.get(quarter), 9: '9M' if quarter == 3 else None,
+               12: 'FY' if quarter == 4 else None}
+    if duration_months in periods:
+        return year_end.year, periods[duration_months]
+    return year_end.year, f'{duration_months}M'
 
 
 # ── Label-to-concept mapping ──────────────────────────────────────────────
@@ -862,7 +1030,7 @@ class FinancialTable:
     # Facts DataFrame (Use Case 4: Merge with XBRL facts)
     # =========================================================================
 
-    def to_facts_dataframe(self) -> pd.DataFrame:
+    def to_facts_dataframe(self, fiscal_year_end: Optional[str] = None) -> pd.DataFrame:
         """Convert table to a facts DataFrame matching the EntityFacts.to_dataframe() schema.
 
         Each row × column cell becomes one record with columns:
@@ -871,7 +1039,17 @@ class FinancialTable:
 
         AMOUNT rows are scaled by the table's scale factor; PER_SHARE,
         SHARES, and PERCENTAGE rows are left unscaled.
+
+        Args:
+            fiscal_year_end: The company's fiscal year end as "MMDD" ("0630" for
+                Microsoft). fiscal_year and fiscal_period follow that calendar; without
+                it they are None for dated columns (GH #2074).
+                ``EarningsRelease.to_facts_dataframe()`` passes the filer's.
+
+        Raises:
+            ValidationError: if fiscal_year_end is not a "MMDD" string.
         """
+        fiscal_year_end = _validate_fiscal_year_end(fiscal_year_end)
         records = []
         df = self.dataframe
 
@@ -881,6 +1059,11 @@ class FinancialTable:
             # A "% Change" column holds percentages, not amounts for a period (GH #1780)
             if _is_change_column(col):
                 continue
+            if period_info['period_end'] is not None:
+                # The header's calendar month says nothing about the fiscal quarter (GH #2074)
+                fiscal_year, fiscal_period = _fiscal_labels(
+                    period_info['period_end'], period_info['duration_months'], fiscal_year_end)
+                period_info = {**period_info, 'fiscal_year': fiscal_year, 'fiscal_period': fiscal_period}
 
             for pos, idx_label in enumerate(df.index):
                 label = str(idx_label)
@@ -1145,6 +1328,22 @@ def _income_statement_rank(table: 'FinancialTable') -> tuple:
     return (has_revenue + has_net_income, not reconciliation, not split_by_segment, df.shape[0])
 
 
+def _filing_fiscal_year_end(filing) -> Optional[str]:
+    """The filer's fiscal year end ("MMDD") from the filing's SGML header, or None.
+
+    The header is part of the SGML the exhibits come from, so this makes no request.
+    """
+    try:
+        for filer in filing.header.filers or []:
+            info = filer.company_information
+            value = info.fiscal_year_end if info else None
+            if value and _FISCAL_YEAR_END.fullmatch(value):
+                return value
+    except Exception as e:  # a header that can't be read leaves the fiscal labels None
+        logger.debug("No fiscal year end in the header of %s: %s", getattr(filing, 'accession_no', filing), e)
+    return None
+
+
 class EarningsRelease:
     """
     Parser for 8-K earnings release exhibits.
@@ -1168,8 +1367,19 @@ class EarningsRelease:
         ...     print(earnings.income_statement)
     """
 
-    def __init__(self, attachment: 'Attachment'):
+    def __init__(self, attachment: 'Attachment', fiscal_year_end: Optional[str] = None):
+        """
+        Args:
+            attachment: The earnings exhibit.
+            fiscal_year_end: The company's fiscal year end as "MMDD" ("0630"), used for
+                the fiscal_year and fiscal_period of facts. ``from_filing()`` reads it from
+                the filing header.
+
+        Raises:
+            ValidationError: if fiscal_year_end is not a "MMDD" string.
+        """
         self.attachment = attachment
+        self.fiscal_year_end = _validate_fiscal_year_end(fiscal_year_end)
         self._document = None
         self._tables: Optional[List[FinancialTable]] = None
         self._scale: Optional[Scale] = None
@@ -1192,9 +1402,10 @@ class EarningsRelease:
         exhibits = find_earnings_exhibits(filing.attachments)
         if not exhibits:
             return None
+        fiscal_year_end = _filing_fiscal_year_end(filing)
 
         # Try first exhibit (common case — EX-99.1)
-        first = cls(exhibits[0])
+        first = cls(exhibits[0], fiscal_year_end)
         if len(exhibits) == 1:
             return first
 
@@ -1204,7 +1415,7 @@ class EarningsRelease:
 
         # Try remaining exhibits for one with an income statement
         for exhibit in exhibits[1:]:
-            candidate = cls(exhibit)
+            candidate = cls(exhibit, fiscal_year_end)
             if candidate.income_statement is not None:
                 return candidate
 
@@ -1443,7 +1654,7 @@ class EarningsRelease:
         """
         frames = []
         for table in self.financial_tables:
-            df = table.to_facts_dataframe()
+            df = table.to_facts_dataframe(fiscal_year_end=self.fiscal_year_end)
             if not df.empty:
                 df['source_statement'] = table.statement_type.value
                 frames.append(df)
@@ -1472,10 +1683,13 @@ class EarningsRelease:
             # (list avoids collisions when duplicate labels like "Basic" appear
             # in both EPS and share-count sections)
             parent_contexts = df.attrs.get('_row_parent_contexts', [])
+            row_marks = df.attrs.get('_row_marks', [])
             row_types = []
             for i, idx_label in enumerate(df.index):
                 parent = parent_contexts[i] if i < len(parent_contexts) else ''
-                row_types.append(_classify_row_type(str(idx_label), parent))
+                row_type = _classify_row_type(str(idx_label), parent)
+                marks = row_marks[i] if i < len(row_marks) else None
+                row_types.append(_row_type_from_cells(row_type, marks))
 
             statement_type = _classify_statement(table_node, df)
             scale = _detect_table_scale(table_node, df, doc_scale, self._declared_scales, row_types)
@@ -1702,12 +1916,17 @@ def _classify_statement(table_node, df: pd.DataFrame) -> StatementType:
     labels_text = ' '.join(labels)
 
     # Weighted scoring: strong keywords score 2, regular score 1. Threshold = 2.
+    # A strong keyword counts whether or not the regular list also has it. Only
+    # the regular list used to be scanned, so the ten cash-flow strong keywords
+    # (none on that list) never scored, and Microsoft's FY2024 Q4 cash flow
+    # table lost 3 to 4 to its working-capital rows' balance-sheet words
+    # (GH #2075).
     best_type = None
     best_score = 0
     for stmt_type, keywords in _STATEMENT_KEYWORDS.items():
         strong = _STRONG_KEYWORDS.get(stmt_type, [])
         score = 0
-        for kw in keywords:
+        for kw in dict.fromkeys([*keywords, *strong]):
             if kw in labels_text:
                 score += 2 if kw in strong else 1
         if score >= 2 and score > best_score:
@@ -2081,6 +2300,37 @@ def _joined_value(text: Optional[str]) -> Optional[str]:
     return text
 
 
+# A header cell that names a period's length but not its end: "Three Months Ended",
+# "SIX MONTHS ENDED", "Quarters Ended", "12 Weeks Ended (1)"
+_SPAN_PHRASE = re.compile(
+    r'^(?:(?:three|six|nine|twelve|thirteen|\d+)\s+(?:months|weeks)|quarters?|(?:fiscal\s+)?years?)'
+    r'\s+ended(?:\s*\(\d{1,2}\))?\s*:?$',
+    re.IGNORECASE,
+)
+
+
+def _is_span_row(cells) -> bool:
+    """A header row of period-length cells ("Three Months Ended"), with change columns beside them."""
+    texts = [re.sub(r'\s+', ' ', c.content).strip() for c in cells if c.content.strip()]
+    spans = [t for t in texts if _SPAN_PHRASE.match(t)]
+    return bool(spans) and all(t in spans or _is_change_column(t) for t in texts)
+
+
+def _span_rows_above(table_node, date_header_rows: List[int]) -> List[int]:
+    """Indices of the span rows directly above the first date row found among the data rows."""
+    if not date_header_rows:
+        return []
+    found = []
+    for i in range(date_header_rows[0] - 1, -1, -1):
+        cells = table_node.rows[i].cells
+        if not any(c.content.strip() for c in cells):
+            continue
+        if not _is_span_row(cells):
+            break
+        found.append(i)
+    return sorted(found)
+
+
 def _extract_clean_dataframe(table_node) -> pd.DataFrame:
     """
     Extract a clean DataFrame from a TableNode using Cell metadata.
@@ -2096,8 +2346,10 @@ def _extract_clean_dataframe(table_node) -> pd.DataFrame:
     # Fallback: try to extract date headers from early data rows
     date_headers_from_rows = []
     date_header_rows = []
+    span_header_rows = []
     if not header_cols:
         date_headers_from_rows, date_header_rows = _find_date_header_rows(table_node)
+        span_header_rows = _span_rows_above(table_node, date_header_rows)
 
     row_labels = []
     row_data = []
@@ -2112,7 +2364,7 @@ def _extract_clean_dataframe(table_node) -> pd.DataFrame:
     for row_idx, row in enumerate(table_node.rows):
         cells = row.cells
         non_empty = [c for c in cells if c.content.strip()]
-        if not non_empty or row_idx in date_header_rows:
+        if not non_empty or row_idx in date_header_rows or row_idx in span_header_rows:
             continue
 
         # Skip rows that only contain dates (already used as headers)
@@ -2182,7 +2434,12 @@ def _extract_clean_dataframe(table_node) -> pd.DataFrame:
     aligned = None
     # Header rows: the table's own, or the date row found among its data rows. A "% Change"
     # cell in that row is a column too, so its values stay out of the period columns (GH #1780).
+    # A "Three Months Ended" row above a date row found among the data rows names the
+    # period, so it stays part of the column label (GH #2076).
     header_rows = table_node.headers or [table_node.rows[i].cells for i in date_header_rows]
+    if date_header_rows:
+        spans = [row for row in table_node.headers if _is_span_row(row)]
+        header_rows = spans + [table_node.rows[i].cells for i in span_header_rows + date_header_rows]
     if header_rows:
         label_end = max(set(label_ends), key=label_ends.count)
         aligned = _align_by_position(header_rows, row_positions, label_end)
@@ -2228,6 +2485,14 @@ def _finish_dataframe(df: pd.DataFrame, row_labels: List[str], row_parent_contex
     # Ensure object dtype so mixed types (str, float, None) can coexist after conversion.
     # Without this, pandas StringDtype columns reject non-string values on assignment.
     df = df.astype(object)
+
+    # The "%" and "$" printed beside each row's period values, read before parsing drops them.
+    # Change columns ("% Change") carry a "%" on every row, so they are left out.
+    periods = [i for i, col in enumerate(df.columns) if not _is_change_column(col)]
+    df.attrs['_row_marks'] = [
+        _row_marks([str(row[i]) for i in periods if row[i] is not None])
+        for row in df.itertuples(index=False)
+    ]
 
     # Convert numeric columns (using positional indexing to handle duplicate column names)
     for i, col in enumerate(df.columns):

@@ -1,0 +1,2564 @@
+{
+ "version": "2.2",
+ "instance": {
+  "pke20251130_10q.htm": {
+   "tag": {
+    "us-gaap_AccountsPayableCurrent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AccountsPayableCurrent",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_LiabilitiesCurrent",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_AccountsPayableCurrent",
+        "terseLabel": "Accounts payable",
+        "documentation": "Carrying value as of the balance sheet date of liabilities incurred (and for which invoices have typically been received) and payable to vendors for goods and services received that are used in an entity's business. Used to reflect the current portion of the liabilities (due within one year or within the normal operating cycle if longer)."
+       }
+      }
+     }
+    },
+    "us-gaap_AccountsReceivableNetCurrent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AccountsReceivableNetCurrent",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_AssetsCurrent",
+       "weight": 1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Accounts receivable, less allowance for credit losses of $84 and $125, respectively",
+        "documentation": "Amount, after allowance for credit loss, of right to consideration from customer for product sold and service rendered in normal course of business, classified as current."
+       }
+      }
+     }
+    },
+    "us-gaap_AccruedIncomeTaxesCurrent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AccruedIncomeTaxesCurrent",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_LiabilitiesCurrent",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Income taxes payable",
+        "documentation": "Carrying amount as of the balance sheet date of the unpaid sum of the known and estimated amounts payable to satisfy all currently due domestic and foreign income tax obligations."
+       }
+      }
+     }
+    },
+    "us-gaap_AccruedLiabilitiesCurrent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AccruedLiabilitiesCurrent",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_LiabilitiesCurrent",
+       "weight": 1.0,
+       "order": 3.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Accrued liabilities",
+        "documentation": "Carrying value as of the balance sheet date of obligations incurred and payable, pertaining to costs that are statutory in nature, are incurred on contractual obligations, or accumulate over time and for which invoices have not yet been received or will not be rendered. Examples include taxes, interest, rent and utilities. Used to reflect the current portion of the liabilities (due within one year or within the normal operating cycle if longer)."
+       }
+      }
+     }
+    },
+    "us-gaap_AccumulatedOtherComprehensiveIncomeLossNetOfTax": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AccumulatedOtherComprehensiveIncomeLossNetOfTax",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "pke_StockoldersEquityIncludingTreasuryStock",
+       "weight": 1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Accumulated other comprehensive loss",
+        "documentation": "Amount, after tax, of accumulated increase (decrease) in equity from transaction and other event and circumstance from nonowner source."
+       }
+      }
+     }
+    },
+    "us-gaap_AccumulatedOtherComprehensiveIncomeMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AccumulatedOtherComprehensiveIncomeMember",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "AOCI Attributable to Parent [Member]",
+        "documentation": "Accumulated increase (decrease) in equity from transactions and other events and circumstances from non-owner sources, attributable to the parent. Excludes net income (loss), and accumulated changes in equity from transactions resulting from investments by owners and distributions to owners."
+       }
+      }
+     }
+    },
+    "pke_AdditionToOperatingRightofuseAssetFromNewOperatingLeaseLiability": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://www.parkelectro.com/20251130",
+     "localname": "AdditionToOperatingRightofuseAssetFromNewOperatingLeaseLiability",
+     "crdr": "debit",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Addition to operating right-of-use asset from new operating lease liability",
+        "documentation": "Amount of lessee's right to use underlying asset from new operating lease liability."
+       }
+      }
+     }
+    },
+    "us-gaap_AdditionalPaidInCapital": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AdditionalPaidInCapital",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "pke_StockoldersEquityIncludingTreasuryStock",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Additional paid-in capital",
+        "documentation": "Amount of excess of issue price over par or stated value of stock and from other transaction involving stock or stockholder. Includes, but is not limited to, additional paid-in capital (APIC) for common and preferred stock."
+       }
+      }
+     }
+    },
+    "us-gaap_AdditionalPaidInCapitalMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AdditionalPaidInCapitalMember",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Additional Paid-in Capital [Member]",
+        "documentation": "Excess of issue price over par or stated value of the entity's capital stock and amounts received from other transactions involving the entity's stock or stockholders."
+       }
+      }
+     }
+    },
+    "us-gaap_AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue",
+     "crdr": "credit",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Stock-based compensation",
+        "documentation": "Amount of increase to additional paid-in capital (APIC) for recognition of cost for award under share-based payment arrangement."
+       }
+      }
+     }
+    },
+    "us-gaap_AdjustmentsToReconcileNetIncomeLossToCashProvidedByUsedInOperatingActivitiesAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AdjustmentsToReconcileNetIncomeLossToCashProvidedByUsedInOperatingActivitiesAbstract",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Adjustments to reconcile net earnings to net cash (used in) provided by operating activities:"
+       }
+      }
+     }
+    },
+    "us-gaap_AmortizationOfDebtDiscountPremium": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AmortizationOfDebtDiscountPremium",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInOperatingActivities",
+       "weight": 1.0,
+       "order": 3.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Amortization of bond premium",
+        "documentation": "Amount of noncash expense included in interest expense to amortize debt discount and premium associated with the related debt instruments. Excludes amortization of financing costs. Alternate captions include noncash interest expense."
+       }
+      }
+     }
+    },
+    "srt_AsiaMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/srt/2025",
+     "localname": "AsiaMember",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions-financial-information-by-geographic-region-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Asia [Member]",
+        "documentation": "Continent of Asia."
+       }
+      }
+     }
+    },
+    "us-gaap_Assets": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "Assets",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": null,
+       "weight": null,
+       "order": null,
+       "root": true
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_Assets",
+        "totalLabel": "Total assets",
+        "documentation": "Amount of asset recognized for present right to economic benefit."
+       }
+      }
+     }
+    },
+    "us-gaap_AssetsCurrent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AssetsCurrent",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_Assets",
+       "weight": 1.0,
+       "order": 4.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_AssetsCurrent",
+        "totalLabel": "Total current assets",
+        "documentation": "Amount of asset recognized for present right to economic benefit, classified as current."
+       }
+      }
+     }
+    },
+    "us-gaap_AssetsCurrentAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "AssetsCurrentAbstract",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Current assets"
+       }
+      }
+     }
+    },
+    "us-gaap_CashAndCashEquivalentsAtCarryingValue": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "CashAndCashEquivalentsAtCarryingValue",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_AssetsCurrent",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Cash and cash equivalents",
+        "documentation": "Amount of cash and cash equivalent. Cash includes, but is not limited to, currency on hand, demand deposit with financial institution, and account with general characteristic of demand deposit. Cash equivalent includes, but is not limited to, short-term, highly liquid investment that is both readily convertible to known amount of cash and so near maturity that it presents insignificant risk of change in value because of change in interest rate."
+       }
+      }
+     }
+    },
+    "us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+     "crdr": "debit",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+        "periodStartLabel": "Cash and cash equivalents, beginning of period",
+        "periodEndLabel": "Cash and cash equivalents, end of period",
+        "documentation": "Amount of cash and cash equivalent, and cash and cash equivalent restricted to withdrawal or usage; including, but not limited to, discontinued operation. Cash includes, but is not limited to, currency on hand, demand deposit with financial institution, and account with general characteristic of demand deposit. Cash equivalent includes, but is not limited to, short-term, highly liquid investment that is both readily convertible to known amount of cash and so near maturity that it presents insignificant risk of change in value because of change in interest rate."
+       }
+      }
+     }
+    },
+    "us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": null,
+       "weight": null,
+       "order": null,
+       "root": true
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+        "totalLabel": "Decrease in cash and cash equivalents:",
+        "documentation": "Amount of increase (decrease) in cash and cash equivalent, and cash and cash equivalent restricted to withdrawal or usage; including effect from exchange rate change and including, but not limited to, discontinued operation. Cash includes, but is not limited to, currency on hand, demand deposit with financial institution, and account with general characteristic of demand deposit. Cash equivalent includes, but is not limited to, short-term, highly liquid investment that is both readily convertible to known amount of cash and so near maturity that it presents insignificant risk of change in value because of change in interest rate."
+       }
+      }
+     }
+    },
+    "us-gaap_CommonStockDividendsPerShareCashPaid": {
+     "xbrltype": "perShareItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "CommonStockDividendsPerShareCashPaid",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity-parentheticals"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_CommonStockDividendsPerShareCashPaid",
+        "terseLabel": "Common Stock, Dividends, Per Share, Cash Paid (in dollars per share)",
+        "documentation": "Aggregate dividends paid during the period for each share of common stock outstanding."
+       }
+      }
+     }
+    },
+    "us-gaap_CommonStockMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "CommonStockMember",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Common Stock [Member]",
+        "documentation": "Stock that is subordinate to all other stock of the issuer."
+       }
+      }
+     }
+    },
+    "us-gaap_CommonStockValue": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "CommonStockValue",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "pke_StockoldersEquityIncludingTreasuryStock",
+       "weight": 1.0,
+       "order": 3.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Common stock",
+        "documentation": "Aggregate par or stated value of issued nonredeemable common stock (or common stock redeemable solely at the option of the issuer). This item includes treasury stock repurchased by the entity. Note: elements for number of nonredeemable common shares, par value and other disclosure concepts are in another section within stockholders' equity."
+       }
+      }
+     }
+    },
+    "us-gaap_ComprehensiveIncomeNetOfTax": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "ComprehensiveIncomeNetOfTax",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited": {
+       "parentTag": null,
+       "weight": null,
+       "order": null,
+       "root": true
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_ComprehensiveIncomeNetOfTax",
+        "totalLabel": "Total comprehensive earnings",
+        "documentation": "Amount after tax of increase (decrease) in equity from transactions and other events and circumstances from net income and other comprehensive income, attributable to parent entity. Excludes changes in equity resulting from investments by owners and distributions to owners."
+       }
+      }
+     }
+    },
+    "us-gaap_CostOfGoodsAndServicesSold": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "CostOfGoodsAndServicesSold",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited": {
+       "parentTag": "us-gaap_GrossProfit",
+       "weight": -1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Cost of sales",
+        "documentation": "The aggregate costs related to goods produced and sold and services rendered by an entity during the reporting period. This excludes costs incurred during the reporting period related to financial services rendered and other revenue generating activities."
+       }
+      }
+     }
+    },
+    "us-gaap_DeferredIncomeTaxExpenseBenefit": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "DeferredIncomeTaxExpenseBenefit",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInOperatingActivities",
+       "weight": 1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Deferred income taxes",
+        "documentation": "Amount of deferred income tax expense (benefit) pertaining to income (loss) from continuing operations."
+       }
+      }
+     }
+    },
+    "us-gaap_DeferredIncomeTaxLiabilitiesNet": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "DeferredIncomeTaxLiabilitiesNet",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_Liabilities",
+       "weight": 1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Deferred income taxes (Note 9)",
+        "documentation": "Amount, after deferred tax asset, of deferred tax liability attributable to taxable differences with jurisdictional netting."
+       }
+      }
+     }
+    },
+    "us-gaap_DepreciationDepletionAndAmortization": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "DepreciationDepletionAndAmortization",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInOperatingActivities",
+       "weight": 1.0,
+       "order": 8.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Depreciation and amortization",
+        "documentation": "The aggregate expense recognized in the current period that allocates the cost of tangible assets, intangible assets, or depleting assets to periods that benefit from use of the assets."
+       }
+      }
+     }
+    },
+    "us-gaap_DividendsCash": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "DividendsCash",
+     "crdr": "debit",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Cash dividends",
+        "negatedLabel": "Cash dividends",
+        "documentation": "Amount of paid and unpaid cash dividends declared for classes of stock, for example, but not limited to, common and preferred."
+       }
+      }
+     }
+    },
+    "us-gaap_EarningsPerShareBasic": {
+     "xbrltype": "perShareItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "EarningsPerShareBasic",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-basic-and-diluted-earnings-per-share-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Basic earnings per share (in dollars per share)",
+        "documentation": "The amount of net income (loss) for the period per each share of common stock or unit outstanding during the reporting period."
+       }
+      }
+     }
+    },
+    "us-gaap_EarningsPerShareBasicAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "EarningsPerShareBasicAbstract",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Basic:"
+       }
+      }
+     }
+    },
+    "us-gaap_EarningsPerShareDiluted": {
+     "xbrltype": "perShareItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "EarningsPerShareDiluted",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-basic-and-diluted-earnings-per-share-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Diluted earnings per share (in dollars per share)",
+        "documentation": "The amount of net income (loss) for the period available to each share of common stock or common unit outstanding during the reporting period and to each share or unit that would have been outstanding assuming the issuance of common shares or units for all dilutive potential common shares or units outstanding during the reporting period."
+       }
+      }
+     }
+    },
+    "us-gaap_EarningsPerShareDilutedAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "EarningsPerShareDilutedAbstract",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Diluted:"
+       }
+      }
+     }
+    },
+    "dei_EntityDomain": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://xbrl.sec.gov/dei/2025",
+     "localname": "EntityDomain",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited-parentheticals",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows",
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-document-and-entity-information",
+      "http://www.parkelectro.com/20251130/role/statement-note-1-condensed-consolidated-financial-statements",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions-financial-information-by-geographic-region-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-11-storm-damage-charge",
+      "http://www.parkelectro.com/20251130/role/statement-note-11-storm-damage-charge-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-12-contingencies",
+      "http://www.parkelectro.com/20251130/role/statement-note-12-contingencies-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-13-operating-segment-",
+      "http://www.parkelectro.com/20251130/role/statement-note-13-operating-segment-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-14-subsequent-event",
+      "http://www.parkelectro.com/20251130/role/statement-note-14-subsequent-event-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-2-fair-value-measurements",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-estimated-fair-value-of-securities-by-contractual-maturity-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-summary-of-availableforsale-securities-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-summary-of-unrealized-gains-and-losses-on-availableforsale-securities-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-4-inventories",
+      "http://www.parkelectro.com/20251130/role/statement-note-4-inventories-summary-of-inventories-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-4-inventories-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-future-minimum-lease-payments-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-schedule-of-rightofuse-assets-and-operating-lease-liabilities-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation-option-activity-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-basic-and-diluted-earnings-per-share-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-8-shareholders-equity",
+      "http://www.parkelectro.com/20251130/role/statement-note-8-shareholders-equity-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-9-income-taxes",
+      "http://www.parkelectro.com/20251130/role/statement-note-9-income-taxes-details-textual"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Entity [Domain]",
+        "documentation": "All the names of the entities being reported upon in a document. Any legal structure used to conduct activities or to hold assets. Some examples of such structures are corporations, partnerships, limited liability companies, grantor trusts, and other trusts. This item does not include business and geographical segments which are included in the geographical or business segments domains."
+       }
+      }
+     }
+    },
+    "us-gaap_EquityComponentDomain": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "EquityComponentDomain",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Equity Component [Domain]",
+        "documentation": "Components of equity are the parts of the total Equity balance including that which is allocated to common, preferred, treasury stock, retained earnings, etc."
+       }
+      }
+     }
+    },
+    "srt_EuropeMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/srt/2025",
+     "localname": "EuropeMember",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions-financial-information-by-geographic-region-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Europe [Member]",
+        "documentation": "Continent of Europe."
+       }
+      }
+     }
+    },
+    "pke_GainsOnMarketableSecuritiesMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://www.parkelectro.com/20251130",
+     "localname": "GainsOnMarketableSecuritiesMember",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Gains on Marketable Securities [Member]",
+        "documentation": "Gains on marketable securities."
+       }
+      }
+     }
+    },
+    "us-gaap_GrossProfit": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "GrossProfit",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited": {
+       "parentTag": "us-gaap_OperatingIncomeLoss",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_GrossProfit",
+        "totalLabel": "Gross profit",
+        "documentation": "Aggregate revenue less cost of goods and services sold or operating expenses directly attributable to the revenue generation activity."
+       }
+      }
+     }
+    },
+    "us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited": {
+       "parentTag": "us-gaap_NetIncomeLoss",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "totalLabel": "Earnings from operations before income taxes",
+        "documentation": "Amount of income (loss) from continuing operations, including income (loss) from equity method investments, before deduction of income tax expense (benefit), and income (loss) attributable to noncontrolling interest."
+       }
+      }
+     }
+    },
+    "us-gaap_IncomeStatementAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "IncomeStatementAbstract",
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Income Statement [Abstract]"
+       }
+      }
+     }
+    },
+    "us-gaap_IncomeTaxExpenseBenefit": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "IncomeTaxExpenseBenefit",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited": {
+       "parentTag": "us-gaap_NetIncomeLoss",
+       "weight": -1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-9-income-taxes-details-textual"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Income tax provision (Note 9)",
+        "terseLabel": "Income Tax Expense (Benefit)",
+        "documentation": "Amount of current income tax expense (benefit) and deferred income tax expense (benefit) pertaining to continuing operations."
+       }
+      }
+     }
+    },
+    "us-gaap_IncomeTaxesPaidNet": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "IncomeTaxesPaidNet",
+     "crdr": "credit",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Cash paid during the period for income taxes, net of refunds",
+        "documentation": "Amount, after refund, of cash paid to foreign, federal, state, and local jurisdictions as income tax."
+       }
+      }
+     }
+    },
+    "us-gaap_IncreaseDecreaseInOperatingCapital": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "IncreaseDecreaseInOperatingCapital",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInOperatingActivities",
+       "weight": -1.0,
+       "order": 6.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_IncreaseDecreaseInOperatingCapital",
+        "negatedLabel": "Changes in operating assets and liabilities",
+        "documentation": "Amount of increase (decrease) in asset and (increase) decrease in liability, used in operating activity in reconciling net income to reflect cash provided by (used in) operating activity when indirect cash flow method is applied."
+       }
+      }
+     }
+    },
+    "us-gaap_IntangibleAssetsNetIncludingGoodwill": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "IntangibleAssetsNetIncludingGoodwill",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_Assets",
+       "weight": 1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Goodwill and other intangible assets",
+        "documentation": "Amount, after impairment and amortization, of goodwill, indefinite-lived, and finite-lived intangible assets."
+       }
+      }
+     }
+    },
+    "us-gaap_InterestAndOtherIncome": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "InterestAndOtherIncome",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited": {
+       "parentTag": "us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+       "weight": 1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Interest and other income",
+        "documentation": "The amount of interest income and other income recognized during the period. Included in this element is interest derived from investments in debt securities, cash and cash equivalents, and other investments which reflect the time value of money or transactions in which the payments are for the use or forbearance of money and other income from ancillary business-related activities (that is, excluding major activities considered part of the normal operations of the business)."
+       }
+      }
+     }
+    },
+    "us-gaap_InventoryNet": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "InventoryNet",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_AssetsCurrent",
+       "weight": 1.0,
+       "order": 3.0
+      },
+      "http://www.parkelectro.com/20251130/role/statement-note-4-inventories-summary-of-inventories-details": {
+       "parentTag": null,
+       "weight": null,
+       "order": null,
+       "root": true
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-4-inventories-summary-of-inventories-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Inventories (Note 4)",
+        "totalLabel": "Inventory, Net",
+        "documentation": "Amount after valuation and LIFO reserves of inventory expected to be sold, or consumed within one year or operating cycle, if longer."
+       }
+      }
+     }
+    },
+    "dei_LegalEntityAxis": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://xbrl.sec.gov/dei/2025",
+     "localname": "LegalEntityAxis",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited-parentheticals",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows",
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-document-and-entity-information",
+      "http://www.parkelectro.com/20251130/role/statement-note-1-condensed-consolidated-financial-statements",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions-financial-information-by-geographic-region-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-11-storm-damage-charge",
+      "http://www.parkelectro.com/20251130/role/statement-note-11-storm-damage-charge-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-12-contingencies",
+      "http://www.parkelectro.com/20251130/role/statement-note-12-contingencies-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-13-operating-segment-",
+      "http://www.parkelectro.com/20251130/role/statement-note-13-operating-segment-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-14-subsequent-event",
+      "http://www.parkelectro.com/20251130/role/statement-note-14-subsequent-event-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-2-fair-value-measurements",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-estimated-fair-value-of-securities-by-contractual-maturity-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-summary-of-availableforsale-securities-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-summary-of-unrealized-gains-and-losses-on-availableforsale-securities-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-4-inventories",
+      "http://www.parkelectro.com/20251130/role/statement-note-4-inventories-summary-of-inventories-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-4-inventories-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-future-minimum-lease-payments-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-schedule-of-rightofuse-assets-and-operating-lease-liabilities-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation-option-activity-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-basic-and-diluted-earnings-per-share-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-8-shareholders-equity",
+      "http://www.parkelectro.com/20251130/role/statement-note-8-shareholders-equity-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-9-income-taxes",
+      "http://www.parkelectro.com/20251130/role/statement-note-9-income-taxes-details-textual"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Legal Entity [Axis]",
+        "documentation": "The set of legal entities associated with a report."
+       }
+      }
+     }
+    },
+    "us-gaap_Liabilities": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "Liabilities",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_LiabilitiesAndStockholdersEquity",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_Liabilities",
+        "totalLabel": "Total liabilities",
+        "documentation": "Amount of liability recognized for present obligation requiring transfer or otherwise providing economic benefit to others."
+       }
+      }
+     }
+    },
+    "us-gaap_LiabilitiesAndStockholdersEquity": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "LiabilitiesAndStockholdersEquity",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": null,
+       "weight": null,
+       "order": null,
+       "root": true
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_LiabilitiesAndStockholdersEquity",
+        "totalLabel": "Total liabilities and shareholders' equity",
+        "documentation": "Amount of liabilities and equity items, including the portion of equity attributable to noncontrolling interests, if any."
+       }
+      }
+     }
+    },
+    "us-gaap_LiabilitiesCurrent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "LiabilitiesCurrent",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_Liabilities",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_LiabilitiesCurrent",
+        "totalLabel": "Total current liabilities",
+        "documentation": "Total obligations incurred as part of normal operations that are expected to be paid during the following twelve months or within one business cycle, if longer."
+       }
+      }
+     }
+    },
+    "us-gaap_LiabilitiesCurrentAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "LiabilitiesCurrentAbstract",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Liabilities, Current [Abstract]"
+       }
+      }
+     }
+    },
+    "pke_LossesOnMarketableSecuritiesMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://www.parkelectro.com/20251130",
+     "localname": "LossesOnMarketableSecuritiesMember",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Losses on Marketable Securities [Member]",
+        "documentation": "Represents losses on marketable securities."
+       }
+      }
+     }
+    },
+    "us-gaap_MarketableSecuritiesCurrent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "MarketableSecuritiesCurrent",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_AssetsCurrent",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Marketable securities (Note 3)",
+        "documentation": "Amount of investment in marketable security, classified as current."
+       }
+      }
+     }
+    },
+    "us-gaap_MarketableSecuritiesRealizedGainLossExcludingOtherThanTemporaryImpairments": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "MarketableSecuritiesRealizedGainLossExcludingOtherThanTemporaryImpairments",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInOperatingActivities",
+       "weight": -1.0,
+       "order": 4.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Loss on sale of marketable securities",
+        "documentation": "Amount of realized gain (loss) on investment in marketable security."
+       }
+      }
+     }
+    },
+    "us-gaap_NetCashProvidedByUsedInFinancingActivities": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "NetCashProvidedByUsedInFinancingActivities",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+       "weight": 1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_NetCashProvidedByUsedInFinancingActivities",
+        "totalLabel": "Net cash used in financing activities",
+        "documentation": "Amount of cash inflow (outflow) from financing activity, including, but not limited to, discontinued operation. Financing activity includes, but is not limited to, obtaining resource from owner and providing return on, and return of, their investment; borrowing money and repaying amount borrowed, or settling obligation; and obtaining and paying for other resource obtained from creditor on long-term credit."
+       }
+      }
+     }
+    },
+    "us-gaap_NetCashProvidedByUsedInFinancingActivitiesAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "NetCashProvidedByUsedInFinancingActivitiesAbstract",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Cash flows from financing activities:"
+       }
+      }
+     }
+    },
+    "us-gaap_NetCashProvidedByUsedInInvestingActivities": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "NetCashProvidedByUsedInInvestingActivities",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_NetCashProvidedByUsedInInvestingActivities",
+        "totalLabel": "Net cash provided by investing activities",
+        "documentation": "Amount of cash inflow (outflow) from investing activity, including, but not limited to, discontinued operation. Investing activity includes, but is not limited to, making and collecting loan, acquiring and disposing of debt and equity instruments, property, plant, and equipment, and other productive assets."
+       }
+      }
+     }
+    },
+    "us-gaap_NetCashProvidedByUsedInInvestingActivitiesAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "NetCashProvidedByUsedInInvestingActivitiesAbstract",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Cash flows from investing activities:"
+       }
+      }
+     }
+    },
+    "us-gaap_NetCashProvidedByUsedInOperatingActivities": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "NetCashProvidedByUsedInOperatingActivities",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_NetCashProvidedByUsedInOperatingActivities",
+        "totalLabel": "Net cash provided by (used in) operating activities",
+        "documentation": "Amount of cash inflow (outflow) from operating activity, including, but not limited to, discontinued operation. Operating activity includes, but is not limited to, transaction, adjustment, and change in value not defined as investing or financing activity."
+       }
+      }
+     }
+    },
+    "us-gaap_NetCashProvidedByUsedInOperatingActivitiesAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "NetCashProvidedByUsedInOperatingActivitiesAbstract",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Cash flows from operating activities:"
+       }
+      }
+     }
+    },
+    "us-gaap_NetIncomeLoss": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "NetIncomeLoss",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited": {
+       "parentTag": "us-gaap_ComprehensiveIncomeNetOfTax",
+       "weight": 1.0,
+       "order": 1.0
+      },
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInOperatingActivities",
+       "weight": 1.0,
+       "order": 5.0
+      },
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited": {
+       "parentTag": null,
+       "weight": null,
+       "order": null,
+       "root": true
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity",
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows",
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-basic-and-diluted-earnings-per-share-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "verboseLabel": "Net earnings",
+        "label": "Net earnings",
+        "totalLabel": "Net earnings",
+        "terseLabel": "Net earnings",
+        "documentation": "The portion of profit or loss for the period, net of income taxes, which is attributable to the parent."
+       }
+      }
+     }
+    },
+    "pke_NoncashStormDamageCharge": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://www.parkelectro.com/20251130",
+     "localname": "NoncashStormDamageCharge",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInOperatingActivities",
+       "weight": 1.0,
+       "order": 7.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "pke_NoncashStormDamageCharge",
+        "terseLabel": "Non-cash storm damage charge",
+        "documentation": "The non-cash charge related to storm damage."
+       }
+      }
+     }
+    },
+    "srt_NorthAmericaMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/srt/2025",
+     "localname": "NorthAmericaMember",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions-financial-information-by-geographic-region-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "North America [Member]",
+        "documentation": "Continent of North America."
+       }
+      }
+     }
+    },
+    "us-gaap_OperatingIncomeLoss": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "OperatingIncomeLoss",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited": {
+       "parentTag": "us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_OperatingIncomeLoss",
+        "totalLabel": "Earnings from operations",
+        "documentation": "The net result for the period of deducting operating expenses from operating revenues."
+       }
+      }
+     }
+    },
+    "us-gaap_OperatingLeaseLiabilityCurrent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "OperatingLeaseLiabilityCurrent",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-schedule-of-rightofuse-assets-and-operating-lease-liabilities-details": {
+       "parentTag": "us-gaap_OperatingLeaseLiability",
+       "weight": 1.0,
+       "order": 0.0
+      },
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_LiabilitiesCurrent",
+       "weight": 1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-schedule-of-rightofuse-assets-and-operating-lease-liabilities-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Operating lease liability (Note 5)",
+        "terseLabel": "Operating lease liabilities",
+        "documentation": "Present value of lessee's discounted obligation for lease payments from operating lease, classified as current."
+       }
+      }
+     }
+    },
+    "us-gaap_OperatingLeaseLiabilityNoncurrent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "OperatingLeaseLiabilityNoncurrent",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_Liabilities",
+       "weight": 1.0,
+       "order": 1.0
+      },
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-schedule-of-rightofuse-assets-and-operating-lease-liabilities-details": {
+       "parentTag": "us-gaap_OperatingLeaseLiability",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-schedule-of-rightofuse-assets-and-operating-lease-liabilities-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Long-term operating lease liability (Note 5)",
+        "terseLabel": "Long-term operating lease liabilities",
+        "documentation": "Present value of lessee's discounted obligation for lease payments from operating lease, classified as noncurrent."
+       }
+      }
+     }
+    },
+    "us-gaap_OperatingLeaseRightOfUseAsset": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "OperatingLeaseRightOfUseAsset",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_Assets",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-schedule-of-rightofuse-assets-and-operating-lease-liabilities-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Operating right-of-use assets (Note 5)",
+        "terseLabel": "Operating right-of-use assets",
+        "documentation": "Amount of lessee's right to use underlying asset under operating lease."
+       }
+      }
+     }
+    },
+    "us-gaap_OtherAssetsNoncurrent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "OtherAssetsNoncurrent",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_Assets",
+       "weight": 1.0,
+       "order": 3.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Other assets",
+        "documentation": "Amount of noncurrent assets classified as other."
+       }
+      }
+     }
+    },
+    "us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited": {
+       "parentTag": "us-gaap_ComprehensiveIncomeNetOfTax",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent",
+        "totalLabel": "Other comprehensive earnings",
+        "documentation": "Amount after tax of other comprehensive income (loss) attributable to parent entity."
+       }
+      }
+     }
+    },
+    "us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParentAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParentAbstract",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Other comprehensive earnings, net of tax:"
+       }
+      }
+     }
+    },
+    "us-gaap_OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIForSaleOfSecuritiesNetOfTax": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIForSaleOfSecuritiesNetOfTax",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited": {
+       "parentTag": "us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent",
+       "weight": -1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Less: reclassification adjustment for losses included in net earnings",
+        "documentation": "Amount after tax of reclassification adjustment from accumulated other comprehensive income for unrealized gain (loss) realized upon the sale of available-for-sale securities."
+       }
+      }
+     }
+    },
+    "us-gaap_OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited": {
+       "parentTag": "us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity",
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Unrealized loss on marketable securities, net of tax",
+        "terseLabel": "Unrealized holding gains arising during the period",
+        "documentation": "Amount, after tax and before adjustment, of unrealized holding gain (loss) on investment in debt security measured at fair value with change in fair value recognized in other comprehensive income (available-for-sale). Excludes unrealized gain (loss) on investment in debt security measured at amortized cost (held-to-maturity) from transfer to available-for-sale."
+       }
+      }
+     }
+    },
+    "us-gaap_OtherLiabilitiesNoncurrent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "OtherLiabilitiesNoncurrent",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_Liabilities",
+       "weight": 1.0,
+       "order": 3.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Other liabilities",
+        "documentation": "Amount of liabilities classified as other, due after one year or the normal operating cycle, if longer."
+       }
+      }
+     }
+    },
+    "us-gaap_PaymentsForRepurchaseOfCommonStock": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "PaymentsForRepurchaseOfCommonStock",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInFinancingActivities",
+       "weight": -1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_PaymentsForRepurchaseOfCommonStock",
+        "negatedLabel": "Purchase of treasury stock",
+        "documentation": "The cash outflow to reacquire common stock during the period."
+       }
+      }
+     }
+    },
+    "us-gaap_PaymentsOfDividendsCommonStock": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "PaymentsOfDividendsCommonStock",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInFinancingActivities",
+       "weight": -1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_PaymentsOfDividendsCommonStock",
+        "negatedLabel": "Dividends paid",
+        "documentation": "Amount of cash outflow in the form of ordinary dividends to common shareholders of the parent entity."
+       }
+      }
+     }
+    },
+    "us-gaap_PaymentsToAcquireMarketableSecurities": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "PaymentsToAcquireMarketableSecurities",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInInvestingActivities",
+       "weight": -1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_PaymentsToAcquireMarketableSecurities",
+        "negatedLabel": "Purchases of marketable securities",
+        "documentation": "Amount of cash outflow for purchase of marketable security."
+       }
+      }
+     }
+    },
+    "us-gaap_PaymentsToAcquirePropertyPlantAndEquipment": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "PaymentsToAcquirePropertyPlantAndEquipment",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInInvestingActivities",
+       "weight": -1.0,
+       "order": 2.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_PaymentsToAcquirePropertyPlantAndEquipment",
+        "negatedLabel": "Purchase of property, plant and equipment",
+        "documentation": "The cash outflow associated with the acquisition of long-lived, physical assets that are used in the normal conduct of business to produce goods and services and not intended for resale; includes cash outflows to pay for construction of self-constructed assets."
+       }
+      }
+     }
+    },
+    "us-gaap_PrepaidExpenseAndOtherAssetsCurrent": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "PrepaidExpenseAndOtherAssetsCurrent",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_AssetsCurrent",
+       "weight": 1.0,
+       "order": 4.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Prepaid expenses and other current assets",
+        "documentation": "Amount of asset related to consideration paid in advance for costs that provide economic benefits in future periods, and amount of other assets that are expected to be realized or consumed within one year or the normal operating cycle, if longer."
+       }
+      }
+     }
+    },
+    "us-gaap_ProceedsFromSaleAndMaturityOfMarketableSecurities": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "ProceedsFromSaleAndMaturityOfMarketableSecurities",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInInvestingActivities",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Proceeds from sales and maturities of marketable securities",
+        "documentation": "The cash inflow associated with the aggregate amount received by the entity through sale or maturity of marketable securities (held-to-maturity or available-for-sale) during the period."
+       }
+      }
+     }
+    },
+    "us-gaap_ProceedsFromStockOptionsExercised": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "ProceedsFromStockOptionsExercised",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInFinancingActivities",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Proceeds from exercise of stock options",
+        "documentation": "Amount of cash inflow from exercise of option under share-based payment arrangement."
+       }
+      }
+     }
+    },
+    "us-gaap_PropertyPlantAndEquipmentNet": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "PropertyPlantAndEquipmentNet",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_Assets",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Property, plant and equipment, net",
+        "documentation": "Amount after accumulated depreciation, depletion and amortization of physical assets used in the normal conduct of business to produce goods and services and not intended for resale. Examples include, but are not limited to, land, buildings, machinery and equipment, office equipment, and furniture and fixtures."
+       }
+      }
+     }
+    },
+    "us-gaap_ProvisionForDoubtfulAccounts": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "ProvisionForDoubtfulAccounts",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInOperatingActivities",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Provision for credit losses",
+        "documentation": "Amount of expense (reversal of expense) for expected credit loss on accounts receivable."
+       }
+      }
+     }
+    },
+    "us-gaap_RetainedEarningsAccumulatedDeficit": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "RetainedEarningsAccumulatedDeficit",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "pke_StockoldersEquityIncludingTreasuryStock",
+       "weight": 1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Accumulated deficit",
+        "documentation": "Amount of accumulated undistributed earnings (deficit)."
+       }
+      }
+     }
+    },
+    "us-gaap_RetainedEarningsMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "RetainedEarningsMember",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Retained Earnings [Member]",
+        "documentation": "Accumulated undistributed earnings (deficit)."
+       }
+      }
+     }
+    },
+    "us-gaap_RevenueFromContractWithCustomerIncludingAssessedTax": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "RevenueFromContractWithCustomerIncludingAssessedTax",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited": {
+       "parentTag": "us-gaap_GrossProfit",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions-financial-information-by-geographic-region-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "verboseLabel": "Sales",
+        "label": "Net sales",
+        "documentation": "Amount, including tax collected from customer, of revenue from satisfaction of performance obligation by transferring promised good or service to customer. Tax collected from customer is tax assessed by governmental authority that is both imposed on and concurrent with specific revenue-producing transaction, including, but not limited to, sales, use, value-added and excise."
+       }
+      }
+     }
+    },
+    "srt_ScenarioUnspecifiedDomain": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/srt/2025",
+     "localname": "ScenarioUnspecifiedDomain",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Scenario [Domain]",
+        "documentation": "Scenario reported, distinguishing information from actual fact. Includes, but is not limited to, pro forma and forecast. Excludes actual facts."
+       }
+      }
+     }
+    },
+    "us-gaap_SellingGeneralAndAdministrativeExpense": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "SellingGeneralAndAdministrativeExpense",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited": {
+       "parentTag": "us-gaap_OperatingIncomeLoss",
+       "weight": -1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Selling, general and administrative expenses",
+        "documentation": "The aggregate total costs related to selling a firm's product and services, as well as all other general and administrative expenses. Direct selling expenses (for example, credit, warranty, and advertising) are expenses that can be directly linked to the sale of specific products. Indirect selling expenses are expenses that cannot be directly linked to the sale of specific products, for example telephone expenses, Internet, and postal charges. General and administrative expenses include salaries of non-sales personnel, rent, utilities, communication, etc."
+       }
+      }
+     }
+    },
+    "us-gaap_ShareBasedCompensation": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "ShareBasedCompensation",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows": {
+       "parentTag": "us-gaap_NetCashProvidedByUsedInOperatingActivities",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_ShareBasedCompensation",
+        "terseLabel": "Stock-based compensation",
+        "documentation": "Amount of noncash expense for share-based payment arrangement."
+       }
+      }
+     }
+    },
+    "us-gaap_SharesOutstanding": {
+     "xbrltype": "sharesItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "SharesOutstanding",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_SharesOutstanding",
+        "periodStartLabel": "Balance (in shares)",
+        "periodEndLabel": "Balance (in shares)",
+        "documentation": "Number of shares issued which are neither cancelled nor held in the treasury."
+       }
+      }
+     }
+    },
+    "us-gaap_StatementEquityComponentsAxis": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "StatementEquityComponentsAxis",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Equity Components [Axis]",
+        "documentation": "Information by component of equity."
+       }
+      }
+     }
+    },
+    "srt_StatementGeographicalAxis": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/srt/2025",
+     "localname": "StatementGeographicalAxis",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions-financial-information-by-geographic-region-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Geographical [Axis]",
+        "documentation": "Information by geographical components."
+       }
+      }
+     }
+    },
+    "us-gaap_StatementLineItems": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "StatementLineItems",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited-parentheticals",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity-parentheticals",
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows",
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-1-condensed-consolidated-financial-statements",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions-financial-information-by-geographic-region-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-10-geographic-regions-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-11-storm-damage-charge",
+      "http://www.parkelectro.com/20251130/role/statement-note-11-storm-damage-charge-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-12-contingencies",
+      "http://www.parkelectro.com/20251130/role/statement-note-12-contingencies-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-13-operating-segment-",
+      "http://www.parkelectro.com/20251130/role/statement-note-13-operating-segment-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-14-subsequent-event",
+      "http://www.parkelectro.com/20251130/role/statement-note-14-subsequent-event-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-2-fair-value-measurements",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-estimated-fair-value-of-securities-by-contractual-maturity-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-summary-of-availableforsale-securities-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-summary-of-unrealized-gains-and-losses-on-availableforsale-securities-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-3-marketable-securities-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-4-inventories",
+      "http://www.parkelectro.com/20251130/role/statement-note-4-inventories-summary-of-inventories-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-4-inventories-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-future-minimum-lease-payments-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-schedule-of-rightofuse-assets-and-operating-lease-liabilities-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-5-leases-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation-option-activity-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-basic-and-diluted-earnings-per-share-details",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-tables",
+      "http://www.parkelectro.com/20251130/role/statement-note-8-shareholders-equity",
+      "http://www.parkelectro.com/20251130/role/statement-note-8-shareholders-equity-details-textual",
+      "http://www.parkelectro.com/20251130/role/statement-note-9-income-taxes",
+      "http://www.parkelectro.com/20251130/role/statement-note-9-income-taxes-details-textual"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Statement [Line Items]",
+        "documentation": "Line items represent financial concepts included in a table. These concepts are used to disclose reportable information associated with domain members defined in one or many axes to the table."
+       }
+      }
+     }
+    },
+    "us-gaap_StatementOfCashFlowsAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "StatementOfCashFlowsAbstract",
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Statement of Cash Flows [Abstract]"
+       }
+      }
+     }
+    },
+    "us-gaap_StatementOfFinancialPositionAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "StatementOfFinancialPositionAbstract",
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Statement of Financial Position [Abstract]"
+       }
+      }
+     }
+    },
+    "us-gaap_StatementOfIncomeAndComprehensiveIncomeAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "StatementOfIncomeAndComprehensiveIncomeAbstract",
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Statement of Comprehensive Income [Abstract]"
+       }
+      }
+     }
+    },
+    "us-gaap_StatementOfStockholdersEquityAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "StatementOfStockholdersEquityAbstract",
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Statement of Stockholders' Equity [Abstract]"
+       }
+      }
+     }
+    },
+    "srt_StatementScenarioAxis": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/srt/2025",
+     "localname": "StatementScenarioAxis",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Scenario [Axis]",
+        "documentation": "Information by scenario reported, distinguishing information from actual fact. Includes, but is not limited to, pro forma and forecast. Excludes actual facts."
+       }
+      }
+     }
+    },
+    "us-gaap_StatementTable": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "StatementTable",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited-parentheticals",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity-parentheticals",
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows",
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-comprehensive-earnings-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Statement [Table]",
+        "documentation": "Presentation of information about comprehensive income, income, other comprehensive income, financial position, cash flows, and shareholders' equity."
+       }
+      }
+     }
+    },
+    "us-gaap_StockIssuedDuringPeriodSharesStockOptionsExercised": {
+     "xbrltype": "sharesItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "StockIssuedDuringPeriodSharesStockOptionsExercised",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity",
+      "http://www.parkelectro.com/20251130/role/statement-note-6-stockbased-compensation-option-activity-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Stock options exercised (in shares)",
+        "negatedLabel": "Stock options exercised (in shares)",
+        "documentation": "Number of share options (or share units) exercised during the current period."
+       }
+      }
+     }
+    },
+    "us-gaap_StockIssuedDuringPeriodValueStockOptionsExercised": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "StockIssuedDuringPeriodValueStockOptionsExercised",
+     "crdr": "credit",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Stock options exercised",
+        "documentation": "Value of stock issued as a result of the exercise of stock options."
+       }
+      }
+     }
+    },
+    "us-gaap_StockholdersEquity": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "StockholdersEquity",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_LiabilitiesAndStockholdersEquity",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_StockholdersEquity",
+        "totalLabel": "Total shareholders' equity",
+        "periodStartLabel": "Balance",
+        "periodEndLabel": "Balance",
+        "documentation": "Amount of equity (deficit) attributable to parent. Excludes temporary equity and equity attributable to noncontrolling interest."
+       }
+      }
+     }
+    },
+    "us-gaap_StockholdersEquityAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "StockholdersEquityAbstract",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Shareholders' equity (Note 8)"
+       }
+      }
+     }
+    },
+    "pke_StockoldersEquityIncludingTreasuryStock": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://www.parkelectro.com/20251130",
+     "localname": "StockoldersEquityIncludingTreasuryStock",
+     "crdr": "credit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_StockholdersEquity",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "pke_StockoldersEquityIncludingTreasuryStock",
+        "totalLabel": "Stockholders' Equity, Including Treasury Stock",
+        "documentation": "Total of all stockholders' equity (deficit), including treasury stock."
+       }
+      }
+     }
+    },
+    "pke_StormDamageCharges": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://www.parkelectro.com/20251130",
+     "localname": "StormDamageCharges",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited": {
+       "parentTag": "us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+       "weight": -1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-11-storm-damage-charge-details-textual"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "pke_StormDamageCharges",
+        "negatedLabel": "Storm damage charge (Note 11)",
+        "terseLabel": "Storm Damage Charges",
+        "documentation": "Charges related to storm damages during the period."
+       }
+      }
+     }
+    },
+    "us-gaap_SupplementalCashFlowElementsAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "SupplementalCashFlowElementsAbstract",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Supplemental cash flow information:"
+       }
+      }
+     }
+    },
+    "us-gaap_SupplementalCashFlowInformationAbstract": {
+     "xbrltype": "stringItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "SupplementalCashFlowInformationAbstract",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-consolidated-statements-of-cash-flows"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Supplemental disclosure of non-cash activities:"
+       }
+      }
+     }
+    },
+    "us-gaap_TreasuryStockCommonMember": {
+     "xbrltype": "domainItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "TreasuryStockCommonMember",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Treasury Stock, Common [Member]",
+        "documentation": "Previously issued common shares repurchased by the issuing entity and held in treasury."
+       }
+      }
+     }
+    },
+    "us-gaap_TreasuryStockCommonShares": {
+     "xbrltype": "sharesItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "TreasuryStockCommonShares",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_TreasuryStockCommonShares",
+        "periodStartLabel": "Balance (in shares)",
+        "periodEndLabel": "Balance (in shares)",
+        "documentation": "Number of previously issued common shares repurchased by the issuing entity and held in treasury."
+       }
+      }
+     }
+    },
+    "us-gaap_TreasuryStockSharesAcquired": {
+     "xbrltype": "sharesItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "TreasuryStockSharesAcquired",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Repurchase of treasury shares (in shares)",
+        "documentation": "Number of shares that have been repurchased during the period and are being held in treasury."
+       }
+      }
+     }
+    },
+    "us-gaap_TreasuryStockValue": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "TreasuryStockValue",
+     "crdr": "debit",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited": {
+       "parentTag": "us-gaap_StockholdersEquity",
+       "weight": -1.0,
+       "order": 1.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-balance-sheets-current-period-unaudited"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "us-gaap_TreasuryStockValue",
+        "negatedLabel": "Less treasury stock, at cost",
+        "documentation": "The amount allocated to treasury stock. Treasury stock is common and preferred shares of an entity that were issued, repurchased by the entity, and are held in its treasury."
+       }
+      }
+     }
+    },
+    "us-gaap_TreasuryStockValueAcquiredCostMethod": {
+     "xbrltype": "monetaryItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "TreasuryStockValueAcquiredCostMethod",
+     "crdr": "debit",
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Repurchase of treasury shares",
+        "negatedLabel": "Repurchase of treasury shares",
+        "negatedTerseLabel": "Repurchase of treasury shares",
+        "documentation": "Equity impact of the cost of common and preferred stock that were repurchased during the period. Recorded using the cost method."
+       }
+      }
+     }
+    },
+    "us-gaap_WeightedAverageNumberOfDilutedSharesOutstanding": {
+     "xbrltype": "sharesItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "WeightedAverageNumberOfDilutedSharesOutstanding",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-basic-and-diluted-earnings-per-share-details": {
+       "parentTag": null,
+       "weight": null,
+       "order": null,
+       "root": true
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-basic-and-diluted-earnings-per-share-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Diluted weighted average shares (in shares)",
+        "totalLabel": "Weighted average shares outstanding for diluted EPS (in shares)",
+        "documentation": "The average number of shares or units issued and outstanding that are used in calculating diluted EPS or earnings per unit (EPU), determined based on the timing of issuance of shares or units in the period."
+       }
+      }
+     }
+    },
+    "us-gaap_WeightedAverageNumberOfSharesOutstandingBasic": {
+     "xbrltype": "sharesItemType",
+     "nsuri": "http://fasb.org/us-gaap/2025",
+     "localname": "WeightedAverageNumberOfSharesOutstandingBasic",
+     "calculation": {
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-basic-and-diluted-earnings-per-share-details": {
+       "parentTag": "us-gaap_WeightedAverageNumberOfDilutedSharesOutstanding",
+       "weight": 1.0,
+       "order": 0.0
+      }
+     },
+     "presentation": [
+      "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-operations-unaudited",
+      "http://www.parkelectro.com/20251130/role/statement-note-7-earnings-per-share-basic-and-diluted-earnings-per-share-details"
+     ],
+     "lang": {
+      "en-us": {
+       "role": {
+        "label": "Basic weighted average shares (in shares)",
+        "documentation": "Number of [basic] shares or units, after adjustment for contingently issuable shares or units and other shares or units not deemed outstanding, determined by relating the portion of time within a reporting period that common shares or units have been outstanding to the total time in that period."
+       }
+      }
+     }
+    }
+   },
+   "report": {
+    "R6": {
+     "role": "http://www.parkelectro.com/20251130/role/statement-condensed-consolidated-statements-of-shareholders-equity",
+     "longName": "005 - Statement - Condensed Consolidated Statements of Shareholders' Equity",
+     "shortName": "Condensed Consolidated Statements of Shareholders' Equity",
+     "isDefault": "false",
+     "groupType": "statement",
+     "subGroupType": "",
+     "menuCat": "Statements",
+     "order": "6",
+     "firstAnchor": {
+      "contextRef": "i_2024-03-03_StatementEquityComponentsAxis-CommonStockMember",
+      "name": "us-gaap:SharesOutstanding",
+      "unitRef": "Share",
+      "xsiNil": "false",
+      "lang": null,
+      "decimals": "INF",
+      "ancestors": [
+       "b",
+       "td",
+       "tr",
+       "tbody",
+       "table",
+       "div",
+       "body",
+       "html"
+      ],
+      "reportCount": 1,
+      "baseRef": "pke20251130_10q.htm",
+      "first": true
+     },
+     "uniqueAnchor": {
+      "contextRef": "d_2024-03-04_2024-06-02_StatementEquityComponentsAxis-CommonStockMember",
+      "name": "us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax",
+      "unitRef": "USD",
+      "xsiNil": "false",
+      "lang": null,
+      "decimals": "-3",
+      "ancestors": [
+       "td",
+       "tr",
+       "tbody",
+       "table",
+       "div",
+       "body",
+       "html"
+      ],
+      "reportCount": 1,
+      "baseRef": "pke20251130_10q.htm",
+      "unique": true
+     }
+    }
+   }
+  }
+ }
+}

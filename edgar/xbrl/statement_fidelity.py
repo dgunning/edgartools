@@ -46,7 +46,11 @@ counted over every data row). A library row is identified the same way from
 its concept and dimensions. A page row is aligned only when the facts check
 matched at least one of its cells to a fact, so its context is established
 by a fact and not by its position; a row that is not aligned keeps its
-occurrence, so the rows after it are not renumbered. Rows on a
+occurrence, so the rows after it are not renumbered. A page row beyond the
+library's rows of its concept is ``repeat_arc_collapsed``, not
+``row_dropped``, when the role files more arcs from one parent to the concept
+than the library's tree references (``_collapsed_arcs``): the library
+presents the concept once there by design (GH #825). Rows on a
 co-registrant's own statement (``XBRL._coregistrant_member``) are read as
 the library shows them, with the member's facts in plain rows.
 
@@ -195,6 +199,9 @@ KINDS: Dict[str, Tuple[str, str, str]] = {
     'less_precise_duplicate': (PRESENTATION, 'cell',
                                "the page prints a less precise duplicate fact; the library shows another "
                                "fact filed for the same context"),
+    'repeat_arc_collapsed': (PRESENTATION, 'row',
+                             "the page repeats a concept's row through another presentation arc from the same "
+                             "parent; the library presents the concept once there (GH #825)"),
     'row_out_of_order': (PRESENTATION, 'row', "the library row is not in the page's relative order"),
     'extra_row_in_role': (PRESENTATION, 'row',
                           "a library row the page does not show, in a context the role's presentation includes"),
@@ -422,8 +429,10 @@ class _Surface:
     """One library presentation of a statement: rows with identity, values by period key."""
 
     def __init__(self, kind: str, statement, names: vv._Names, tree_ids: FrozenSet[str],
-                 period_filter: Optional[str] = None):
+                 period_filter: Optional[str] = None, typed_values: Optional[Dict[str, set]] = None):
         self.kind = kind
+        #: typed axis -> the values the filing's contexts give it (``_typed_as_filed``)
+        self.typed_values = typed_values or {}
         self.rows: List[dict] = []
         self.keys: List[str] = []       # rendered: the header's period keys
         self.columns: List[str] = []    # dataframe: period columns
@@ -471,7 +480,7 @@ class _Surface:
         self.keys = keys
         for row, values, text in library_rows:
             metadata = row.metadata or {}
-            dims, in_role = _library_dims(names, tree_ids, metadata.get('dimension_metadata'))
+            dims, in_role = _library_dims(names, tree_ids, metadata.get('dimension_metadata'), self.typed_values)
             self.rows.append(dict(concept=vv._normalize_concept_id(metadata.get('concept') or ''), dims=dims,
                                   in_role=in_role, label=row.label, abstract=bool(row.is_abstract),
                                   dimension=bool(row.is_dimension), values=values, text=text,
@@ -489,7 +498,8 @@ class _Surface:
             if record.get('dimension'):
                 axis, member = record.get('dimension_axis'), record.get('dimension_member')
                 if axis and len(_AXIS_IN_LABEL.findall(record.get('dimension_label') or '')) <= 1:
-                    dims, in_role = _library_dims(names, tree_ids, [{'dimension': axis, 'member': member}])
+                    dims, in_role = _library_dims(names, tree_ids, [{'dimension': axis, 'member': member}],
+                                                  self.typed_values)
                 else:
                     dims, in_role = None, None
             self.rows.append(dict(concept=vv._normalize_concept_id(record.get('concept') or ''), dims=dims,
@@ -498,12 +508,14 @@ class _Surface:
                                   values={c: record.get(c) for c in self.columns}, text={}, units={}))
 
 
-def _library_dims(names: vv._Names, tree_ids: FrozenSet[str], dimension_metadata
-                  ) -> Tuple[Optional[FrozenSet], Optional[bool]]:
+def _library_dims(names: vv._Names, tree_ids: FrozenSet[str], dimension_metadata,
+                  typed_values: Optional[Dict[str, set]] = None) -> Tuple[Optional[FrozenSet], Optional[bool]]:
     """A library row's dimensions as the facts check names them, and whether the role presents them.
 
     A context is in the role when the role's presentation tree has every
-    axis and every explicit member as a node.
+    axis and every explicit member as a node. ``typed_values`` (typed axis ->
+    the filing's values for it) recovers a typed value the library rewrote
+    (``_typed_as_filed``).
     """
     if not dimension_metadata:
         return frozenset(), True
@@ -516,12 +528,33 @@ def _library_dims(names: vv._Names, tree_ids: FrozenSet[str], dimension_metadata
             return None, None
         axis_id = axis.replace(':', '_', 1)
         typed = axis in names.typed
-        member_qname = member if typed or ':' in member else vv._normalize_concept_id(member)
+        if typed:
+            member_qname = _typed_as_filed((typed_values or {}).get(names.axis_name(axis), ()), member)
+        else:
+            member_qname = member if ':' in member else vv._normalize_concept_id(member)
         dims[axis] = member_qname
         member_id = member_qname.replace(':', '_', 1)
         if axis_id not in tree_ids or (not typed and member_id not in tree_ids):
             in_role = False
     return names.context_dims(dims), in_role
+
+
+def _typed_as_filed(filed_values, member: str) -> str:
+    """A typed member as the filing's contexts give it.
+
+    The library names a typed value that is a QName as it keys concepts,
+    ``us-gaap:CostOfRevenue`` as ``us-gaap_CostOfRevenue`` (GH #1761: a
+    QName-domain typed axis names concepts), and keeps any other typed value
+    as filed. The filed value is the one of the axis's values that the
+    library's rewrite gives ``member``; it is looked up, never guessed back,
+    since ``Series_A`` is a typed value of its own.
+    """
+    from edgar.xbrl.xbrl import _QNAME
+    stripped = vv._typed_value(member)
+    if stripped in filed_values:
+        return member
+    rewritten = [value for value in filed_values if _QNAME.match(value) and value.replace(':', '_') == stripped]
+    return rewritten[0] if len(rewritten) == 1 else member
 
 
 def _typed_statements(xbrl) -> Tuple[Dict[str, Tuple[str, Any]], List[Tuple[str, str]], List[Tuple[str, str]]]:
@@ -617,15 +650,17 @@ def _compare_page(out: StatementFidelityResults, check: SimpleNamespace, xbrl, t
     tree_ids = frozenset(tree.all_nodes) if tree is not None else frozenset()
     ctx = SimpleNamespace(out=out, check=check, xbrl=xbrl, vr=vr, cr=cr, page=page, role=role,
                           statement=statement, tree_ids=tree_ids, names=check.names,
-                          coregistrant=xbrl._coregistrant_member(role))
+                          coregistrant=xbrl._coregistrant_member(role), collapsed=_collapsed_arcs(tree))
     ctx.unaligned_keys = set()
     # A statement of equity is compared cell by cell: its page has members as columns and periods
     # as row blocks, the library's statement periods as columns (edgartools-auvk1.22).
     page_rows = ([{'i': r.row_index, 'kind': 'D'} for r in cells] if equity else _page_rows(ctx, cells))
-    surfaces = {kind: _Surface(kind, statement, check.names, tree_ids) for kind in SURFACES}
+    typed_values = check.index.typed_values
+    surfaces = {kind: _Surface(kind, statement, check.names, tree_ids, typed_values=typed_values)
+                for kind in SURFACES}
     ctx.default_rendered = surfaces['rendered']
     ctx.requested = {}
-    role_frame = (_Surface('dataframe', role_statement, check.names, tree_ids)
+    role_frame = (_Surface('dataframe', role_statement, check.names, tree_ids, typed_values=typed_values)
                   if getter and role_statement is not None else None)
     if role_frame is not None and role_frame.error:
         # The typed getter's statement is the one compared; the role's own is read only for
@@ -656,6 +691,35 @@ def _compare_page(out: StatementFidelityResults, check: SimpleNamespace, xbrl, t
         aligned = _compare_rows(ctx, surface_name, surface, page_rows)
         _compare_cells(ctx, surface_name, surface, aligned, cells, role_frame, seen_values)
     _emit_surface_disagreements(out, page, role, seen_values)
+
+
+def _collapsed_arcs(tree) -> Counter:
+    """Per concept, the role's filed arcs that the library's presentation tree does not reference.
+
+    A filer can point two arcs from one parent at one concept with different
+    label roles (Park Aerospace's equity page prints "Net earnings" twice in
+    each quarter; Clearwater Paper's balance sheet prints net PP&E twice). The
+    SEC page shows a row per arc; the library keeps one (GH #825). The count is
+    read from the library's own tree: arcs filed (``relationships``) less the
+    parent node's references to the concept (``children``).
+    """
+    collapsed: Counter = Counter()
+    if tree is None:
+        return collapsed
+    filed = Counter((rel.parent_id, rel.child_id) for rel in tree.relationships)
+    for (parent, child), n in filed.items():
+        node = tree.all_nodes.get(parent)
+        if node is None:
+            continue  # a parent outside the tree: nothing of it is presented, so nothing was collapsed
+        kept = node.children.count(child)
+        if n > kept > 0:
+            collapsed[vv._normalize_concept_id(child)] += n - kept
+    return collapsed
+
+
+def _repeat_collapsed(ctx, concept: str, occurrence: int, library_rows: int) -> bool:
+    """Whether a page row beyond the library's rows of its concept is a repeat arc the library collapsed."""
+    return 0 < library_rows <= occurrence < library_rows + ctx.collapsed.get(concept, 0)
 
 
 def _page_layout(cr) -> Tuple[bool, Optional[str]]:
@@ -871,6 +935,11 @@ def _compare_rows(ctx, surface_name: str, surface: _Surface, page_rows: List[dic
                               occurrence=occurrence, reason=(
                                   "the page row has several axes; the surface names only the first axis of the "
                                   "library's rows of the concept with several"))
+                elif _repeat_collapsed(ctx, row['concept'], occurrence, count):
+                    _emit_row(ctx, surface_name, 'repeat_arc_collapsed', row, row['dims'], occurrence=occurrence,
+                              reason=f"the page has occurrence {occurrence}; the library has {count} row(s) of the "
+                                     f"concept in this context and collapses {ctx.collapsed[row['concept']]} "
+                                     "repeated arc(s) to it")
                 else:
                     _emit_row(ctx, surface_name, 'row_dropped', row, row['dims'], occurrence=occurrence,
                               reason=f"the page has occurrence {occurrence}; the library has {count} row(s) of "
@@ -1082,7 +1151,8 @@ def _equity_row_index(r: vv.ComparisonResult, slot: str, n_candidates: int, bloc
     """Which of its concept's library rows (in its context) an equity cell reads.
 
     A movement's k-th page row in its block is the library's k-th (Park Aerospace
-    presents cash dividends twice, negated and plain; the library once). A balance
+    presents cash dividends twice, negated and plain, through two arcs; the library
+    once, so the second is ``repeat_arc_collapsed``). A balance
     is the first row when opening, the last when closing.
     """
     if slot != 'row':
@@ -1129,13 +1199,22 @@ def _compare_equity_cells(ctx, surface_name, surface, cells, role_frame, seen_va
             emit('cell_not_comparable', r, reason="the DataFrame names only the first axis of a row with several")
             continue
         if k >= len(candidates):
+            repeat = _repeat_collapsed(ctx, vv._normalize_concept_id(concept), k, len(candidates))
             if (concept, dims, k) not in dropped:
                 dropped.add((concept, dims, k))
-                _emit_row(ctx, surface_name, 'row_dropped', dict(concept=concept, label=r.label), dims,
-                          occurrence=k, reason=(
-                              f"statement of equity: the page presents the concept in this context at least "
-                              f"{k + 1} time(s) in a period block, the library {len(candidates)}"))
-            emit('cell_not_comparable', r, reason="the cell's row is not aligned")
+                if repeat:
+                    _emit_row(ctx, surface_name, 'repeat_arc_collapsed', dict(concept=concept, label=r.label),
+                              dims, occurrence=k, reason=(
+                                  f"statement of equity: the page presents the concept in this context "
+                                  f"{k + 1} time(s) in a period block through repeated arcs, the library "
+                                  f"{len(candidates)}"))
+                else:
+                    _emit_row(ctx, surface_name, 'row_dropped', dict(concept=concept, label=r.label), dims,
+                              occurrence=k, reason=(
+                                  f"statement of equity: the page presents the concept in this context at least "
+                                  f"{k + 1} time(s) in a period block, the library {len(candidates)}"))
+            emit('cell_not_comparable', r, reason=(
+                "the page repeats a row the library presents once" if repeat else "the cell's row is not aligned"))
             continue
         library_row = candidates[k]
         aligned_contexts.add((concept, dims))
@@ -1270,7 +1349,8 @@ def _requested(ctx, surface_name: str, period_key: str) -> _Surface:
     cache = ctx.requested
     if (surface_name, period_key) not in cache:
         cache[(surface_name, period_key)] = _Surface(surface_name, ctx.statement, ctx.names, ctx.tree_ids,
-                                                     period_filter=period_key)
+                                                     period_filter=period_key,
+                                                     typed_values=ctx.check.index.typed_values)
     return cache[(surface_name, period_key)]
 
 

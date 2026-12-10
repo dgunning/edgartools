@@ -76,12 +76,16 @@ def test_the_cap_is_applied_where_filtering_removes_nothing():
     cut the candidates back to N would pass a naive test while the bug is still
     present, so this asserts on a filing that has MORE qualifying instants than
     were asked for: this one returned 10 periods for max_periods=4, 6 for 2 and
-    4 for 1."""
+    4 for 1.
+
+    Since GH #2070 the fixture's `.xsd.xml` schema loads, and two balance-sheet
+    instants qualify (June 30, 2024 and 2023), so max_periods=1 is where the cap
+    does the work: without it, two periods come back."""
     xbrl = XBRL.from_directory(Path("data/xbrl/datafiles/msft"))
 
-    assert len(select_periods(xbrl, "BalanceSheet", max_periods=4)) == 4
+    assert len(select_periods(xbrl, "BalanceSheet", max_periods=4)) == 2
     assert len(select_periods(xbrl, "BalanceSheet", max_periods=2)) == 2
-    assert len(select_periods(xbrl, "BalanceSheet", max_periods=1)) == 1
+    assert select_periods(xbrl, "BalanceSheet", max_periods=1) == [("instant_2024-06-30", "June 30, 2024")]
 
 
 def test_capping_keeps_the_most_recent_periods_not_an_arbitrary_slice():

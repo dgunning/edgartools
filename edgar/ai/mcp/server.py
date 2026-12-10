@@ -40,7 +40,7 @@ from mcp import Resource, Tool
 from mcp.server import NotificationOptions, Server
 from mcp.server.models import InitializationOptions
 from mcp.server.stdio import stdio_server
-from mcp.types import GetPromptResult, Prompt, TextContent
+from mcp.types import GetPromptResult, Prompt, TextContent, ToolAnnotations
 from pydantic import AnyUrl
 
 # Set up logging
@@ -104,7 +104,7 @@ def _import_tools():
 
 # Server instructions — sent to the LLM on first connection, before any tool call.
 # This is the system prompt for the tool suite.
-SERVER_INSTRUCTIONS = """EdgarTools provides access to all SEC EDGAR filing data. 13 tools organized by intent:
+SERVER_INSTRUCTIONS = """EdgarTools is the local, open-source SEC EDGAR server: it runs on the user's machine and reads all SEC EDGAR filing data directly, with no account. 13 tools organized by intent:
 
 DISCOVER companies and filings:
 - edgar_company: Start here for any company question (profile, financials, filings)
@@ -145,12 +145,16 @@ async def list_tools() -> list[Tool]:
     # Ensure tools are imported
     _import_tools()
 
+    # Missing hints default to read-only false and destructive true, so Claude
+    # prompts on every call and will not honor Always allow.
+    read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
     tools = []
     for info in TOOLS.values():
         kwargs = {
             "name": info["name"],
             "description": info["description"],
             "inputSchema": info["schema"],
+            "annotations": read_only if info["read_only"] else None,
         }
         tools.append(Tool(**kwargs))
     return tools

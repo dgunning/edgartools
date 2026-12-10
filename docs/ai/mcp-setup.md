@@ -2,6 +2,11 @@
 
 Get the EdgarTools MCP server running in under 2 minutes. Once connected, Claude can query any SEC filing, extract financial data, and analyze companies directly.
 
+!!! info "Local or hosted?"
+    This guide sets up the **local** server: the open-source library running on your own machine and reading SEC EDGAR directly, with no account. [edgar.tools](https://app.edgar.tools/docs/mcp/setup?utm_source=edgartools-docs&utm_medium=see-live&utm_content=ai-integration) runs a separate **hosted** server, built by the author of edgartools, for when you want to ask without running anything: from a browser, a phone, or an assistant that cannot run Python. It needs an edgar.tools account.
+
+    Attach one per client, not both: they overlap and split your assistant's routing.
+
 ## Quick Setup
 
 ### Claude Desktop
@@ -205,20 +210,6 @@ ENV EDGAR_IDENTITY="Your Name your.email@example.com"
 ENTRYPOINT ["edgartools-mcp", "--transport", "streamable-http", "--host", "0.0.0.0"]
 EXPOSE 8000
 ```
-
-!!! info "edgar.tools also runs a hosted MCP server"
-    The local edgartools MCP server queries EDGAR directly through Python. The **[edgar.tools hosted MCP server](https://app.edgar.tools/docs/mcp/setup?utm_source=edgartools-docs&utm_medium=see-live&utm_content=ai-integration)** adds AI-enriched data processed server-side:
-
-    | Capability | Local (edgartools) | Hosted (edgar.tools) |
-    |---|---|---|
-    | Material events | Basic 8-K parsing | LLM-classified event types |
-    | Disclosure search | — | 12 XBRL topic clusters, all years |
-    | Insider data | Individual Form 4s | 802K+ transactions with sentiment |
-    | Filing sections | Raw text | AI summaries and key takeaways |
-
-    Free tier: truncated MCP responses. Professional ($24.99/mo): full results.
-
-    **[Set up the hosted MCP server →](https://app.edgar.tools/docs/mcp/setup?utm_source=edgartools-docs&utm_medium=see-live&utm_content=ai-integration)**
 
 ## Troubleshooting
 

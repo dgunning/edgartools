@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 @tool(
     name="edgar_search",
+    read_only=True,
     description="""Use this to find companies by name or list filings by form type and company. This searches metadata (names, form types, dates) — not filing text content. For full-text content search, use edgar_text_search instead.
 
 Examples:

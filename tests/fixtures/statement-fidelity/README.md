@@ -15,6 +15,8 @@ library `Statement` is built from.
 | 0001564590-22-016827 | Chindata Group Holdings | 20-F | R2 Consolidated Balance Sheets | a USD convenience column beside RMB columns |
 | 0001214659-22-006372 | Good Times Restaurants | 10-Q | R6 Condensed Consolidated Statements of Cash Flows | a statement where every cell matches |
 | 0001298946-24-000052 | DiamondRock Hospitality | 10-Q | R3 Consolidated Balance Sheets (Parenthetical) | instant facts under a "3 Months Ended" column: judged under the column's period, the fact's own period reported beside |
+| 0001437749-26-001184 | Park Aerospace | 10-Q | R6 Condensed Consolidated Statements of Shareholders' Equity | rows the page repeats through a second arc to the same concept, which the library presents once (GH #825) |
+| 0001809519-26-000230 | GoodRx Holdings | 10-Q | R7 Condensed Consolidated Statements of Operations (Parenthetical) | members of a typed axis whose values are QNames, which the library writes with `_` (GH #1761) |
 
 ## What each directory holds
 
@@ -36,7 +38,10 @@ library `Statement` is built from.
   Elements are removed with lxml; every kept element is serialized unchanged.
   BHE also keeps its Comprehensive Income role, and DiamondRock its Balance
   Sheet role (without their pages): without them `comprehensive_income()` and
-  `balance_sheet()` would claim the parenthetical roles.
+  `balance_sheet()` would claim the parenthetical roles; GoodRx keeps its
+Statements of Operations role for the same reason. Park keeps its four
+  other primary statements' roles (without their pages): without their facts
+  the equity statement's default view picks other periods than it does live.
 - `manifest.json`: filer, form, role and page, and what `XBRL.from_filing`
   adds from the filing itself (the header's SIC code and period of report, and
   each kept role's FilingSummary menu category), with the access path
@@ -59,4 +64,10 @@ identical. `test_fixture_reaches_the_page_statement_as_live` checks each
 page's access path against the manifest. The values pinned in the tests were
 read from the R pages in this directory.
 
-Total size: 3.1 MB.
+Park Aerospace (0001437749-26-001184) was added on 2026-12-02 the same way
+(`build_fixtures.py tests/fixtures/statement-fidelity 0001437749-26-001184`,
+then `compare_live.py 0001437749-26-001184`): all 1,158 outcomes were identical.
+GoodRx (0001809519-26-000230) was added on 2026-12-02 the same way: all 50
+outcomes were identical.
+
+Total size: 4.0 MB.

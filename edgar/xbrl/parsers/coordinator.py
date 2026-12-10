@@ -243,8 +243,12 @@ class XBRLParser:
 
             log.debug(f"Parsing XBRL directory: {directory}")
 
-            # Parse schema files first to build element catalog
-            schema_files = list(directory.glob('*.xsd'))
+            # Parse schema files first to build element catalog. A schema saved with an ".xml"
+            # suffix ("tsla-20240630.xsd.xml") is still a schema, and when both spellings are
+            # present the ".xsd" is kept (GH #2070).
+            schema_files = sorted(directory.glob('*.xsd'))
+            schema_names = {f.name for f in schema_files}
+            schema_files += sorted(f for f in directory.glob('*.xsd.xml') if f.name[:-4] not in schema_names)
             for schema_file in schema_files:
                 log.debug(f"Parsing schema: {schema_file}")
                 self.schema_parser.parse_schema(schema_file)
@@ -265,9 +269,9 @@ class XBRLParser:
 
             # Parse instance files last (they depend on schemas and linkbases)
             instance_files = list(directory.glob('*.xml'))
-            # Filter out linkbase files
+            # Filter out schema and linkbase files
             instance_files = [f for f in instance_files if not any(
-                f.name.endswith(suffix) for suffix in ['_lab.xml', '_pre.xml', '_cal.xml', '_def.xml']
+                f.name.endswith(suffix) for suffix in ['.xsd.xml', '_lab.xml', '_pre.xml', '_cal.xml', '_def.xml']
             )]
 
             for instance_file in instance_files:

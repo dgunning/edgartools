@@ -1,0 +1,6 @@
+ticker=WFC
+accession=0000072971-26-000133
+form=10-K
+filing_date=2026-02-24
+cik=72971
+company=WELLS FARGO & COMPANY/MN

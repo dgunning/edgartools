@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from edgar.filesystem import EdgarPath
 
 from edgar.attachments import Attachment, Attachments, get_document_type, safe_attachment_filename, safe_attachment_path
-from edgar.httprequests import stream_with_retry
+from edgar.httprequests import iter_response_lines, stream_with_retry
 from edgar.sgml.filing_summary import FilingSummary
 from edgar.sgml.sgml_header import FilingHeader
 from edgar.sgml.sgml_parser import SECHTMLResponseError, SGMLDocument, SGMLFormatType, SGMLParser
@@ -60,7 +60,7 @@ def read_content(source: Union[str, Path, 'EdgarPath'], bypass_cache: bool = Fal
         # Handle URL using stream_with_retry
         for response in stream_with_retry(source, bypass_cache=bypass_cache):
             # Process each line from the response and decode from bytes
-            for line in response.iter_lines():
+            for line in iter_response_lines(response):
                 if line is not None:
                     yield line + "\n"
     elif isinstance(source, EdgarPath):

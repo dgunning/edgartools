@@ -1,0 +1,6 @@
+ticker=PGR
+accession=0000080661-26-000086
+form=10-K
+filing_date=2026-03-02
+cik=80661
+company=PROGRESSIVE CORP/OH/

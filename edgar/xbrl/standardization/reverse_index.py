@@ -21,7 +21,8 @@ Generated from: data/xbrl-mappings/gaap_taxonomy_mapping.csv
 import json
 import logging
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from difflib import get_close_matches
 from typing import Dict, List, Optional, Tuple
 
 from edgar.exceptions import ValidationError
@@ -45,6 +46,43 @@ def _canonical_ifrs_key(tag: str) -> str:
         if tag.startswith(prefix):
             return "ifrs-full_" + tag[len(prefix):]
     return tag
+
+
+# Elements that say nothing about whether the amount is current or noncurrent,
+# and whose candidates are one current and one noncurrent concept. For these,
+# candidate order is not evidence: OtherBorrowings is short-term borrowing at a
+# bank and a five-year term loan at a REIT (BXP FY2025 tags its $797,053,000
+# "Unsecured term loans, net" with it). A side is taken only from the row's own
+# section or a classified ancestor; without one, get_standard_concept() returns
+# None and the row keeps its filed caption (GH #1438). lookup() still lists the
+# candidates. The securities carrying values join for the same reason: a bank's
+# unclassified balance sheet says nothing about whether its available-for-sale
+# or held-to-maturity portfolio is short- or long-term (GH #1436).
+REQUIRE_SECTION_EVIDENCE = frozenset({
+    "OtherBorrowings",
+    "AdvancesFromFederalHomeLoanBanks",
+    "RestrictedCashAndCashEquivalents",
+    "AvailableForSaleSecurities",
+    "HeldToMaturitySecurities",
+})
+
+
+def section_side(section: Optional[str]) -> Optional[str]:
+    """'current' or 'noncurrent' when a section name states a balance sheet side.
+
+    'Assets', 'Liabilities', 'Totals' and 'Equity' state none. A name that says
+    both ('Current and Noncurrent ...') states none either.
+    """
+    if not section or not isinstance(section, str):
+        return None
+    compact = section.lower().replace('-', '').replace(' ', '').replace('_', '')
+    if 'currentandnoncurrent' in compact:
+        return None
+    if 'noncurrent' in compact or 'longterm' in compact:
+        return 'noncurrent'
+    if 'current' in compact or 'shortterm' in compact:
+        return 'current'
+    return None
 
 
 def _denotes_total(display_name: Optional[str]) -> bool:
@@ -137,6 +175,20 @@ class MappingResult:
     def primary_display_name(self) -> Optional[str]:
         """Get the primary (first) display name."""
         return self.display_names[0] if self.display_names else None
+
+
+@dataclass(frozen=True)
+class MappingMember:
+    """One stored key and its effective mapping in a standard concept family."""
+
+    mapping_key: str
+    """Exact key in the mapping data."""
+
+    qualified_tag: Optional[str]
+    """Taxonomy-family spelling when established by the key, or None for a bare key."""
+
+    result: MappingResult
+    """Independent lookup result with all surviving candidates and metadata."""
 
 
 class ReverseIndex:
@@ -446,6 +498,70 @@ class ReverseIndex:
             metadata_origins=metadata_origins,
         )
 
+    def members_of(
+        self, standard_concept: str, *, industry: Optional[str] = None
+    ) -> tuple[MappingMember, ...]:
+        """Discover effective mappings for an exact standard concept identifier.
+
+        An identifier is a value used in `MappingResult.standard_concepts`,
+        such as `Revenue`. A known family with no accepted members returns an
+        empty tuple. Industry overrides follow the same rules as `lookup()`.
+
+        Results are sorted by stored key for repeatable inspection. A family
+        can contain both totals and components. Membership and order do not
+        imply that tags are interchangeable or can be added together. Absence
+        from the family does not establish that a filed fact is absent or zero.
+
+        Raises:
+            TypeError: If standard_concept is not a string.
+            ValidationError: If the identifier is empty or unknown. This is a ValueError.
+        """
+        if not isinstance(standard_concept, str):
+            raise TypeError("standard_concept must be a string")
+        known_concepts = self._known_standard_concepts()
+        if not standard_concept or standard_concept not in known_concepts:
+            matches = get_close_matches(standard_concept, known_concepts)
+            suggestion = "Use an exact identifier from MappingResult.standard_concepts, such as 'Revenue'."
+            if matches:
+                suggestion = f"Did you mean {', '.join(matches)}? {suggestion}"
+            raise ValidationError(
+                f"Unknown standard concept {standard_concept!r}.",
+                parameter="standard_concept",
+                invalid_value=standard_concept,
+                suggestions=[suggestion],
+            )
+
+        members = []
+        for key in sorted(self._index):
+            result = self.lookup(key, industry=industry)
+            if result is None or standard_concept not in result.standard_concepts:
+                continue
+
+            # Forward lookup can return the stored candidate list directly.
+            members.append(MappingMember(
+                mapping_key=key,
+                qualified_tag=self._qualified_member_tag(key),
+                result=replace(result, standard_concepts=result.standard_concepts.copy()),
+            ))
+        return tuple(members)
+
+    def _known_standard_concepts(self) -> set[str]:
+        concepts = set(self._display_names)
+        for entry in self._index.values():
+            concepts.update(entry.get("standard_tags", ()))
+            for override in (entry.get("industry_overrides") or {}).values():
+                concepts.update(override.get("standard_tags", ()))
+        return concepts
+
+    @staticmethod
+    def _qualified_member_tag(key: str) -> Optional[str]:
+        if _is_ifrs_tag(key):
+            return _canonical_ifrs_key(key).replace("_", ":", 1)
+        for taxonomy in ("us-gaap", "srt", "dei"):
+            if key.startswith((f"{taxonomy}:", f"{taxonomy}_")):
+                return f"{taxonomy}:{key[len(taxonomy) + 1:]}"
+        return None
+
     def _may_resolve_to(self, key: str, entry: dict, concept: str, display_name: str) -> bool:
         """Whether the index entry `key` may resolve to `concept` (the total guard in lookup())."""
         members = self._total_members.get(concept)
@@ -508,6 +624,11 @@ class ReverseIndex:
         resolution_method = "fallback"
         resolved = None
 
+        if result.mapping_key in REQUIRE_SECTION_EVIDENCE:
+            # No fallback, no entry-level section, no name hint: only the
+            # row's own classified section decides (GH #1438).
+            return self._resolve_from_section_evidence(result.standard_concepts, context)
+
         if context and len(result.standard_concepts) > 1:
             resolved = self._disambiguate_by_context(
                 xbrl_tag, result.standard_concepts, context
@@ -550,6 +671,29 @@ class ReverseIndex:
                 logger.debug("Failed to log ambiguous resolution: %s", e)
 
         return resolved
+
+    def _resolve_from_section_evidence(self, candidates: List[str], context: Optional[Dict]) -> Optional[str]:
+        """The one candidate whose section is the side the row's section states.
+
+        None when the context has no section, the section states no side, or
+        no single candidate sits in that section (a liability candidate never
+        matches a 'Current Assets' section).
+        """
+        if context is not None and not isinstance(context, dict):
+            raise ValidationError(
+                "context must be a dict such as {'section': 'Current Assets'}, "
+                f"not {type(context).__name__}",
+                parameter="context", invalid_value=context)
+        section = (context or {}).get('section')
+        if section_side(section) is None:
+            return None
+        from .sections import get_section_for_concept
+        matches = [
+            candidate for candidate in candidates
+            if self._sections_match(section, get_section_for_concept(candidate, 'BalanceSheet')
+                                    or get_section_for_concept(candidate))
+        ]
+        return matches[0] if len(matches) == 1 else None
 
     def _disambiguate_by_context(
         self,
@@ -781,6 +925,12 @@ class ReverseIndex:
         if not result.is_ambiguous:
             return result.primary_display_name
 
+        # The display name must agree with get_standard_concept(): no "Short-Term
+        # Debt" on a row that has no side (GH #1438).
+        if result.mapping_key in REQUIRE_SECTION_EVIDENCE:
+            resolved = self._resolve_from_section_evidence(result.standard_concepts, context)
+            return self.concept_to_display_name(resolved) if resolved else None
+
         # Ambiguous tags: try to disambiguate using context
         if context and len(result.standard_concepts) > 1:
             resolved = self._disambiguate_by_context(
@@ -880,6 +1030,13 @@ def lookup(xbrl_tag: str) -> Optional[MappingResult]:
         MappingResult or None
     """
     return get_reverse_index().lookup(xbrl_tag)
+
+
+def members_of(
+    standard_concept: str, *, industry: Optional[str] = None
+) -> tuple[MappingMember, ...]:
+    """Discover effective mappings using the default reverse index."""
+    return get_reverse_index().members_of(standard_concept, industry=industry)
 
 
 def get_standard_concept(
