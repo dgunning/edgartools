@@ -1,0 +1,6 @@
+ticker=CI
+accession=0001739940-26-000006
+form=10-K
+filing_date=2026-02-26
+cik=1739940
+company=Cigna Group

@@ -1,0 +1,6 @@
+ticker=PNC
+accession=0000713676-26-000020
+form=10-K
+filing_date=2026-02-20
+cik=713676
+company=PNC FINANCIAL SERVICES GROUP, INC.

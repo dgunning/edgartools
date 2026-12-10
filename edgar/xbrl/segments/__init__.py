@@ -1,7 +1,8 @@
 """Segment and breakdown engine: a concept broken down by reportable segment, reconciled.
 
-    from edgar.xbrl.segments import breakdown
+    from edgar.xbrl.segments import breakdown, segments
     bd = breakdown(xbrl, "Revenue", by="segment")
+    seg = segments(xbrl)          # revenue, profit, assets and views in one object
 
 The engine is a pure function of one filing's `XBRL` object. `Financials.breakdown()` is the
 user-facing wrapper. Design: edgar/xbrl/design/segments-breakdown-design.md.
@@ -20,10 +21,13 @@ from edgar.xbrl.segments.discovery import REVENUE_FAMILY, resolve_concept, segme
 from edgar.xbrl.segments.hierarchy import classify_tops, member_tree
 from edgar.xbrl.segments.models import Breakdown, BreakdownRow, Reconciliation, _frozen
 from edgar.xbrl.segments.periods import ReportingPeriod, document_context, reporting_periods
+from edgar.xbrl.segments.profit import ProfitChoice, ProfitMeasure
 from edgar.xbrl.segments.reconcile import Candidate, Tolerance, parent_candidates, search, top_candidates
+from edgar.xbrl.segments.report import SegmentReport, segments
 from edgar.xbrl.segments.values import PeriodFacts, describe_signature, value_members
 
-__all__ = ["breakdown", "Breakdown", "BreakdownRow", "Reconciliation", "SegmentDataNotFoundError"]
+__all__ = ["breakdown", "segments", "Breakdown", "BreakdownRow", "Reconciliation", "SegmentReport",
+           "ProfitMeasure", "ProfitChoice", "SegmentDataNotFoundError"]
 
 _LABEL_ROLES = ("http://www.xbrl.org/2003/role/terseLabel",
                 "http://www.xbrl.org/2003/role/label",
@@ -36,8 +40,8 @@ def breakdown(xbrl, concept: str = "Revenue", by="segment", period: Optional[str
 
     Args:
         xbrl: the filing's XBRL object.
-        concept: a QName such as 'us-gaap:Revenues', or 'Revenue' for the first revenue
-            concept the filing tags by segment.
+        concept: a QName such as 'us-gaap:Revenues', 'Revenue' for the first revenue
+            concept the filing tags by segment, or a ProfitMeasure from `segments()`.
         by: 'segment' or its axis QName 'us-gaap:StatementBusinessSegmentsAxis'.
         period: None for every reporting period (the fiscal years of a 10-K, the quarters
             of a 10-Q); 'YTD' for a 10-Q's year-to-date periods; or one period as a label
@@ -58,6 +62,7 @@ def breakdown(xbrl, concept: str = "Revenue", by="segment", period: Optional[str
         raise SegmentDataNotFoundError(filing=filing_name, reason="the filing has no XBRL facts")
     ndims = frame[dim_cols].notna().sum(axis=1) if dim_cols else pd.Series(0, index=frame.index)
 
+    concept = getattr(concept, "concept", concept)     # a ProfitMeasure from segments()
     qname, note = resolve_concept(frame, concept, seg_col, ndims, xbrl=xbrl, axis=axis)
     if qname is None:
         revenue = frame[frame.concept.isin(REVENUE_FAMILY)]

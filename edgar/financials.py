@@ -350,15 +350,49 @@ class Financials:
             segments = bd.to_dataframe(roles="segment")    # reportable segments only
             status = bd.reconciliation["2025-12-31"].status   # 'tie_with_reconciling'
         """
-        from edgar.exceptions import SegmentDataNotFoundError
         from edgar.xbrl.segments import breakdown as _breakdown
+        return _breakdown(self._segment_xbrl(), concept, by=by, period=period, filing=self._segment_filing_name())
+
+    def segments(self):
+        """The segment note as one object: revenue, profit and assets by reportable segment.
+
+        `profit` is the filer's primary segment profit measure as far as XBRL shows it. XBRL
+        does not mark the measure the chief operating decision maker uses, so it is chosen by
+        concept family (a company-specific or underwriting measure, then operating income, net
+        income, income after tax, pre-tax income, gross profit) and `profit_choice` says how,
+        naming the alternatives. Profit often does not tie to a consolidated fact; its
+        reconciliation then reads 'unexplained' or 'not_checkable' rather than a forced tie.
+
+        Returns:
+            SegmentReport with `revenue`, `profit`, `profit_measures`, `assets` and `views`;
+            `breakdown(concept)` gives any concept, such as another profit measure, by segment.
+
+        Raises:
+            SegmentDataNotFoundError: the filing tags no facts on the segment axis.
+
+        Example (UnitedHealth FY2025 10-K, 0000731766-26-000062):
+            seg = fin.segments()
+            profit = seg.profit                          # us-gaap:OperatingIncomeLoss by segment
+            earnings = profit.total("FY2025")            # 18,964,000,000
+            status = profit.reconciliation["2025-12-31"].status   # 'tie'
+            measures = [m.concept for m in seg.profit_measures]
+            pretax = seg.breakdown(seg.profit_measures[1])  # earnings before income taxes
+            views = seg.views                            # ['segment', 'customer', 'srt:ConsolidatedEntitiesAxis']
+        """
+        from edgar.xbrl.segments import segments as _segments
+        return _segments(self._segment_xbrl(), filing=self._segment_filing_name())
+
+    def _segment_xbrl(self):
+        from edgar.exceptions import SegmentDataNotFoundError
         if self.xb is None:
             raise SegmentDataNotFoundError(filing=self._accession, reason="the filing has no XBRL")
-        filing = None
-        if self._accession:
-            from edgar.xbrl.segments.periods import document_context
-            filing = f"{document_context(self.xb).describe()} ({self._accession})"
-        return _breakdown(self.xb, concept, by=by, period=period, filing=filing)
+        return self.xb
+
+    def _segment_filing_name(self) -> Optional[str]:
+        if not self._accession:
+            return None
+        from edgar.xbrl.segments.periods import document_context
+        return f"{document_context(self.xb).describe()} ({self._accession})"
 
     # Standardized Financial Data Accessor Methods
     # These methods provide easy access to common financial metrics
