@@ -1,0 +1,6 @@
+ticker=USB
+accession=0000036104-26-000011
+form=10-K
+filing_date=2026-02-23
+cik=36104
+company=US BANCORP \DE\

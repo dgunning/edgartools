@@ -2319,7 +2319,8 @@ class Statement:
         columns = rendered.header.columns if rendered.header else []
         for row in rendered.rows:
             if row.label.lower() == label_lower:
-                return StatementLineItem(row, self.xbrl, columns=columns)
+                return StatementLineItem(row, self.xbrl, columns=columns,
+                                         period_keys=[pd_.key for pd_ in rendered.periods or []])
 
         return None
 
@@ -2366,7 +2367,8 @@ class Statement:
 
         scored.sort(key=lambda x: x[0])
         columns = rendered.header.columns if rendered.header else []
-        return [StatementLineItem(row, self.xbrl, columns=columns) for _, row in scored]
+        keys = [pd_.key for pd_ in rendered.periods or []]
+        return [StatementLineItem(row, self.xbrl, columns=columns, period_keys=keys) for _, row in scored]
 
 
 class StatementLineItem:
@@ -2382,12 +2384,13 @@ class StatementLineItem:
         >>> item.notes        # → [Note, ...] (all related notes)
         >>> item.values       # {'instant_2024-12-31': 98071000000, ...}
     """
-    __slots__ = ('_row', '_xbrl', '_columns')
+    __slots__ = ('_row', '_xbrl', '_columns', '_period_keys')
 
-    def __init__(self, row, xbrl, columns=None):
+    def __init__(self, row, xbrl, columns=None, period_keys=None):
         self._row = row
         self._xbrl = xbrl
         self._columns = columns or []
+        self._period_keys = list(period_keys or [])     # the statement's columns, as period keys
 
     @property
     def label(self) -> str:
@@ -2416,6 +2419,33 @@ class StatementLineItem:
             return []
         from edgar.xbrl.notes import get_notes_for_concept
         return get_notes_for_concept(self.concept, xbrl)
+
+    def breakdown(self, by: str = "segment", period=None):
+        """Break this line down by reportable segment, reconciled to the line's own value.
+
+        Uses the line's own concept, never a related one, and checks it against the number on
+        the statement: the rows add up to it, or the gap is shown. By default it covers the periods the
+        statement shows: a 10-K's fiscal years, or a 10-Q's quarters and year to date.
+
+        Args:
+            by: 'segment' (or its axis QName).
+            period: None for the statement's periods; otherwise as `Financials.breakdown()`.
+
+        Returns:
+            Breakdown: the segment hierarchy, reconciling rows and a status per period.
+
+        Raises:
+            SegmentDataNotFoundError: the line's concept is not tagged by segment. The reason
+                names related concepts that are, with their amounts.
+            ValidationError: the line is a heading, or one member of an axis.
+
+        Example (UnitedHealth FY2025 10-K, 0000731766-26-000062):
+            bd = income_statement["Total revenues"].breakdown("segment")
+            total = bd.total("FY2025")                       # 447,567,000,000
+            status = bd.reconciliation["2025-12-31"].status  # 'tie_with_reconciling'
+        """
+        from edgar.xbrl.segments.line import line_breakdown
+        return line_breakdown(self._xbrl, self._row, by=by, period=period, period_keys=self._period_keys)
 
     def to_markdown(self, include_note: bool = True) -> str:
         """Render this line item as markdown with formatted values and optional note link.

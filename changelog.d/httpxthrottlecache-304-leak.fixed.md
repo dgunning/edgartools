@@ -1,0 +1,1 @@
+**Long sessions hung once 100 cached responses had been revalidated.** httpxthrottlecache before 0.7.0 never released the connection when SEC answered a revalidation with 304 Not Modified, so each one held a pooled connection, and after 100 of them every request blocked. edgartools now requires httpxthrottlecache 0.7.0, which closes the response.

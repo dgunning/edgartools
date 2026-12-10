@@ -1759,7 +1759,7 @@ class EntityFacts:
         """Enhance facts with derived quarter-level duration facts for TTM/quarterly views."""
         from edgar.ttm.calculator import EPS_NUMERATOR_CONCEPTS, TTMCalculator, numerator_agrees_within
         from edgar.entity.enhanced_statement import (
-            detect_fiscal_year_end,
+            detect_fiscal_year_ends,
             is_forward_looking_schedule,
         )
 
@@ -1777,10 +1777,16 @@ class EntityFacts:
         # and the casualties included the six-month YTD that Q3 is derived from, so the
         # quarterly cash-flow statement fell back to a 273-day YTD figure it labelled
         # Q3 (GH #1180).
-        fiscal_year_end_month = detect_fiscal_year_end(facts)
+        #
+        # The month is the one in force when the period ended. Checked against a
+        # company's old year end, every quarter on its new calendar looks a year
+        # ahead of its label and was thrown out here (GH #2107).
+        fiscal_year_ends = detect_fiscal_year_ends(facts)
         filtered_facts = [fact for fact in facts
-                          if not is_forward_looking_schedule(fact.fiscal_year, fact.period_end,
-                                                             fiscal_year_end_month)]
+                          if not is_forward_looking_schedule(
+                              fact.fiscal_year, fact.period_end,
+                              fiscal_year_ends.month_for(fact.period_end) if fact.period_end
+                              else fiscal_year_ends.current)]
 
         concept_facts = defaultdict(list)
         for fact in filtered_facts:

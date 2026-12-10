@@ -28,3 +28,15 @@ The filings the tests resolve:
 |---|---|---|---|---|
 | `0000003673-94-000052` | ALLEGHENY POWER SYSTEM INC | 35-CERT | 1994-06-30 | `1994/QTR2` |
 | `0000873611-93-000002` | MERRILL LYNCH FL MUN BOND FD OF MERRILL LYNCH MUL ST MUN SER | 24F-2NT | 1993-09-28 | `1993/QTR3` |
+
+## 2012 Q3: the header-only index
+
+SEC's 2026-12-05 rebuild of the full index left 2012 Q2, Q3 and Q4 with a header and no
+rows. These two files are that state, downloaded on 2026-12-10 and stored the same way as
+above. `tests/core/test_empty_full_index_fallback.py` uses them to check that `get_filings()`
+rebuilds such a quarter from SEC's daily indexes (see `../daily_index/README.md`).
+
+| Index | Gzipped bytes | Decompressed bytes | SHA-256 of decompressed content |
+|---|---|---|---|
+| `2012/QTR3/form.gz` | 209 | 462 | `9d9ff1ddbc69c5899d47c6cc16f40afbb6b9479e79d1143b08ce59651f47540b` |
+| `2012/QTR3/xbrl.gz` | 201 | 325 | `d86efe3e36cd1d74f23162ff1ef4d7dd30452a045ad1f34148ed51b8af2f19ae` |

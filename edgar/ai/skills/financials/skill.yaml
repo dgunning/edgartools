@@ -103,6 +103,41 @@ patterns:
       on a 10-Q the default is the quarter, period="YTD" gives year-to-date. Only by="segment"
       exists today. No segment facts raises SegmentDataNotFoundError (edgar.exceptions).
 
+  - name: Segment Profit, Assets and Views (segment note)
+    when: Need operating income / segment profit by segment, segment assets, or which breakdowns a filing has
+    code: |
+      seg = financials.segments()                  # the segment note of the filing
+      print(seg)                                   # segments, profit measure chosen and why, views
+      seg.revenue                                  # same Breakdown as financials.breakdown("Revenue")
+      seg.profit                                   # primary segment profit measure by segment
+      seg.profit_choice.measure.concept            # e.g. 'us-gaap:OperatingIncomeLoss' (UNH FY2025)
+      seg.profit_choice.alternatives               # other profit measures tagged by segment
+      [m.concept for m in seg.profit_measures]     # every profit-like measure, presentation order
+      seg.breakdown(seg.profit_measures[1])        # any of them (or any QName) by segment
+      seg.assets                                   # total assets by segment, when tagged
+      seg.views                                    # ['segment', 'geography', 'product', ...]
+    note: |
+      XBRL does not mark the measure the CODM uses, so profit is chosen by concept family
+      (company-specific/underwriting > operating income > net income > after-tax > pre-tax >
+      gross profit); check profit_choice.alternatives. Profit often does not tie: read
+      reconciliation status (unexplained / not_checkable) before using total(). Untagged
+      assets, or no revenue or profit on the segment axis, raise SegmentDataNotFoundError.
+
+  - name: Drill a Statement Line Down by Segment
+    when: Need one income statement or balance sheet line (revenue, total assets, goodwill) split by reportable segment
+    code: |
+      income = financials.income_statement()
+      bd = income["Total revenues"].breakdown("segment")   # exact label; or income.search("revenue")[0]
+      bd.total("FY2025")                            # the line's own value; rows add up to it (UNH: 447,567,000,000)
+      bd.reconciliation["2025-12-31"].status        # 'tie' / 'tie_with_reconciling' / 'unexplained' / 'not_checkable'
+      financials.balance_sheet()["Total assets"].breakdown()   # the statement's own columns
+      # 10-Q: columns are the statement's quarters and year to date; period="YTD" for year to date only
+    note: |
+      Uses the line's own concept only. If it is not tagged by segment, SegmentDataNotFoundError names
+      related concepts that are (e.g. an insurer's earned premiums under "Total revenues") with their
+      amounts; break one down with financials.breakdown('<qname>') if it is what you want. A heading
+      or a member row (e.g. "Products") raises ValidationError.
+
   - name: Cash Interest and Income Taxes Paid
     when: Need cash paid for interest or income taxes (not the accrual expense)
     code: |

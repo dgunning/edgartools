@@ -8,7 +8,7 @@ import pandas as pd
 from edgar.exceptions import ValidationError
 from edgar.xbrl.segments.models import FIXED_COLUMNS, ROLES
 
-__all__ = ["to_dataframe", "render_rich", "validation_messages"]
+__all__ = ["to_dataframe", "render_rich", "validation_messages", "render_segment_report"]
 
 
 def _roles(roles: Optional[Union[str, Sequence[str]]]) -> Optional[tuple]:
@@ -111,9 +111,27 @@ def render_rich(bd):
         table.add_row(Text(label, style=style),
                       *[Text(_fmt(r.amounts.get(p), scale), style=style) for p in bd.periods])
     totals = [bd.total(p) for p in bd.periods]
-    table.add_row(Text("Consolidated total", style="bold"),
+    table.add_row(Text(_total_label(bd), style="bold"),
                   *[Text(_fmt(t, scale), style="bold") for t in totals])
 
+    lines = _status_lines(bd)
+    return Group(table, *lines)
+
+
+def _total_label(bd) -> str:
+    """'Consolidated total' only when every period has a consolidated fact to check against."""
+    has_fact = [bd.reconciliation[p].consolidated is not None
+                for p in bd.periods if p in bd.reconciliation]
+    if has_fact and all(has_fact):
+        return "Consolidated total"
+    if any(has_fact):
+        return "Total (sum of rows where no consolidated fact)"
+    return "Sum of rows (no consolidated fact)"
+
+
+def _status_lines(bd) -> list:
+    """One reconciliation line per period, then the warnings."""
+    from rich.text import Text
     lines = []
     names = _reconciling_labels(bd)
     for p in bd.periods:
@@ -124,4 +142,75 @@ def render_rich(bd):
                               style="green" if rec.ok else "yellow"))
     for w in bd.warnings:
         lines.append(Text(f"Note: {w}", style="dim"))
-    return Group(table, *lines)
+    return lines
+
+
+# ---------------------------------------------------------------------------
+# SegmentReport
+# ---------------------------------------------------------------------------
+
+def _try(getter):
+    """(Breakdown, None) or (None, the reason it is not available)."""
+    from edgar.exceptions import SegmentDataNotFoundError
+    try:
+        return getter(), None
+    except SegmentDataNotFoundError as e:
+        return None, e.reason or str(e)
+
+
+def _latest_status(bd) -> str:
+    if not bd.periods:
+        return ""
+    col = bd.periods[0]
+    rec = bd.reconciliation.get(col)
+    scale, note = _scale(bd)
+    amount = f"{_fmt(bd.total(col), scale)}{' (' + note + ')' if note else ''}"
+    status = rec.describe(_reconciling_labels(bd)) if rec is not None else ""
+    what = "total" if rec is not None and rec.consolidated is not None else "sum of rows"
+    return f"{bd.period_labels.get(col, col)} {what} {amount}; {status}"
+
+
+def _segment_names(bd) -> str:
+    names = [r.label for r in bd.rows if r.level == 0 and r.role in ("segment", "subtotal")]
+    return ", ".join(names)
+
+
+def render_segment_report(report):
+    from rich import box
+    from rich.console import Group
+    from rich.table import Table
+    from rich.text import Text
+
+    revenue, revenue_err = _try(lambda: report.revenue)
+    profit, profit_err = _try(lambda: report.profit)
+    choice = report.profit_choice
+    base = revenue or profit
+    entity = base.entity_name if base is not None and base.entity_name else None
+
+    table = Table(title=f"{entity + ' — ' if entity else ''}Segments", caption=report.filing,
+                  box=box.SIMPLE_HEAVY, show_header=False)
+    table.add_column("", style="bold", no_wrap=True)
+    table.add_column("")
+    table.add_row("Segments", _segment_names(base) if base is not None else Text("none valued", style="yellow"))
+    if revenue is not None:
+        table.add_row("Revenue", f"{revenue.concept_label} ({revenue.concept})\n{_latest_status(revenue)}")
+    else:
+        table.add_row("Revenue", Text(revenue_err or "", style="yellow"))
+    if choice is None:
+        table.add_row("Profit", Text(profit_err or "", style="yellow"))
+    else:
+        m = choice.measure
+        detail = _latest_status(profit) if profit is not None else (profit_err or "")
+        table.add_row("Profit", f"{m.label} ({m.concept}), {m.family}\n{detail}")
+        table.add_row("Chosen", Text(f"by concept family ({len(choice.candidates)} candidate"
+                                     f"{'s' if len(choice.candidates) != 1 else ''}); not marked in XBRL",
+                                     style="dim"))
+        if choice.alternatives:
+            table.add_row("Alternatives", Text("\n".join(f"{a.label} ({a.concept}), {a.family}"
+                                                         for a in choice.alternatives), style="yellow"))
+    table.add_row("Assets", "tagged by segment (us-gaap:Assets)" if report.has_assets
+                  else Text("not tagged by segment", style="dim"))
+    table.add_row("Views", ", ".join(report.views) or "none")
+    hint = Text("seg.revenue · seg.profit · seg.profit_measures · seg.assets · seg.breakdown(concept)",
+                style="dim")
+    return Group(table, hint)

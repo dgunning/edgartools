@@ -26,6 +26,9 @@ MSFT, JNJ, UNH, CAT, XOM, PGR, WFC, SO, CSX and HLT (and PBHC, as a filing with 
 `tests/xbrl/test_segments_breakdown.py`. MSFT embeds its linkbases in the schema, like SLB. For these
 eight, `Financials.breakdown("Revenue")` on the fixture gave the same rows and reconciliation as on
 `filing.xbrl()` of the live filing, checked on 2026-12-02.
+CI, USB and PNC (with UNH, MSFT, XOM and PBHC) are used by `tests/xbrl/test_segments_profit.py`.
+They were fetched on 2026-12-06 as raw bytes from each file's SEC URL and compressed with
+Python's `gzip.compress(data, compresslevel=9, mtime=0)`, which is reproducible like `gzip -n -9`.
 
 ## Filings
 
@@ -58,6 +61,10 @@ eight, `Financials.breakdown("Revenue")` on the fixture gave the same rows and r
 | PGR | PROGRESSIVE CORP/OH/ | 10-K | 2026-03-02 | `0000080661-26-000086` | `pgr/10k_2025` |
 | WFC | WELLS FARGO & COMPANY/MN | 10-K | 2026-02-24 | `0000072971-26-000133` | `wfc/10k_2025` |
 | SO | SOUTHERN CO | 10-K | 2026-02-19 | `0000092122-26-000006` | `so/10k_2025` |
+| CI | Cigna Group | 10-K | 2026-02-26 | `0001739940-26-000006` | `ci/10k_2025` |
+| USB | US BANCORP \DE\ | 10-K | 2026-02-23 | `0000036104-26-000011` | `usb/10k_2025` |
+| PNC | PNC FINANCIAL SERVICES GROUP, INC. | 10-K | 2026-02-20 | `0000713676-26-000020` | `pnc/10k_2025` |
+| JNJ | JOHNSON & JOHNSON | 10-Q | 2026-10-21 | `0000200406-26-000197` | `jnj/10q_202609` |
 
 ## SHA-256 of the decompressed files
 
@@ -214,4 +221,28 @@ e16cf067a5b9d65846bf8f06745a35b4c7df9afbee17d605e1961a6e886707f8  wfc/10k_2025/w
 d11bc72939c1764f57db285c2bbedefa213da4155f7c4bbf471721ae09b82110  so/10k_2025/so-20251231_htm.xml
 be38af720a86f01d04cf1dacaed9bbd8783390a378e7db2868fa9eb58ae62948  so/10k_2025/so-20251231_lab.xml
 c3c7380f744af8f7ed4f0967da5049a05a7556bdb21c67a2183860ac937d4c97  so/10k_2025/so-20251231_pre.xml
+f9955a543cae94587e98f5080a2c3e8fc3370d74e6c2ff8c5b3b11fbf2595020  ci/10k_2025/ci-20251231_htm.xml
+bc2c8246ecc0199bcf5885d06569c9ab927afa91cbb92606c7674fa7cec64bd9  ci/10k_2025/ci-20251231.xsd
+ae3f2fb3c40d64a4c0fbbb0cb6cc70c7dfb5f4ea2c169a0e341f09f5bb756860  ci/10k_2025/ci-20251231_def.xml
+bc75df6ef4694f107c7c634e84c233ed4925f084304f3249ad785a57c0050d9b  ci/10k_2025/ci-20251231_cal.xml
+913659172bab55d2cd6a0270740518ca6faaa3f97fbe5974341e2c478ac4683b  ci/10k_2025/ci-20251231_lab.xml
+310198c13ce18491966910077059134a116e0027ce53936c0ce5220bfbb0a855  ci/10k_2025/ci-20251231_pre.xml
+be4faaba337c204fa7f007eb51d161a7e6d09273faa9f29222ee2946563ac2da  usb/10k_2025/usb-20251231_htm.xml
+5206349f5e5a981cfcc75746e1c4a485d2bfac01b2512a3a095244c7d1467039  usb/10k_2025/usb-20251231.xsd
+9e85b5335c8a73d4a0e03c80a4ed7b8c8894372936653189d30039fd16849dd2  usb/10k_2025/usb-20251231_def.xml
+2dfe147a0f15b7ccf291f2680493777aee6a5c92ceba6f29b2034a11fbdbfb39  usb/10k_2025/usb-20251231_cal.xml
+b0d857bb678aa1f3742b3dacfb1f1815dc2c3b61f670925ca43876e605447b43  usb/10k_2025/usb-20251231_lab.xml
+8cf6cf57b15d18ac492c39381fa61ff513c26262026135e367eb83868f7408e6  usb/10k_2025/usb-20251231_pre.xml
+1d8bd105ee0cc06542787d065b858f216c304be8b022f7bbc88414fb7529834d  pnc/10k_2025/pnc-20251231_htm.xml
+ac87422e17ff1c24e5fe37d5be6884c0e12abb448155891aa3b36936610357a2  pnc/10k_2025/pnc-20251231.xsd
+82080dd3bf7d8f315524c2cf5e86f31f55cc4bcf64ccd98cc0197ee8dd213816  pnc/10k_2025/pnc-20251231_def.xml
+995dc6f110f4cde54278a289df8f09a21fe7bde03229924b0473e9b060830c4c  pnc/10k_2025/pnc-20251231_cal.xml
+81080df2bc151805efb0988f50ddd655c196af4c475acab9f63dcb365fd2dbc2  pnc/10k_2025/pnc-20251231_lab.xml
+532fa236e66436c225bd5306e5205b9809a75aa9c416e20caee84d868a61ef90  pnc/10k_2025/pnc-20251231_pre.xml
+c5775605c1a70054070358022caf88ca385a347aed84a0026b03ed96ae593423  jnj/10q_202609/jnj-20260927_htm.xml
+c8998e72e1a144d663a051a0ff1c1458ffbf018359670e42571ae5214865c4d1  jnj/10q_202609/jnj-20260927.xsd
+2e076867dba8c26ebc44dd37a10a449f5a57d9d432cbb5bba7f45f4d08bdc763  jnj/10q_202609/jnj-20260927_def.xml
+f5e7f709426c361985734ac324291165c2a947942b70fada434e96b6bc20761b  jnj/10q_202609/jnj-20260927_cal.xml
+3b208a41a4b019035ca516d59b53d074bc3f751792a37613b15d04ca460d1bb1  jnj/10q_202609/jnj-20260927_lab.xml
+7ffac5c2ec728787f0e28d71a66eb00b165ad960126d259c190b3358453c47ec  jnj/10q_202609/jnj-20260927_pre.xml
 ```
