@@ -1,0 +1,6 @@
+ticker=JNJ
+accession=0000200406-26-000197
+form=10-Q
+filing_date=2026-10-21
+cik=200406
+company=JOHNSON & JOHNSON
