@@ -547,13 +547,10 @@ class TTMStatementBuilder:
             # overwriting it in the caller's period dict. calculate_ttm_trend()
             # already does this for every other concept (GH #793); the EPS path
             # did not, which is why only EPS rows were wrong (GH #910).
-            from edgar.entity.enhanced_statement import (
-                calculate_fiscal_year_for_label,
-                detect_fiscal_year_end,
-            )
-            # Detect FYE from the same fact list the windows are built from;
-            # detect_fiscal_year_end takes a list of facts, not an EntityFacts.
-            fiscal_year_end_month = detect_fiscal_year_end(net_income_facts)
+            from edgar.entity.enhanced_statement import detect_fiscal_year_ends
+            # Detect the year ends from the same fact list the windows are built
+            # from; it takes a list of facts, not an EntityFacts.
+            fiscal_year_ends = detect_fiscal_year_ends(net_income_facts)
 
             shares_by_end, shares_by_end_annual, shares_cumulative = _share_count_maps(shares_facts)
             if not shares_by_end:
@@ -598,9 +595,7 @@ class TTMStatementBuilder:
                             avg_shares = min(avg_shares, basic_shares)
 
                 as_of_fact = window[-1]
-                label_fy = calculate_fiscal_year_for_label(
-                    as_of_fact.period_end, fiscal_year_end_month
-                )
+                label_fy = fiscal_year_ends.label_year(as_of_fact.period_end)
                 rows.append({
                     "as_of_quarter": f"{as_of_fact.fiscal_period} {label_fy}",
                     "ttm_value": ttm_income / avg_shares,
@@ -614,7 +609,9 @@ class TTMStatementBuilder:
                 return None
 
             trend = pd.DataFrame(rows)
-            trend = trend.iloc[::-1].reset_index(drop=True)
+            # Newest first; a year-end transition quarter that takes a newer
+            # quarter's label gives it up, as in calculate_ttm_trend (GH #2107)
+            trend = trend.iloc[::-1].drop_duplicates("as_of_quarter").reset_index(drop=True)
             if as_of:
                 trend = trend[trend["as_of_date"] <= as_of].reset_index(drop=True)
             if trend.empty:
