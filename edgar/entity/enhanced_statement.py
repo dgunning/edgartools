@@ -1377,6 +1377,75 @@ def detect_fiscal_year_end(facts: List[FinancialFact]) -> int:
     return most_common[0][0] if most_common else 12
 
 
+@dataclass(frozen=True)
+class FiscalYearEnds:
+    """A company's fiscal year-end month over time.
+
+    Most companies keep one year end, and then this holds the single month
+    `detect_fiscal_year_end` returns. A company that changes its year end has one
+    entry per calendar, each with the first day its fiscal years start: L3Harris
+    ran June years until 2019 and December years from 2020-01-04 (GH #2107).
+    """
+    changes: Tuple[Tuple[date, int], ...]  # (first day in force, month), ascending
+
+    @property
+    def current(self) -> int:
+        """The month in force now."""
+        return self.changes[-1][1]
+
+    def month_for(self, period_end: date) -> int:
+        """The year-end month of the fiscal year a period ending on `period_end` belongs to."""
+        from bisect import bisect_right
+        index = bisect_right([start for start, _ in self.changes], period_end) - 1
+        return self.changes[max(index, 0)][1]
+
+    def label_year(self, period_end: date) -> int:
+        """The fiscal year to label a period ending on `period_end` with."""
+        return calculate_fiscal_year_for_label(period_end, self.month_for(period_end))
+
+
+def detect_fiscal_year_ends(facts: List[FinancialFact]) -> FiscalYearEnds:
+    """Detect a company's fiscal year-end month over time from its annual facts.
+
+    Counting the most common year-end month, as `detect_fiscal_year_end` does,
+    picks the old month for a company that changed its year end, because its
+    older years outnumber the newer ones, and every period on the new calendar is
+    then labelled with the wrong fiscal year (GH #2107).
+
+    A change is recognized only from original full-year 10-K periods: 350-380 days
+    (52/53-week years included) and filed within 120 days of the year end, so a
+    re-filed comparative or a short transition period is not taken as a year.
+    The month changes where a year starts with a different month than the one
+    before it, and the new month applies from that year's first day. Two annual
+    periods that overlap across a change, or a calendar that switches back, are
+    not clear evidence of a change, and the single most common month is kept.
+    """
+    annual_spans = set()
+    for fact in facts:
+        start, end, filed = fact.period_start, fact.period_end, fact.filing_date
+        if fact.form_type != "10-K" or fact.fiscal_period != "FY" or fact.is_dimensioned:
+            continue
+        if not (start and end and filed):
+            continue
+        if 350 <= (end - start).days <= 380 and 0 <= (filed - end).days <= 120:
+            annual_spans.add((start, end))
+
+    changes: List[Tuple[date, int]] = []
+    previous_end = date.min
+    for start, end in sorted(annual_spans):
+        month = fiscal_year_end_month(end.month, end.day)
+        if not changes or month != changes[-1][1]:
+            if start <= previous_end or any(month == m for _, m in changes):
+                return FiscalYearEnds(((date.min, detect_fiscal_year_end(facts)),))
+            changes.append((start, month))
+        previous_end = max(previous_end, end)
+
+    if len(changes) < 2:
+        return FiscalYearEnds(((date.min, detect_fiscal_year_end(facts)),))
+    # Periods before the first full year seen belong to the first calendar
+    return FiscalYearEnds(((date.min, changes[0][1]), *changes[1:]))
+
+
 def is_forward_looking_schedule(fiscal_year: Optional[int],
                                period_end: Optional[date],
                                fiscal_year_end_month: int = 12) -> bool:

@@ -401,18 +401,15 @@ class TTMCalculator:
         # year-end month, as calculate_ttm_trend does (GH #793): a quarter re-filed
         # as a comparative carries the LATER filing's fiscal_year, so AAPL's quarter
         # ending 2022-12-31 read as (2024, 'Q1') (GH #1699).
-        from edgar.entity.enhanced_statement import (
-            calculate_fiscal_year_for_label,
-            detect_fiscal_year_end,
-        )
-        fiscal_year_end_month = detect_fiscal_year_end(self.facts)
+        from edgar.entity.enhanced_statement import detect_fiscal_year_ends
+        fiscal_year_ends = detect_fiscal_year_ends(self.facts)
         return TTMMetric(
             concept=ttm_quarters[0].concept,
             label=ttm_quarters[0].label,
             value=ttm_value,
             unit=ttm_quarters[0].unit,
             as_of_date=window_end,  # Most recent quarter
-            periods=[(calculate_fiscal_year_for_label(q.period_end, fiscal_year_end_month), q.fiscal_period)
+            periods=[(fiscal_year_ends.label_year(q.period_end), q.fiscal_period)
                      for q in ttm_quarters],
             period_facts=ttm_quarters,
             has_gaps=has_gaps,
@@ -432,10 +429,7 @@ class TTMCalculator:
         quarter has ended since (within a week). Otherwise the window is a
         rolling one, which has no filed amount, and this raises.
         """
-        from edgar.entity.enhanced_statement import (
-            calculate_fiscal_year_for_label,
-            detect_fiscal_year_end,
-        )
+        from edgar.entity.enhanced_statement import detect_fiscal_year_ends
         from edgar.exceptions import ValidationError
 
         reference = as_of if as_of is not None else date.today()
@@ -465,14 +459,14 @@ class TTMCalculator:
                           if q.period_start and q.period_start >= fy.period_start - timedelta(days=7)
                           and q.period_end <= year_end + timedelta(days=7)),
                          key=lambda q: q.period_end)
-        fiscal_year_end_month = detect_fiscal_year_end(self.facts)
+        fiscal_year_ends = detect_fiscal_year_ends(self.facts)
         if len(in_year) == 4 and not self._check_for_gaps(in_year):
             period_facts = in_year
-            periods = [(calculate_fiscal_year_for_label(q.period_end, fiscal_year_end_month), q.fiscal_period)
+            periods = [(fiscal_year_ends.label_year(q.period_end), q.fiscal_period)
                        for q in in_year]
         else:
             period_facts = [fy]
-            periods = [(calculate_fiscal_year_for_label(year_end, fiscal_year_end_month), 'FY')]
+            periods = [(fiscal_year_ends.label_year(year_end), 'FY')]
 
         is_stale = (reference - year_end).days > STALE_THRESHOLD_DAYS
         warning = self._generate_warning(quarterly, period_facts, False, is_stale=is_stale,
@@ -571,15 +565,13 @@ class TTMCalculator:
         # _deduplicate_by_period_end keeps the most recently filed version, the
         # as_of_fact carries that comparative-shifted fy and produces collided
         # labels like "Q1 2025" for two distinct windows (GH #793).
-        from edgar.entity.enhanced_statement import (
-            calculate_fiscal_year_for_label,
-            detect_fiscal_year_end,
-        )
-        fiscal_year_end_month = detect_fiscal_year_end(self.facts)
+        from edgar.entity.enhanced_statement import detect_fiscal_year_ends
+        fiscal_year_ends = detect_fiscal_year_ends(self.facts)
 
         # 4. Calculate only the requested number of TTM windows (from most recent)
         # For YoY growth, we need 4 extra quarters, so calculate a few more if available
         results = []
+        seen_quarters = set()
         total_available = len(sorted_facts) - 3  # Number of possible TTM windows
         num_to_calculate = min(periods, total_available)
 
@@ -602,18 +594,24 @@ class TTMCalculator:
             # Build result row. Derive the label fiscal_year from period_end + FYE
             # rather than trusting as_of_fact.fiscal_year (see GH #793).
             as_of_fact = sorted_facts[i]
-            label_fy = calculate_fiscal_year_for_label(
-                as_of_fact.period_end, fiscal_year_end_month
-            )
+            label_fy = fiscal_year_ends.label_year(as_of_fact.period_end)
+            as_of_quarter = f"{as_of_fact.fiscal_period} {label_fy}"
+            if as_of_quarter in seen_quarters:
+                # A quarter of a year-end transition carries its old-calendar
+                # fiscal_period, so it can take the label of a later quarter on the
+                # new calendar (L3Harris: Jul-Sep 2019 and Jan-Mar 2020 are both
+                # "Q1 2020"). The newer one keeps the label (GH #2107).
+                continue
+            seen_quarters.add(as_of_quarter)
             results.append({
-                'as_of_quarter': f"{as_of_fact.fiscal_period} {label_fy}",
+                'as_of_quarter': as_of_quarter,
                 'ttm_value': ttm_value,
                 'fiscal_year': label_fy,
                 'fiscal_period': as_of_fact.fiscal_period,
                 'as_of_date': as_of_fact.period_end,  # Add period_end for statement builder
                 'yoy_growth': yoy_growth,
                 'periods_included': [
-                    (calculate_fiscal_year_for_label(q.period_end, fiscal_year_end_month),
+                    (fiscal_year_ends.label_year(q.period_end),
                      q.fiscal_period)
                     for q in ttm_window
                 ],
@@ -1093,12 +1091,9 @@ class TTMCalculator:
         from dataclasses import replace
 
         from edgar.core import log
-        from edgar.entity.enhanced_statement import (
-            calculate_fiscal_year_for_label,
-            detect_fiscal_year_end,
-        )
+        from edgar.entity.enhanced_statement import detect_fiscal_year_ends
         derived = []
-        fiscal_year_end_month = detect_fiscal_year_end(self.facts)
+        fiscal_year_ends = detect_fiscal_year_ends(self.facts)
         for fy in annual:
             if not self._is_additive_concept(fy):
                 continue
@@ -1128,9 +1123,7 @@ class TTMCalculator:
                     period_start=q4_start
                 )
                 if q4_fact.period_end:
-                    calculated_fy = calculate_fiscal_year_for_label(
-                        q4_fact.period_end, fiscal_year_end_month
-                    )
+                    calculated_fy = fiscal_year_ends.label_year(q4_fact.period_end)
                     q4_fact = replace(q4_fact, fiscal_year=calculated_fy)
                 derived.append(q4_fact)
                 log.debug(f"Derived Q4 from FY: ${q4_value/1e9:.2f}B "
@@ -1197,9 +1190,7 @@ class TTMCalculator:
                 period_start=q4_start
             )
             if q4_fact.period_end:
-                calculated_fy = calculate_fiscal_year_for_label(
-                    q4_fact.period_end, fiscal_year_end_month
-                )
+                calculated_fy = fiscal_year_ends.label_year(q4_fact.period_end)
                 q4_fact = replace(q4_fact, fiscal_year=calculated_fy)
             derived.append(q4_fact)
             log.debug(
