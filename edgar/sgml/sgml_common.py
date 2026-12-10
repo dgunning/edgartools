@@ -10,10 +10,10 @@ if TYPE_CHECKING:
     from edgar.filesystem import EdgarPath
 
 from edgar.attachments import Attachment, Attachments, get_document_type, safe_attachment_filename, safe_attachment_path
-from edgar.httprequests import stream_with_retry
+from edgar.httprequests import iter_response_lines, stream_with_retry
 from edgar.sgml.filing_summary import FilingSummary
 from edgar.sgml.sgml_header import FilingHeader
-from edgar.sgml.sgml_parser import SGMLDocument, SGMLFormatType, SGMLParser, parse_document
+from edgar.sgml.sgml_parser import SECHTMLResponseError, SGMLDocument, SGMLFormatType, SGMLParser
 from edgar.sgml.text_extraction import decode_document_content, primary_document_text
 from edgar.sgml.tools import is_xml
 
@@ -60,7 +60,7 @@ def read_content(source: Union[str, Path, 'EdgarPath'], bypass_cache: bool = Fal
         # Handle URL using stream_with_retry
         for response in stream_with_retry(source, bypass_cache=bypass_cache):
             # Process each line from the response and decode from bytes
-            for line in response.iter_lines():
+            for line in iter_response_lines(response):
                 if line is not None:
                     yield line + "\n"
     elif isinstance(source, EdgarPath):
@@ -492,7 +492,6 @@ class FilingSGML:
         # a bad response from a transient SEC outage. Retry with a direct fetch.
         is_url = isinstance(source, str) and source.startswith("http")
         if is_url and len(content.strip()) < 50:
-            import logging
             logging.getLogger(__name__).info(
                 f"Cached response is empty/truncated ({len(content)} bytes) for {source}, "
                 f"retrying with direct fetch"
@@ -500,7 +499,24 @@ class FilingSGML:
             content = _fetch_url_directly(source)
 
         # Parse header and documents
-        header, documents = parse_submission_text(content)
+        try:
+            header, documents = parse_submission_text(content)
+        except SECHTMLResponseError:
+            # SEC can answer with a 502 or 504 page that a new client gets past
+            if not is_url:
+                raise
+            logging.getLogger(__name__).info(
+                f"Response for {source} is an HTML page, retrying with direct fetch"
+            )
+            try:
+                header, documents = parse_submission_text(_fetch_url_directly(source))
+            except SECHTMLResponseError as e:
+                raise SECHTMLResponseError(
+                    f"SEC returned an HTML page instead of the submission text for {source}, "
+                    "and again when refetched with a new client. If it persists, check for a "
+                    "proxy, captive portal or SEC_BASE_URL mirror answering in SEC's place.",
+                    url=source,
+                ) from e
 
         # Create FilingSGML instance
         return cls(header=header, documents=documents)

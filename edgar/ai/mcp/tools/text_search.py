@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 @tool(
     name="edgar_text_search",
+    read_only=True,
     description="""Use this to find filings that mention specific topics, products, risks, or events. Searches the actual text content of all SEC filings via EDGAR's full-text search index (EFTS). Different from edgar_search which only searches metadata.
 
 Examples:

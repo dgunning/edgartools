@@ -1,0 +1,171 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - www.sec.gov
+    method: GET
+    uri: https://www.sec.gov/Archives/edgar/data/2119451/000094787126001066/0000947871-26-001066.txt
+  response:
+    body:
+      string: "<SEC-DOCUMENT>0000947871-26-001066.txt : 20261130\n<SEC-HEADER>0000947871-26-001066.hdr.sgml
+        : 20261130\n<ACCEPTANCE-DATETIME>20261130123543\nACCESSION NUMBER:\t\t0000947871-26-001066\nCONFORMED
+        SUBMISSION TYPE:\t4\nPUBLIC DOCUMENT COUNT:\t\t1\nCONFORMED PERIOD OF REPORT:\t20261125\nFILED
+        AS OF DATE:\t\t20261130\nDATE AS OF CHANGE:\t\t20261130\n\nREPORTING-OWNER:\t\n\n\tOWNER
+        DATA:\t\n\t\tCOMPANY CONFORMED NAME:\t\t\tUeda Tatsuro\n\t\tCENTRAL INDEX
+        KEY:\t\t\t0002119451\n\t\tORGANIZATION NAME:           \t\n\n\tFILING VALUES:\n\t\tFORM
+        TYPE:\t\t4\n\t\tSEC ACT:\t\t1934 Act\n\t\tSEC FILE NUMBER:\t001-14948\n\t\tFILM
+        NUMBER:\t\t261610942\n\n\tMAIL ADDRESS:\t\n\t\tADDRESS IS A NON US LOCATION:
+        \tYES\n\t\tSTREET 1:\t\t1 TOYOTA CHO\n\t\tCITY:\t\t\tTOYOTA CITY\n\t\tNON
+        US STATE TERRITORY:  \tAICHI PREFECTURE\n\t\tPROVINCE COUNTRY:   \tM0\n\t\tZIP:\t\t\t471-8571\n\nISSUER:\t\t\n\n\tCOMPANY
+        DATA:\t\n\t\tCOMPANY CONFORMED NAME:\t\t\tTOYOTA MOTOR CORP/\n\t\tCENTRAL
+        INDEX KEY:\t\t\t0001094517\n\t\tSTANDARD INDUSTRIAL CLASSIFICATION:\tMOTOR
+        VEHICLES & PASSENGER CAR BODIES [3711]\n\t\tORGANIZATION NAME:           \t04
+        Manufacturing\n\t\tEIN:\t\t\t\t000000000\n\t\tSTATE OF INCORPORATION:\t\t\tM0\n\t\tFISCAL
+        YEAR END:\t\t\t0331\n\n\tBUSINESS ADDRESS:\t\n\t\tSTREET 1:\t\t1 TOYOTA CHO
+        TOYOTA CITY\n\t\tSTREET 2:\t\tAICHI PREFECTURE 471-8571\n\t\tCITY:\t\t\tJAPAN\n\t\tSTATE:\t\t\tM0\n\t\tZIP:\t\t\t00000\n\t\tBUSINESS
+        PHONE:\t\t81-565-28-2121\n\n\tMAIL ADDRESS:\t\n\t\tSTREET 1:\t\t1 TOYOTA CHO
+        TOYOTA CITY\n\t\tSTREET 2:\t\tAICHI PREFECTURE 471-8571\n\t\tCITY:\t\t\tJAPAN\n\t\tSTATE:\t\t\tM0\n\t\tZIP:\t\t\t00000\n</SEC-HEADER>\n<DOCUMENT>\n<TYPE>4\n<SEQUENCE>1\n<FILENAME>ownership.xml\n<DESCRIPTION>FORM
+        4 - UEDA\n<TEXT>\n<XML>\n<?xml version=\"1.0\"?>\n<ownershipDocument>\n\n
+        \   <schemaVersion>X0609</schemaVersion>\n\n    <documentType>4</documentType>\n\n
+        \   <periodOfReport>2026-11-25</periodOfReport>\n\n    <notSubjectToSection16>0</notSubjectToSection16>\n\n
+        \   <issuer>\n        <issuerCik>0001094517</issuerCik>\n        <issuerName>TOYOTA
+        MOTOR CORP/</issuerName>\n        <issuerTradingSymbol>TM</issuerTradingSymbol>\n
+        \       <issuerForeignTradingSymbol>7203</issuerForeignTradingSymbol>\n    </issuer>\n\n
+        \   <reportingOwner>\n        <reportingOwnerId>\n            <rptOwnerCik>0002119451</rptOwnerCik>\n
+        \           <rptOwnerName>Ueda Tatsuro</rptOwnerName>\n        </reportingOwnerId>\n
+        \       <reportingOwnerAddress>\n            <rptOwnerNonUSAddressFlag>true</rptOwnerNonUSAddressFlag>\n
+        \           <rptOwnerStreet1>1 TOYOTA-CHO, TOYOTA CITY</rptOwnerStreet1>\n
+        \           <rptOwnerStreet2></rptOwnerStreet2>\n            <rptOwnerCity>AICHI
+        PREFECTURE</rptOwnerCity>\n            <rptOwnerNonUSStateTerritory></rptOwnerNonUSStateTerritory>\n
+        \           <rptOwnerCountry>M0</rptOwnerCountry>\n            <rptOwnerZipCode>471-8571</rptOwnerZipCode>\n
+        \           <rptOwnerStateDescription>JAPAN</rptOwnerStateDescription>\n        </reportingOwnerAddress>\n
+        \       <reportingOwnerRelationship>\n            <isDirector>0</isDirector>\n
+        \           <isOfficer>1</isOfficer>\n            <isTenPercentOwner>0</isTenPercentOwner>\n
+        \           <isOther>0</isOther>\n            <officerTitle>Operating Officer</officerTitle>\n
+        \           <otherText></otherText>\n        </reportingOwnerRelationship>\n
+        \   </reportingOwner>\n\n    <aff10b5One>0</aff10b5One>\n\n    <nonDerivativeTable>\n
+        \       <nonDerivativeTransaction>\n            <securityTitle>\n                <value>Common
+        Stock</value>\n            </securityTitle>\n            <transactionDate>\n
+        \               <value>2026-11-25</value>\n            </transactionDate>\n
+        \           <deemedExecutionDate></deemedExecutionDate>\n            <transactionCoding>\n
+        \               <transactionFormType>4</transactionFormType>\n                <transactionCode>A</transactionCode>\n
+        \               <equitySwapInvolved>0</equitySwapInvolved>\n            </transactionCoding>\n
+        \           <transactionTimeliness></transactionTimeliness>\n            <transactionAmounts>\n
+        \               <transactionShares>\n                    <value>87</value>\n
+        \               </transactionShares>\n                <transactionPricePerShare>\n
+        \                   <value>21.13</value>\n                    <footnoteId
+        id=\"F1\"/>\n                </transactionPricePerShare>\n                <transactionAcquiredDisposedCode>\n
+        \                   <value>A</value>\n                </transactionAcquiredDisposedCode>\n
+        \           </transactionAmounts>\n            <postTransactionAmounts>\n
+        \               <sharesOwnedFollowingTransaction>\n                    <value>33045</value>\n
+        \               </sharesOwnedFollowingTransaction>\n            </postTransactionAmounts>\n
+        \           <ownershipNature>\n                <directOrIndirectOwnership>\n
+        \                   <value>I</value>\n                </directOrIndirectOwnership>\n
+        \               <natureOfOwnership>\n                    <value>By Trust</value>\n
+        \                   <footnoteId id=\"F2\"/>\n                </natureOfOwnership>\n
+        \           </ownershipNature>\n        </nonDerivativeTransaction>\n        <nonDerivativeHolding>\n
+        \           <securityTitle>\n                <value>Common Stock</value>\n
+        \           </securityTitle>\n            <postTransactionAmounts>\n                <sharesOwnedFollowingTransaction>\n
+        \                   <value>21000</value>\n                </sharesOwnedFollowingTransaction>\n
+        \           </postTransactionAmounts>\n            <ownershipNature>\n                <directOrIndirectOwnership>\n
+        \                   <value>D</value>\n                </directOrIndirectOwnership>\n
+        \           </ownershipNature>\n        </nonDerivativeHolding>\n    </nonDerivativeTable>\n\n
+        \   <footnotes>\n        <footnote id=\"F1\">The purchase was made in Japanese
+        Yen and the price was converted into U.S. dollars based on the foreign currency
+        exchange rate as of November 25, 2026 (at Japanese Yen 1.00 = U.S. dollar
+        .0063).</footnote>\n        <footnote id=\"F2\">These shares are held in trust
+        for the benefit of the Reporting Person under a share-based compensation program.</footnote>\n
+        \   </footnotes>\n\n    <ownerSignature>\n        <signatureName>/s/ Yoshihide
+        Moriyama, by PoA from Tatsuro Ueda</signatureName>\n        <signatureDate>2026-11-30</signatureDate>\n
+        \   </ownerSignature>\n</ownershipDocument>\n</XML>\n</TEXT>\n</DOCUMENT>\n</SEC-DOCUMENT>\n"
+    headers:
+      accept-ranges:
+      - bytes
+      connection:
+      - keep-alive
+      content-length:
+      - '6073'
+      content-type:
+      - text/plain
+      date:
+      - Tue, 01 Dec 2026 08:01:16 GMT
+      last-modified:
+      - Mon, 30 Nov 2026 17:36:11 GMT
+      strict-transport-security:
+      - max-age=31536000 ; includeSubDomains ; preload
+      vary:
+      - Accept-Encoding
+      x-amz-id-2:
+      - 1mi+PcvJcX4Ua6/22w64ZqBp5p0HoLODDe8pCuf4fTASEynUTHLXJCpVq/97Qsm/bHv8W/0F8i8zpBQATofr8AEaKpIxNsL/
+      x-amz-meta-mode:
+      - '33188'
+      x-amz-replication-status:
+      - PENDING
+      x-amz-request-id:
+      - DYGC5CJBS8YWYEJ7
+      x-amz-server-side-encryption:
+      - AES256
+      x-amz-version-id:
+      - Tt3XeyPXZEHoyqOA8acx4Ua.CUEroe2R
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - SAMEORIGIN
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - data.sec.gov
+    method: GET
+    uri: https://data.sec.gov/submissions/CIK0002119451.json
+  response:
+    body:
+      string: '{"cik":"0002119451","entityType":"other","sic":"","sicDescription":"","ownerOrg":"","insiderTransactionForOwnerExists":1,"insiderTransactionForIssuerExists":0,"name":"Ueda
+        Tatsuro","tickers":[],"exchanges":[],"ein":null,"lei":null,"description":"","website":"","investorWebsite":"","category":"","fiscalYearEnd":null,"stateOfIncorporation":"","stateOfIncorporationDescription":"","addresses":{"mailing":{"street1":"1
+        TOYOTA CHO","street2":null,"city":"TOYOTA CITY","stateOrCountry":null,"zipCode":"471-8571","stateOrCountryDescription":null,"isForeignLocation":1,"foreignStateTerritory":"AICHI
+        PREFECTURE","country":"Japan","countryCode":"M0"},"business":{"street1":null,"street2":null,"city":null,"stateOrCountry":null,"zipCode":null,"stateOrCountryDescription":null,"isForeignLocation":null,"foreignStateTerritory":null,"country":null,"countryCode":null}},"phone":null,"flags":"","formerNames":[],"filings":{"recent":{"accessionNumber":["0000947871-26-001066","0000947871-26-000957","0000947871-26-000909","0000947871-26-000844","0000947871-26-000730","0000947871-26-000665","0000947871-26-000647","0000947871-26-000581","0000947871-26-000479","0000947871-26-000366","0000947871-26-000265"],"filingDate":["2026-11-30","2026-10-27","2026-09-29","2026-08-27","2026-07-28","2026-06-29","2026-06-22","2026-05-27","2026-04-27","2026-03-27","2026-03-18"],"reportDate":["2026-11-25","2026-10-23","2026-09-25","2026-08-25","2026-07-24","2026-06-25","2026-06-18","2026-05-25","2026-04-24","2026-03-25","2026-03-18"],"acceptanceDateTime":["2026-11-30T17:35:43.000Z","2026-10-27T15:40:06.000Z","2026-09-29T18:04:36.000Z","2026-08-27T15:30:06.000Z","2026-07-29T00:58:07.000Z","2026-06-29T12:34:38.000Z","2026-06-22T15:18:50.000Z","2026-05-27T15:12:54.000Z","2026-04-27T16:30:47.000Z","2026-03-27T14:23:27.000Z","2026-03-18T11:53:20.000Z"],"act":["34","34","34","34","34","34","34","34","34","34","34"],"form":["4","4","4","4","4","4","4","4","4","4","3"],"fileNumber":["001-14948","001-14948","001-14948","001-14948","001-14948","001-14948","001-14948","001-14948","001-14948","001-14948","001-14948"],"filmNumber":["261610942","261488582","261422124","261327272","261213632","261131470","261105549","261023525","26898363","26801946","26765403"],"items":["","","","","","","","","","",""],"core_type":["4","4","4","4","4","4","4","4","4","4","3"],"size":[6073,6073,6075,6071,6071,7942,6068,6068,6068,6042,14168],"isXBRL":[0,0,0,0,0,0,0,0,0,0,0],"isInlineXBRL":[0,0,0,0,0,0,0,0,0,0,0],"isXBRLNumeric":[0,0,0,0,0,0,0,0,0,null,0],"primaryDocument":["xslF345X06/ownership.xml","xslF345X06/ownership.xml","xslF345X06/ownership.xml","xslF345X06/ownership.xml","xslF345X06/ownership.xml","xslF345X06/ownership.xml","xslF345X06/ownership.xml","xslF345X06/ownership.xml","xslF345X06/ownership.xml","xslF345X06/ownership.xml","xslF345X06/ownership.xml"],"primaryDocDescription":["FORM
+        4 - UEDA","FORM 4 - UEDA","FORM 4 - UEDA","FORM 4 - UEDA","FORM 4 - UEDA","FORM
+        4 - UEDA","FORM 4 - UEDA","FORM 4 - UEDA","FORM 4 - UEDA","","FORM 3 - UEDA"]},"files":[]}}'
+    headers:
+      access-control-allow-origin:
+      - '*'
+      connection:
+      - keep-alive
+      content-length:
+      - '3036'
+      content-type:
+      - application/json
+      date:
+      - Tue, 01 Dec 2026 08:01:16 GMT
+      strict-transport-security:
+      - max-age=31536000 ; preload
+      vary:
+      - Accept-Encoding
+      x-amz-apigw-id:
+      - Hsi5bEvGIAMEuIg=
+      x-amzn-requestid:
+      - c72ea5ee-513c-4066-95b7-ba67abacfbe8
+      x-amzn-trace-id:
+      - Root=1-6b0e7ea2-07d0832a70db86ac04135337
+    status:
+      code: 200
+      message: OK
+version: 1

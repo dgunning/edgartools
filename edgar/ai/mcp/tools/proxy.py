@@ -66,6 +66,7 @@ def _df_to_records(df: pd.DataFrame, limit: int, columns: Optional[list[str]] = 
 
 @tool(
     name="edgar_proxy",
+    read_only=True,
     description="""Use this for CEO compensation, executive pay, and corporate governance questions. Extracts compensation tables, pay-vs-performance metrics, and governance data from DEF 14A proxy statements.
 
 Examples:

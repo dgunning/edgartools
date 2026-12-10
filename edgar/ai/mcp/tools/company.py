@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 
 @tool(
     name="edgar_company",
+    read_only=True,
     description="""Use this as the starting point for any company-level question. Returns profile, financials, recent filings, and ownership data in one call. Control what's included with the 'include' parameter.
 
 Examples:

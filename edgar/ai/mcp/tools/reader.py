@@ -93,6 +93,7 @@ EARNINGS_STATEMENT_CHARS = 1800
 
 @tool(
     name="edgar_read",
+    read_only=True,
     description="""Use this to read the text content of specific sections from a filing. Extracts narrative content like risk factors, MD&A, business descriptions, financial tables, and event items.
 
 Use edgar_filing first to identify a filing, then edgar_read to extract its content.

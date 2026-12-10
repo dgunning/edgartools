@@ -17,7 +17,7 @@ from enum import Enum
 from functools import wraps
 from io import BytesIO
 from pathlib import Path
-from typing import Optional, Union, cast
+from typing import Iterator, Optional, Union, cast
 
 import httpcore2
 import orjson as json
@@ -615,8 +615,13 @@ def is_unreachable(exc: BaseException) -> bool:
     not help, a fallback path will not help, and the diagnostic message each one
     carries is the entire value of raising it. Swallowing those as "offline"
     would throw away the only thing that tells the user what to change.
+
+    `SECHTMLResponseError` is excluded too: SEC's server responded, with an error
+    page instead of the submission text.
     """
-    if isinstance(exc, (SSLVerificationError, IdentityNotSetError)):
+    from edgar.sgml.sgml_parser import SECHTMLResponseError
+
+    if isinstance(exc, (SSLVerificationError, IdentityNotSetError, SECHTMLResponseError)):
         return False
     if isinstance(exc, TransportError):
         return exc.status_code is None
@@ -968,6 +973,21 @@ async def get_with_retry_async(client: AsyncClient, url, identity=None, identity
                 client=client, url=next_url, identity=identity, identity_callable=identity_callable, **kwargs
             )
         return response
+
+
+# httpx2 2.18 caps a decoded line at 1 MiB and raises DecodingError past it.
+# Filing agents write a whole inline XBRL document on one line (the body of
+# Apple's FY2024 10-K is a single line of 1,502,685 characters), so the cap is
+# turned off.
+# Versions before 2.18 have no cap and no parameter.
+_ITER_LINES_HAS_LIMIT = "max_line_length" in inspect.signature(Response.iter_lines).parameters
+
+
+def iter_response_lines(response: Response) -> Iterator[str]:
+    """The lines of a streamed response, with no limit on line length."""
+    if _ITER_LINES_HAS_LIMIT:
+        return response.iter_lines(max_line_length=None)
+    return response.iter_lines()
 
 
 @wrap_transport_errors
@@ -1473,7 +1493,7 @@ def download_text_between_tags(url: str, tag: str):
     content = ""
 
     for response in stream_with_retry(url):
-        for line in response.iter_lines():
+        for line in iter_response_lines(response):
             if line:
                 # If line matches header_start, start capturing
                 if line.startswith(tag_start):

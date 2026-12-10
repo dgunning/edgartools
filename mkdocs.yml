@@ -180,6 +180,7 @@ nav:
     - SEC Compliance: resources/sec-compliance.md
     - Troubleshooting: resources/troubleshooting.md
     - Performance: resources/performance.md
+    - Upgrading to 6.7: upgrade/6.7.md
     - Upgrading to 6.6: upgrade/6.6.md
     - Upgrading to 6.5: upgrade/6.5.md
     - Upgrading to 6.4: upgrade/6.4.md

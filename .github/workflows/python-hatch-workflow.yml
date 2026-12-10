@@ -144,7 +144,7 @@ jobs:
     # later step runs the same `python -m pip` commands on all three legs.
     - name: Set up Python 3.15 (uv build, with _decimal)
       if: matrix.python-version == '3.15'
-      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
     - name: Create the 3.15 venv
       if: matrix.python-version == '3.15'
       run: |
@@ -238,7 +238,7 @@ jobs:
         fi
 
     # A pull request that stages a 6.0 change (a deprecation, a will-raise
-    # warning, "removed in 6.0") has to touch the current upgrade guide (docs/upgrade/6.6.md) in the same PR.
+    # warning, "removed in 6.0") has to touch the current upgrade guide (docs/upgrade/6.7.md) in the same PR.
     # #1200/#1201 shipped 5.55.0 deprecations with no guide entry, and nothing
     # mechanical noticed (bead edgartools-07lk.14). Pull requests only: the check
     # reads the PR's diff, and main has no PR to read. Labels are read live

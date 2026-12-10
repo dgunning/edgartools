@@ -59,11 +59,18 @@ from edgar.display.styles import print_info, print_warning
 from edgar.documents import HTMLParser, ParserConfig
 from edgar.documents.exceptions import ParsingError
 from edgar.documents.extractors.chunk_extractor import chunk_html
-from edgar.exceptions import TransportError, http_status
+from edgar.exceptions import EdgarError, TransportError, http_status
 from edgar.filesystem import EdgarPath
 from edgar.filtering import filter_by_accession_number, filter_by_cik, filter_by_date, filter_by_exchange, filter_by_form, filter_by_ticker
 from edgar.headers import FilingDirectory, IndexHeaders
-from edgar.httprequests import UNREACHABLE_ERRORS, download_file, download_text, download_text_between_tags, is_unreachable
+from edgar.httprequests import (
+    UNREACHABLE_ERRORS,
+    download_file,
+    download_json,
+    download_text,
+    download_text_between_tags,
+    is_unreachable,
+)
 from edgar.reference import describe_form
 from edgar.reference.tickers import Exchange, find_ticker, find_ticker_safe
 from edgar.richtools import Docs, print_rich, repr_rich
@@ -437,6 +444,9 @@ def read_pipe_delimited_index(index_text: str) -> pa.Table:
         read_options=pa_csv.ReadOptions(skip_rows=10,
                                         column_names=['cik', 'company', 'form', 'filing_date', 'accession_number'])
     )
+    if index_table.num_rows == 0:
+        # A header-only file infers null columns, which the casts below reject
+        return _empty_filing_index()
     index_table = index_table.set_column(
         0,
         "cik",
@@ -454,7 +464,6 @@ def fetch_filing_index(year_and_quarter: YearAndQuarter,
     url = build_full_index_url(year, quarter, index, "gz")
     try:
         index_table = fetch_filing_index_at_url(url, index)
-        return (year, quarter), index_table
     except (httpx2.HTTPStatusError, TransportError) as e:
         # The boundary wrap raises TransportError; an unwrapped path would raise
         # the httpx2 status error. http_status() reads either.
@@ -463,6 +472,94 @@ def fetch_filing_index(year_and_quarter: YearAndQuarter,
             return (year, quarter), _empty_filing_index()
         else:
             raise
+    if index_table.num_rows == 0 and (year, quarter) < current_year_and_quarter():
+        index_table = _rebuild_quarter_from_daily_indexes(year, quarter, index)
+    return (year, quarter), index_table
+
+
+def _rebuild_quarter_from_daily_indexes(year: int, quarter: int, index: str) -> pa.Table:
+    """Rebuild a finished quarter whose full-index file came back with no rows.
+
+    A quarter that has ended always has filings, so an empty full-index file is an
+    SEC defect, not an empty quarter. SEC's 2026-12-05 rebuild left 2012 Q2-Q4
+    header-only while their daily indexes stayed intact. There is no daily xbrl index.
+
+    The full index groups filings by filing date, the daily indexes by the day SEC
+    disseminated them, and a filing can be disseminated weeks after it was filed.
+    So the rebuild reads this quarter's and the next quarter's daily files and keeps
+    the rows filed in this quarter. Measured against the intact 2013 Q3 full index
+    (213,039 rows) that rebuild misses 1,560 rows and adds 210 that the full index
+    omits; this quarter's daily files alone would miss 7,208.
+    """
+    full_index_url = build_full_index_url(year, quarter, index, "idx")
+    if index not in (form_index, company_index):
+        log.warning(f"SEC's {index} index for {year} Q{quarter} is empty ({full_index_url}) and has no "
+                    f"daily equivalent, so no filings are returned for that quarter. "
+                    f"Use index='form' to get them.")
+        return _empty_filing_index()
+
+    next_quarter = (year + 1, 1) if quarter == 4 else (year, quarter + 1)
+    quarter_urls = _daily_index_urls(year, quarter, index)
+    late_urls = _daily_index_urls(*next_quarter, index)
+    daily_tables = _fetch_daily_indexes(quarter_urls + late_urls, index)
+    failed = [url for url in quarter_urls + late_urls if url not in daily_tables]
+    if any(url in quarter_urls for url in failed):
+        raise TransportError(f"SEC's {index} index for {year} Q{quarter} is empty ({full_index_url}), and "
+                             f"{len(failed)} of the daily indexes it is rebuilt from could not be "
+                             f"downloaded (first: {failed[0]}).",
+                             suggestions=["Try again in a few minutes; SEC serves these files intermittently "
+                                          "under sustained load"],
+                             url=failed[0])
+    if failed:
+        log.warning(f"Rebuilding {year} Q{quarter}: skipped {len(failed)} of {len(late_urls)} next-quarter "
+                    f"daily indexes SEC did not serve, so filings disseminated late on those days are missing.")
+    index_table = pa.concat_tables(daily_tables.values()) if daily_tables else _empty_filing_index()
+    quarter_start = date(year, 3 * quarter - 2, 1)
+    next_quarter_start = date(next_quarter[0], 3 * next_quarter[1] - 2, 1)
+    in_quarter = pc.and_(pc.greater_equal(index_table['filing_date'], pa.scalar(quarter_start, pa.date32())),
+                         pc.less(index_table['filing_date'], pa.scalar(next_quarter_start, pa.date32())))
+    index_table = index_table.filter(in_quarter)
+    if index_table.num_rows == 0:
+        raise EdgarError(f"SEC's {index} index for {year} Q{quarter} is empty ({full_index_url}) and its "
+                         f"daily indexes returned no filings either, so the filings for that quarter "
+                         f"cannot be listed.")
+    log.warning(f"SEC's {index} index for {year} Q{quarter} is empty ({full_index_url}); "
+                f"rebuilt {index_table.num_rows:,} filings from {len(daily_tables)} daily indexes.")
+    return index_table
+
+
+def _fetch_daily_indexes(urls: List[str], index: str) -> Dict[str, pa.Table]:
+    """Fetch daily index files by URL, leaving out the ones SEC would not serve.
+
+    SEC answers a long run of these with the odd 504 or a stalled connection, and one
+    failure must not sink the other ~125 files, so each failure gets one more try.
+    SEC's rate limit sets the pace; more than a few workers only queue on it.
+    """
+    def fetch(url: str) -> Optional[pa.Table]:
+        try:
+            return fetch_filing_index_at_url(url, index, filing_date_format='%Y%m%d')
+        except TransportError:
+            return None
+
+    tables = dict(zip(urls, parallel_thread_map(fetch, urls, n_workers=4), strict=True))
+    for url in [url for url, table in tables.items() if table is None]:
+        tables[url] = fetch(url)
+    return {url: table for url, table in tables.items() if table is not None}
+
+
+def _daily_index_urls(year: int, quarter: int, index: str) -> List[str]:
+    """The URLs of one quarter's daily index files of this type, from SEC's directory listing.
+
+    File names vary by era (form.20120801.idx, form.20130701.idx.gz), so they are
+    read from the listing rather than built. A quarter with no listing yet has none.
+    """
+    if (year, quarter) > current_year_and_quarter():
+        return []
+    listing_url = build_daily_index_url(year, quarter, "index", "json")
+    daily_dir = listing_url.rsplit("/", 1)[0]
+    names = sorted(item['name'] for item in download_json(listing_url)['directory']['item']
+                   if re.fullmatch(rf"{index}\.\d{{8}}\.idx(\.gz)?", item['name']))
+    return [f"{daily_dir}/{name}" for name in names]
 
 
 def fetch_daily_filing_index(date: str,
@@ -2023,23 +2120,27 @@ class Filing:
                 )
             try:
                 self._sgml = FilingSGML.from_filing(self)
-            except (ValueError, Exception) as e:
+            except Exception as e:
                 from edgar.exceptions import FilingNotFoundError, IdentityNotSetError
-                from edgar.httprequests import IdentityNotSetError
-                from edgar.sgml.sgml_parser import SECIdentityError
+                from edgar.sgml.sgml_parser import SECHTMLResponseError, SECIdentityError
                 # Don't fall back on permanent errors — propagate them
                 if isinstance(e, (SECIdentityError, FilingNotFoundError, IdentityNotSetError)):
+                    raise
+                # An HTML page that survived from_source()'s refetch is a proxy, a mirror or
+                # a lasting SEC error: raise it rather than return a homepage-only SGML
+                if isinstance(e, SECHTMLResponseError):
                     raise
                 # Propagate network/HTTP failures in both error modes. Caching
                 # a homepage-only SGML here would prevent a later download retry.
                 if is_unreachable(e) or http_status(e) is not None:
                     raise
-                # Transient content errors (empty response, HTML error page) — fall back to homepage
+                # Transient content errors (empty or malformed response) — fall back to homepage,
+                # uncached so a later call retries the full text
                 log.warning(
                     f"SGML fetch failed for {self.accession_no}, "
                     f"falling back to homepage: {e}"
                 )
-                self._sgml = FilingSGML.from_homepage(self.homepage)
+                return FilingSGML.from_homepage(self.homepage)
         return self._sgml
 
     @cached_property
