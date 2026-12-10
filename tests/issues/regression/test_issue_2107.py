@@ -76,3 +76,46 @@ def test_vf_fiscal_year_moves_from_december_to_march():
     assert statement.periods == ["Q2 2019", "Q2 2017"]
     assert df.loc[ni, "Q2 2019"] == 507_121_000
     assert df.loc[ni, "Q2 2017"] == 109_889_000
+
+
+def test_l3harris_transition_quarter_does_not_replace_first_calendar_quarter():
+    # SEC Company Facts (CIK 202058) and the original 10-Qs:
+    # 0000202058-19-000103 reports $4,431m for the September 2019 stub
+    # quarter; 0000202058-20-000040 reports $4,626m for April 2020.
+    # The original transition report is 0000202058-20-000011 (10-KT).
+    facts = [
+        financial_fact("2018-06-30", "2019-06-28", 2019, "FY", "2019-08-22", 6_801_000_000),
+        financial_fact("2019-06-29", "2019-09-27", 2020, "Q1", "2019-10-31", 4_431_000_000, "10-Q"),
+        financial_fact("2019-06-29", "2020-01-03", 2020, "FY", "2020-03-03", 9_263_000_000, "10-KT"),
+        financial_fact("2020-01-04", "2020-04-03", 2020, "Q1", "2020-05-07", 4_626_000_000, "10-Q"),
+        financial_fact("2020-01-04", "2021-01-01", 2020, "FY", "2021-03-01", 18_194_000_000),
+    ]
+
+    statement = EnhancedStatementBuilder().build_multi_period_statement(
+        facts, "IncomeStatement", annual=False
+    )
+    df = statement.to_dataframe()
+    assert df.loc[REVENUE, "Q1 2020"] == 4_626_000_000
+    assert 4_431_000_000 not in df.loc[REVENUE].values
+
+
+def test_short_expense_fact_in_regular_10k_does_not_exclude_quarter():
+    # Synthetic counterexample: a regular 10-K expense covers exactly the
+    # gap between the full-year anchors but is not a transition report.
+    facts = [
+        financial_fact("2018-07-01", "2019-06-30", 2019, "FY", "2019-08-15", 800_000_000),
+        financial_fact("2019-07-01", "2019-09-30", 2020, "Q1", "2019-11-01", 220_000_000, "10-Q"),
+        financial_fact(
+            "2019-07-01", "2019-12-31", 2019, "FY", "2020-02-20", 12_000_000,
+            concept="AdvertisingExpense",
+        ),
+        financial_fact("2020-01-01", "2020-12-31", 2020, "FY", "2021-02-20", 970_000_000),
+        financial_fact("2020-04-01", "2020-06-30", 2020, "Q2", "2020-08-03", 245_000_000, "10-Q"),
+    ]
+
+    statement = EnhancedStatementBuilder().build_multi_period_statement(
+        facts, "IncomeStatement", annual=False
+    )
+    df = statement.to_dataframe()
+    assert df.loc[REVENUE, "Q1 2020"] == 220_000_000
+    assert df.loc[REVENUE, "Q2 2020"] == 245_000_000

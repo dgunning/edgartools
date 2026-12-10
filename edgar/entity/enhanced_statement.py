@@ -12,7 +12,7 @@ Dict[str, Optional[float]] on MultiPeriodItem objects, not pandas DataFrames.
 from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 import pandas as pd
@@ -1377,8 +1377,10 @@ def detect_fiscal_year_end(facts: List[FinancialFact]) -> int:
     return most_common[0][0] if most_common else 12
 
 
-def _quarterly_year_end_history(facts: List[FinancialFact]) -> List[Tuple[date, int]]:
-    """Return year-end month changes anchored to original full-year filings.
+def _quarterly_year_end_history(
+    facts: List[FinancialFact],
+) -> Tuple[List[Tuple[date, int]], List[Tuple[date, date]]]:
+    """Return year-end changes and filing-confirmed transition spans.
 
     Use the new year's start date, not the end date or filing date, so the
     quarters before the first 10-K on that calendar are included. Short
@@ -1386,27 +1388,41 @@ def _quarterly_year_end_history(facts: List[FinancialFact]) -> List[Tuple[date, 
     With no clear change, keep the existing single-month inference.
     """
     annual_spans = set()
+    transition_spans_by_end = defaultdict(set)
     for fact in facts:
         start, end, filed = fact.period_start, fact.period_end, fact.filing_date
-        if fact.form_type != "10-K" or fact.fiscal_period != "FY" or fact.is_dimensioned:
+        if fact.form_type not in ("10-K", "10-KT") or fact.fiscal_period != "FY" or fact.is_dimensioned:
             continue
         if not (start and end and filed):
             continue
         # Allow 52/53-week fiscal years and exclude comparative periods.
-        if 350 <= (end - start).days <= 380 and 0 <= (filed - end).days <= 120:
+        if not 0 <= (filed - end).days <= 120:
+            continue
+        span_days = (end - start).days
+        if fact.form_type == "10-K" and 350 <= span_days <= 380:
             annual_spans.add((start, end))
+        elif fact.form_type == "10-KT" and 0 < span_days < 350:
+            transition_spans_by_end[end].add(start)
 
     history = []
+    transitions = []
     previous_end = date.min
     for start, end in sorted(annual_spans):
         month = fiscal_year_end_month(end.month, end.day)
         if not history or month != history[-1][1]:
             if start <= previous_end:
                 # Conflicting annual spans are not evidence of a calendar change.
-                return []
+                return [], []
+            if history and (start - previous_end).days > 1:
+                # An original 10-KT must cover the whole gap. A short fact
+                # in a regular 10-K does not establish a transition period.
+                transition_end = start - timedelta(days=1)
+                transition_start = previous_end + timedelta(days=1)
+                if transition_start in transition_spans_by_end.get(transition_end, ()):
+                    transitions.append((transition_start, transition_end))
             history.append((start, month))
         previous_end = max(previous_end, end)
-    return history if len(history) > 1 else []
+    return (history, transitions) if len(history) > 1 else ([], [])
 
 
 def is_forward_looking_schedule(fiscal_year: Optional[int],
@@ -1836,7 +1852,7 @@ class EnhancedStatementBuilder:
         else:
             # Prefer the calendar in effect for each quarter when there is clear
             # evidence of a year-end change (GH #2107).
-            year_end_history = _quarterly_year_end_history(facts)
+            year_end_history, transitions = _quarterly_year_end_history(facts)
             year_start_dates = [start for start, _ in year_end_history]
             valid_quarterly_periods = []
 
@@ -1850,6 +1866,12 @@ class EnhancedStatementBuilder:
 
                 # Skip FY periods - we only want Q1/Q2/Q3/Q4 for quarterly mode
                 if fiscal_period == 'FY':
+                    continue
+
+                # A stub quarter is not a regular quarter in either calendar.
+                # Exclude it before grouping, where its label could collide
+                # with (and supply facts to) a different economic period.
+                if any(start <= period_end_date <= end for start, end in transitions):
                     continue
 
                 # Validate fiscal_year is consistent with period_end (Issues #781, #779)
