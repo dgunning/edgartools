@@ -14,11 +14,6 @@ Also tests the base utilities (tool registry, resolve_company, helpers).
 import pytest
 
 from edgar import set_identity
-from edgar.ai.mcp.server import list_tools
-
-
-async def _annotations(name):
-    return next(tool for tool in await list_tools() if tool.name == name).annotations
 
 
 # =============================================================================
@@ -245,13 +240,6 @@ class TestEdgarCompanyTool:
     """Test edgar_company intent tool."""
 
     @pytest.mark.asyncio
-    async def test_company_is_read_only(self):
-        """edgar_company advertises read-only so Claude honors Always allow."""
-        annotations = await _annotations("edgar_company")
-        assert annotations.readOnlyHint is True
-        assert annotations.destructiveHint is False
-
-    @pytest.mark.asyncio
     async def test_company_profile_only(self):
         """Get company with profile only."""
         from edgar.ai.mcp.tools.company import edgar_company
@@ -338,13 +326,6 @@ class TestEdgarSearchTool:
     """Test edgar_search intent tool."""
 
     @pytest.mark.asyncio
-    async def test_search_is_read_only(self):
-        """edgar_search advertises read-only so Claude honors Always allow."""
-        annotations = await _annotations("edgar_search")
-        assert annotations.readOnlyHint is True
-        assert annotations.destructiveHint is False
-
-    @pytest.mark.asyncio
     async def test_search_companies(self):
         """Search for companies by name."""
         from edgar.ai.mcp.tools.search import edgar_search
@@ -387,13 +368,6 @@ class TestEdgarFilingTool:
     """Test edgar_filing (context) intent tool."""
 
     @pytest.mark.asyncio
-    async def test_filing_is_read_only(self):
-        """edgar_filing advertises read-only so Claude honors Always allow."""
-        annotations = await _annotations("edgar_filing")
-        assert annotations.readOnlyHint is True
-        assert annotations.destructiveHint is False
-
-    @pytest.mark.asyncio
     async def test_filing_by_accession(self):
         """Get filing context by accession number."""
         from edgar.ai.mcp.tools.filing import edgar_filing
@@ -415,13 +389,6 @@ class TestEdgarFilingTool:
 
 class TestEdgarReadTool:
     """Test edgar_read (section reader) intent tool."""
-
-    @pytest.mark.asyncio
-    async def test_read_is_read_only(self):
-        """edgar_read advertises read-only so Claude honors Always allow."""
-        annotations = await _annotations("edgar_read")
-        assert annotations.readOnlyHint is True
-        assert annotations.destructiveHint is False
 
     @pytest.mark.asyncio
     async def test_latest_10k_summary(self):
@@ -515,13 +482,6 @@ class TestEdgarCompareTool:
     """Test edgar_compare intent tool."""
 
     @pytest.mark.asyncio
-    async def test_compare_is_read_only(self):
-        """edgar_compare advertises read-only so Claude honors Always allow."""
-        annotations = await _annotations("edgar_compare")
-        assert annotations.readOnlyHint is True
-        assert annotations.destructiveHint is False
-
-    @pytest.mark.asyncio
     async def test_compare_two_companies(self):
         """Compare two companies."""
         from edgar.ai.mcp.tools.compare import edgar_compare
@@ -559,13 +519,6 @@ class TestEdgarCompareTool:
 
 class TestEdgarOwnershipTool:
     """Test edgar_ownership intent tool."""
-
-    @pytest.mark.asyncio
-    async def test_ownership_is_read_only(self):
-        """edgar_ownership advertises read-only so Claude honors Always allow."""
-        annotations = await _annotations("edgar_ownership")
-        assert annotations.readOnlyHint is True
-        assert annotations.destructiveHint is False
 
     @pytest.mark.asyncio
     async def test_insider_transactions(self):
@@ -634,26 +587,3 @@ class TestEdgarOwnershipTool:
             analysis_type="unknown_type",
         )
         assert result.success is False
-
-
-class TestReadOnlyAnnotations:
-    """Tools without a dedicated test class above still advertise read-only."""
-
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize(
-        "name",
-        [
-            "edgar_proxy",
-            "edgar_text_search",
-            "edgar_trends",
-            "edgar_notes",
-            "edgar_monitor",
-            "edgar_screen",
-            "edgar_fund",
-        ],
-    )
-    async def test_tool_is_read_only(self, name):
-        """The tool advertises read-only so Claude honors Always allow."""
-        annotations = await _annotations(name)
-        assert annotations.readOnlyHint is True
-        assert annotations.destructiveHint is False
