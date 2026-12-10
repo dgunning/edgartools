@@ -333,7 +333,8 @@ class Financials:
                 QName such as 'us-gaap:Revenues'.
             by: 'segment' (or its axis QName, 'us-gaap:StatementBusinessSegmentsAxis').
             period: None for every reporting period (fiscal years of a 10-K, quarters of a
-                10-Q), 'YTD' for a 10-Q's year-to-date, or one period such as 'FY2025'.
+                10-Q), 'YTD' for a 10-Q's year-to-date, one period such as 'FY2025', or a
+                list of periods in the order to show them.
 
         Returns:
             Breakdown: rows for segments, subtotals, reconciling items and any unexplained

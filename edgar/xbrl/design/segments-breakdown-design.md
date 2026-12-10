@@ -120,9 +120,17 @@ presentation trees. Every stage after hierarchy runs once per period.
    `RevenuesNetOfInterestExpense`, `RegulatedAndUnregulatedOperatingRevenue`, `PremiumsEarnedNet`,
    `OperatingLeaseLeaseIncome`, `PremiumsWrittenNet`; then any revenue-like monetary concept.
    Percent, ratio, per-share and count concepts are excluded.
-   For drill-down, the statement line's concept is mapped to its standard concept
-   (`get_standard_concept`), and the family (`members_of`) supplies alternates; the result says
-   when it used a related concept rather than the line's own tag.
+   For drill-down (`StatementLineItem.breakdown()`, in `line.py`), only the line's own concept
+   is broken down, for the statement's own columns, so the result reconciles to the number on
+   the statement. A related concept from the line's standard family (`members_of`) is never
+   substituted: on the 69 10-Ks scored in section 7, 71 lines had only a related concept tagged by
+   segment, and for 69 of them that concept was a different amount (AIG, CB, PGR and TRV
+   "Total revenues" against earned premiums; GOOGL `Revenues` 402,836M against
+   `RevenueFromContractWithCustomerExcludingAssessedTax` 401,426M). The error names such
+   concepts with their amounts, so the caller can break one down knowingly. Of the 550 lines
+   whose own concept is tagged by segment, 366 reconcile (revenue 56 of 72, goodwill 41 of 46,
+   total assets 27 of 35); expense lines mostly show an unexplained gap. A 10-Q line covers
+   its quarters and year to date together; columns that share an end date are named by key.
 3. **Value each member** by fact signature, meaning the set of other axes and members on a fact.
    - Qualifier axes take a single member across all segment facts and are ignored
      (PGR: every segment fact carries ProductOrService=UnderwritingOperations).
@@ -311,7 +319,9 @@ any `unexplained` into a tie by using a non-standard row, fails review.
    `breakdown(concept)` for any other measure. `assets` raises `SegmentDataNotFoundError` when
    `us-gaap:Assets` is not tagged by segment; `segments()` raises when neither a revenue concept
    nor a profit measure is on the segment axis. Picks scored in section 7.
-3. `StatementLineItem.breakdown()` with concept-family matching.
+3. `StatementLineItem.breakdown()`. Done: the line's own concept only, for the statement's
+   columns; a related family concept is named in the error, never substituted (section 4,
+   step 2). `period=` also takes a list of periods.
 4. `geography`, `product` and `customer` aliases, and two-axis cross-cuts.
 
 Each step updates the skill YAML so agents can find the feature, and adds a documented example

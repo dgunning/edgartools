@@ -123,6 +123,21 @@ patterns:
       reconciliation status (unexplained / not_checkable) before using total(). Untagged
       assets, or no revenue or profit on the segment axis, raise SegmentDataNotFoundError.
 
+  - name: Drill a Statement Line Down by Segment
+    when: Need one income statement or balance sheet line (revenue, total assets, goodwill) split by reportable segment
+    code: |
+      income = financials.income_statement()
+      bd = income["Total revenues"].breakdown("segment")   # exact label; or income.search("revenue")[0]
+      bd.total("FY2025")                            # the line's own value; rows add up to it (UNH: 447,567,000,000)
+      bd.reconciliation["2025-12-31"].status        # 'tie' / 'tie_with_reconciling' / 'unexplained' / 'not_checkable'
+      financials.balance_sheet()["Total assets"].breakdown()   # the statement's own columns
+      # 10-Q: columns are the statement's quarters and year to date; period="YTD" for year to date only
+    note: |
+      Uses the line's own concept only. If it is not tagged by segment, SegmentDataNotFoundError names
+      related concepts that are (e.g. an insurer's earned premiums under "Total revenues") with their
+      amounts; break one down with financials.breakdown('<qname>') if it is what you want. A heading
+      or a member row (e.g. "Products") raises ValidationError.
+
   - name: Cash Interest and Income Taxes Paid
     when: Need cash paid for interest or income taxes (not the accrual expense)
     code: |
