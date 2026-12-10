@@ -67,12 +67,12 @@ class Reconciliation:
     def ok(self) -> bool:
         return self.status in ("tie", "tie_with_reconciling")
 
-    def describe(self, labels: Optional[Mapping[str, str]] = None) -> str:
+    def describe(self, labels: Optional[Mapping[str, str]] = None, noun: str = "segments") -> str:
         if self.status == "tie":
-            return "segments tie to the consolidated total"
+            return f"{noun} tie to the consolidated total"
         if self.status == "tie_with_reconciling":
             names = [(labels or {}).get(m, m) for m in self.rows_used]
-            return f"segments tie with reconciling rows ({', '.join(names)})"
+            return f"{noun} tie with reconciling rows ({', '.join(names)})"
         if self.status == "unexplained":
             return f"{self.residual:+,.0f} unexplained (shown as a row)"
         return "no consolidated fact to check against"
@@ -106,8 +106,12 @@ PeriodArg = Optional[Union[str, int]]
 class Breakdown:
     """A concept broken down along one axis for every reporting period of one filing.
 
-    `rows` holds every row, segments, subtotals, reconciling and unexplained alike.
+    `rows` holds every row, segments, subtotals, reconciling and unexplained alike. A row's
+    role is 'segment' for a member of the axis being broken down, whichever axis that is (a
+    reportable segment, a geographic area, a product line).
     The level-0 rows of a period add up to the consolidated total; `total()` returns it.
+    `classification` names the filing's table whose members are the rows, for an axis that
+    carries several classifications (product, geography); None for the segment axis.
     """
     concept: str
     concept_label: str
@@ -122,6 +126,7 @@ class Breakdown:
     warnings: Tuple[str, ...]
     entity_name: Optional[str] = None
     document: Optional[str] = None
+    classification: Optional[str] = None
 
     # -- periods --------------------------------------------------------------
     def _column(self, period: PeriodArg) -> str:

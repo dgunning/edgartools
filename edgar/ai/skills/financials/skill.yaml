@@ -138,6 +138,21 @@ patterns:
       amounts; break one down with financials.breakdown('<qname>') if it is what you want. A heading
       or a member row (e.g. "Products") raises ValidationError.
 
+  - name: Revenue by Geography or Product
+    when: Need revenue split by region or country, or by product line, reconciled to the consolidated total
+    code: |
+      bd = financials.breakdown("Revenue", by="geography")   # or by="product"
+      bd.to_dataframe(roles="segment")              # one row per region; columns are period end dates
+      bd.classification                             # the filing's table the rows come from
+      bd.reconciliation["2026-06-30"].status        # 'tie' when the rows add up to revenue
+      financials.income_statement()["Revenue"].breakdown("product")   # from a statement line
+    note: |
+      Filings often tag several classifications on one axis (MSFT: product vs service AND ten
+      product lines). The rows are the members of one table that add up (MSFT product: the ten
+      lines, Server Products and Cloud Services 129,425,000,000); other tables that add up are
+      named in bd.warnings. A gap (an overlapping memo region, a US-only disclosure) is shown as an
+      'Unexplained difference' row. by="customer" raises: major customers are tagged as percentages.
+
   - name: Cash Interest and Income Taxes Paid
     when: Need cash paid for interest or income taxes (not the accrual expense)
     code: |

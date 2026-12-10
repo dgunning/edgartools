@@ -1,4 +1,5 @@
-"""Drill-down from a statement line: the line's own concept by segment, for the line's periods.
+"""Drill-down from a statement line: the line's own concept by segment (or geography or product),
+for the line's periods.
 
 Only the line's own concept is broken down, and it is checked against the number on the
 statement: the consolidated fact, or, when the filing has none for a period (a line the
@@ -17,7 +18,7 @@ from typing import List, Optional, Sequence, Union
 import pandas as pd
 
 from edgar.exceptions import SegmentDataNotFoundError, ValidationError
-from edgar.xbrl.segments.axes import SEGMENT_AXIS, dim_column
+from edgar.xbrl.segments.axes import dim_column, resolve_axis
 
 __all__ = ["line_breakdown"]
 
@@ -27,12 +28,12 @@ _MAX_RELATED = 3
 def line_breakdown(xbrl, row, by: str = "segment",
                    period: Union[None, str, int, Sequence[Union[str, int]]] = None,
                    period_keys: Optional[Sequence[str]] = None):
-    """Break a rendered statement row down by segment.
+    """Break a rendered statement row down by segment, geography or product.
 
     Args:
         xbrl: the statement's XBRL object.
         row: the rendered statement row (`StatementLineItem` passes its own).
-        by: 'segment' or its axis QName.
+        by: 'segment', 'geography' or 'product', or an axis QName.
         period: None for the statement's periods, in its column order (a 10-Q's quarters
             and year to date together); otherwise as `Financials.breakdown()`.
         period_keys: the statement's columns as period keys. Without them, every period
@@ -40,7 +41,7 @@ def line_breakdown(xbrl, row, by: str = "segment",
 
     Raises:
         ValidationError: the row is a heading, or one member of an axis (a cross-cut).
-        SegmentDataNotFoundError: the row's concept is not tagged by segment; the reason
+        SegmentDataNotFoundError: the row's concept is not tagged on the axis; the reason
             names related concepts that are, with their amounts.
     """
     from edgar.xbrl.segments import breakdown
@@ -58,7 +59,7 @@ def line_breakdown(xbrl, row, by: str = "segment",
         names = ", ".join(f"{m.get('dimension')} = {m.get('member_label') or m.get('member')}" for m in members)
         raise ValidationError(
             f"'{label}' is one member of an axis ({names or 'a dimension'}); breaking a member down "
-            f"by segment is a cross-cut, which is not supported yet. Break down its total line instead.",
+            f"by {by} is a cross-cut, which is not supported yet. Break down its total line instead.",
             parameter="line", invalid_value=label)
     qname = concept.replace("_", ":", 1)
     keys = list(period_keys) if period_keys else sorted(meta.get("period_types") or {},
@@ -69,19 +70,20 @@ def line_breakdown(xbrl, row, by: str = "segment",
     try:
         return breakdown(xbrl, qname, by=by, period=periods, targets=targets)
     except SegmentDataNotFoundError as e:
-        hint = _related_hint(xbrl, qname, meta.get("standard_concept"), keys)
+        hint = _related_hint(xbrl, qname, meta.get("standard_concept"), keys, by)
         if not hint:
             raise
         raise SegmentDataNotFoundError(filing=e.filing, views=e.views, reason=f"{e.reason}. {hint}") from None
 
 
-def _related_hint(xbrl, qname: str, standard_concept: Optional[str], keys: List[str]) -> str:
-    """Related concepts tagged by segment, each with its amount and the line's, or ''."""
+def _related_hint(xbrl, qname: str, standard_concept: Optional[str], keys: List[str], by="segment") -> str:
+    """Related concepts tagged on the `by` axis, each with its amount and the line's, or ''."""
     family = _family(standard_concept) if standard_concept else frozenset()
     if not family:
         return ""
     frame = xbrl.facts.query().with_dimensions().to_dataframe()
-    seg_col = dim_column(SEGMENT_AXIS)
+    axis, alias = resolve_axis(by)
+    seg_col = dim_column(axis)
     if seg_col not in frame:
         return ""
     on_axis = frame[frame[seg_col].notna() & frame.numeric_value.notna()]
@@ -100,9 +102,9 @@ def _related_hint(xbrl, qname: str, standard_concept: Optional[str], keys: List[
             parts.append(f"{concept} ({_fmt(amount)}, the same amount as this line)")
         else:
             parts.append(f"{concept} ({_fmt(amount)}; this line is {_fmt(line_value)})")
-    return (f"Related concepts tagged by segment: {'; '.join(parts)}. They are not substituted, "
+    return (f"Related concepts tagged by {alias}: {'; '.join(parts)}. They are not substituted, "
             f"because they usually measure something else; break one down with "
-            f"Financials.breakdown('{related[0]}')")
+            f"Financials.breakdown('{related[0]}'{'' if alias == 'segment' else f', by={alias!r}'})")
 
 
 @functools.lru_cache(maxsize=256)
