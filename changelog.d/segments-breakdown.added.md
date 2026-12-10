@@ -1,1 +1,0 @@
-**`Financials.breakdown("Revenue", by="segment")` breaks a concept down by reportable segment and reconciles it to the consolidated total.** It returns every reporting period with segments, subtotals and the reconciling rows that close the gap, and reports a period that does not tie as unexplained. On a 39-filing sample of 10-Ks, 33 tie to the consolidated fact.
