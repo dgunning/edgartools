@@ -621,24 +621,29 @@ def test_manager_properties_integration_with_existing_code():
     rich_repr = thirteenF.__rich__()
     assert rich_repr is not None
 
+# Berkshire Hathaway's 13F-HR filed 2012-11-14, a TXT-only (multiline) filing.
+# Pinned by accession rather than looked up with get_filings(2012, 4): SEC's
+# 2026-12-05 rebuild left the 2012 Q2-Q4 full indexes header-only, and these
+# tests cover TXT parsing, not the quarterly index. Its summary page reports
+# 119 entries and a value total of $75,326,633 thousand.
+Berkshire2012_13F: Filing = Filing(form='13F-HR',
+                                   filing_date='2012-11-14',
+                                   company='BERKSHIRE HATHAWAY INC', cik=1067983,
+                                   accession_no='0001193125-12-470800')
+
+
 @pytest.mark.network
 @pytest.mark.slow
 def test_text_format_13F_has_holdings():
     """Test that TXT format 13F filings parse holdings correctly."""
     # Note: JANA Partners 2012 Q4 filing appears to be a notice/amendment without holdings table
     # Use Berkshire instead as it has holdings
-    filings_2012_q4 = get_filings(2012, 4, form="13F-HR")
-    brk_filings = filings_2012_q4.filter(cik=1067983)  # Berkshire Hathaway
+    thirteenf = Berkshire2012_13F.obj()
 
-    assert len(brk_filings) > 0, "Should find Berkshire 13F filing in 2012 Q4"
-
-    # Get the first filing
-    thirteenf = brk_filings[0].obj()
-
-    # Should have holdings
+    # Should have holdings: the filing's summary page reports 119 entries, $75,326,633 thousand
     assert thirteenf is not None
-    assert thirteenf.total_holdings is not None, "Filing should have total_holdings set"
-    assert thirteenf.total_holdings > 0, "Berkshire filing should have holdings"
+    assert thirteenf.total_holdings == 119
+    assert thirteenf.total_value == 75_326_633_000
 
     # Infotable should be populated
     infotable = thirteenf.infotable
@@ -657,13 +662,8 @@ def test_text_format_13F_has_holdings():
 @pytest.mark.slow
 def test_text_format_13F_repr_renders_holdings():
     """Test that repr() and __str__() render holdings correctly for TXT format filings."""
-    # Get Berkshire 2012 Q4 filing (multiline format)
-    filings_2012_q4 = get_filings(2012, 4, form="13F-HR")
-    brk_filings = filings_2012_q4.filter(cik=1067983)  # Berkshire Hathaway
-
-    assert len(brk_filings) > 0, "Should find Berkshire 13F filing in 2012 Q4"
-
-    thirteenf = brk_filings[0].obj()
+    # Berkshire 2012 Q4 filing (multiline format)
+    thirteenf = Berkshire2012_13F.obj()
 
     # Get string representation
     repr_str = repr(thirteenf)
@@ -688,13 +688,8 @@ def test_text_format_13F_repr_renders_holdings():
 @pytest.mark.slow
 def test_text_format_multiline_vs_columnar():
     """Test that TXT format parsing works for 2012-era filings."""
-    # Get multiple 2012 Q4 filings - these use the multiline format
-    filings_2012_q4 = get_filings(2012, 4, form="13F-HR")
-
-    # Get Berkshire Hathaway filing (multiline format)
-    brk_filings = filings_2012_q4.filter(cik=1067983)
-    assert len(brk_filings) > 0, "Should find Berkshire filing"
-    berkshire = brk_filings[0].obj()
+    # Berkshire Hathaway's 2012 filing uses the multiline format
+    berkshire = Berkshire2012_13F.obj()
 
     # Should have holdings
     assert berkshire.total_holdings is not None, "Berkshire should have total_holdings"
