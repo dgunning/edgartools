@@ -24,19 +24,27 @@ __all__ = ["ProfitMeasure", "ProfitChoice", "profit_measures", "choose_primary",
            "is_component", "family_of"]
 
 # --- which concepts are profit-like ---------------------------------------------------------
-_NOT_AN_AMOUNT = re.compile(r"Percent|Ratio(?![a-z])|PerShare|Number(?![a-z])|Count(?![a-z])|Shares|Rate$")
+_NOT_AN_AMOUNT = re.compile(r"Percent|Ratio(?![a-z])|Per\w*Share|Number(?![a-z])|Count(?![a-z])|Shares|Rate$")
 _BALANCE = re.compile(r"Assets|Goodwill|Capital|Expenditure|PropertyPlantAndEquipment|Payments|Receivable|"
                       r"Liabilit|Inventor|Deposits|Loans|FinancingReceivable|EquityMethodInvestments$|"
                       r"AverageAmount|AverageBalance|LongLived|Additions$", re.I)
-_PROFIT = re.compile(r"OperatingIncomeLoss|NetIncomeLoss|ProfitLoss|GrossProfit|IncomeLossFrom|BeforeIncomeTax|"
-                     r"PreTax|UnderwritingIncome|EBITDA|Earnings|SegmentIncome|SegmentProfit|SegmentMargin|"
-                     r"Margin|NetOperatingIncome|OperatingResult|^Income|IncomeLoss|Adjusted\w*Income", re.I)
+_PROFIT = re.compile(r"OperatingIncome|OperatingProfit|NetIncome|ProfitLoss|GrossProfit|IncomeLossFrom|"
+                     r"BeforeIncomeTax|PreTax|UnderwritingIncome|(?-i:EBIT)|Earnings|SegmentIncome|SegmentProfit|"
+                     r"Segment\w*(?:Income|Profit)|Margin|OperatingResult|^Income|IncomeLoss|"
+                     r"Adjusted\w*(?:Income|Profit)", re.I)
 _EXPENSE = re.compile(r"Expense|Cost|TaxesExcluding|IncomeTaxes?Paid", re.I)
+# Expense words after "Before" or "Excluding" name what the measure leaves out, not what it is:
+# us-gaap:IncomeLossFromContinuingOperationsBeforeInterestExpenseInterestIncomeIncomeTaxes... is EBIT.
+_LEAVES_OUT = re.compile(r"Before|Excluding|Excl(?=[A-Z])")
+# Profit-like words, but never a segment's operating result (cvx:NonoperatingIncome is one
+# line of Chevron's segment note, not its measure).
+_NOT_PROFIT = re.compile(r"^IncomeTax|IncomeTax(?:Expense|Benefit)$|TaxBenefit$|Discontinued|RetainedEarnings|"
+                         r"ComprehensiveIncome|Non-?operating", re.I)
 _REVENUE_LIKE = re.compile(r"Revenue|Premium|Sales|LeaseIncome|NoninterestIncome|InterestIncome|InvestmentIncome|"
                            r"InterestAndDividend|FeesAnd|Commission|TradingGains|InterestRevenue", re.I)
 # Words that keep a concept profit-like even when it also names a revenue source.
 _PROFIT_DESPITE_REVENUE = re.compile(r"Profit|OperatingIncomeLoss|NetIncomeLoss|Underwriting|IncomeLossFrom|"
-                                     r"BeforeIncomeTax|EBITDA|Adjusted\w*Income")
+                                     r"BeforeIncomeTax|EBIT|Adjusted\w*Income")
 _STRUCTURAL = re.compile(r"(Axis|Domain|Member|Table|LineItems|Abstract|TextBlock)$")
 
 
@@ -48,7 +56,9 @@ def is_profit_like(qname: str) -> bool:
         return False
     if _BALANCE.search(local) and not re.search(r"Income|Profit", local):
         return False
-    if not _PROFIT.search(local) or _EXPENSE.search(local):
+    if not _PROFIT.search(local) or _NOT_PROFIT.search(local):
+        return False
+    if _EXPENSE.search(_LEAVES_OUT.split(local, maxsplit=1)[0]):
         return False
     return not (_REVENUE_LIKE.search(local) and not _PROFIT_DESPITE_REVENUE.search(local))
 
@@ -65,12 +75,15 @@ _STANDARD_COMPONENTS = frozenset({
 })
 # A filer's own concept is a component when its name or label says it is one slice of the
 # measure (other segment items, the noncontrolling share) or a subtotal taken before a
-# deduction the measure makes (income before the provision for credit losses). Cigna tags
-# ci:OtherSegmentItemsIncomeLossAttributableToNCI; U.S. Bancorp usb:IncomeBeforeProvisionAndIncomeTaxes.
+# deduction the measure makes (income before the provision for credit losses), or the
+# equity-method share. Cigna tags ci:OtherSegmentItemsIncomeLossAttributableToNCI; U.S. Bancorp
+# usb:IncomeBeforeProvisionAndIncomeTaxes. "Before (the) provision for income taxes" is pre-tax
+# income, the measure itself, not a component.
 _COMPONENT_NAME = re.compile(r"OtherSegmentItems|AttributableTo(?:Noncontrolling|NonControlling|Minority|NCI)|"
-                             r"NCI$|Before(?:Provision|CreditLoss)|PreProvision", re.I)
+                             r"NCI$|Before(?:Provision(?!For(?:Income)?Tax)|CreditLoss)|PreProvision|"
+                             r"EquityMethod|EquityIn\w*Earnings|EquityEarnings", re.I)
 _COMPONENT_LABEL = re.compile(r"other segment items|attributable to (?:non-?controlling|minority)|\bNCI\b|"
-                              r"before (?:the )?provision|pre-?provision", re.I)
+                              r"before (?:the )?provision(?! for (?:income )?tax)|pre-?provision", re.I)
 
 
 def is_component(qname: str, label: str = "") -> bool:
@@ -95,7 +108,7 @@ def _is_standard(qname: str) -> bool:
 # --- families --------------------------------------------------------------------------------
 # (rank, name). Lower ranks win; equal ranks fall back to presentation order.
 _FAMILIES: Tuple[Tuple[int, str, Callable[[str], bool]], ...] = (
-    (0, "company-specific", lambda q: not q.startswith("us-gaap:")),
+    (0, "company-specific", lambda q: not _is_standard(q)),
     (0, "underwriting income", lambda q: "Underwriting" in q),
     (1, "operating income", lambda q: q.endswith(":OperatingIncomeLoss")),
     (2, "net income", lambda q: q.endswith(":NetIncomeLoss")),
@@ -137,8 +150,9 @@ class ProfitChoice:
     """How the primary segment profit measure was chosen.
 
     `rule` states the rule; `candidates` are every profit measure in presentation order;
-    `alternatives` are the candidates in other families than the pick, and `ambiguous` is
-    True when there are any, because XBRL does not say which measure the CODM uses.
+    `alternatives` are the candidates in other families than the pick (each company-specific
+    concept counting as its own), and `ambiguous` is True when there are any, because XBRL
+    does not say which measure the CODM uses.
     """
     measure: ProfitMeasure
     rule: str
@@ -237,5 +251,8 @@ def choose_primary(measures: Sequence[ProfitMeasure]) -> Optional[ProfitChoice]:
 
 
 def _alternatives(measures: Iterable[ProfitMeasure], pick: ProfitMeasure) -> Tuple[ProfitMeasure, ...]:
+    """Other measures the CODM could be using: another family, or another company-specific
+    concept (two filer-defined measures are two measures, not one family)."""
     return tuple(m for m in measures
-                 if m.concept != pick.concept and m.family != pick.family and not m.component)
+                 if m.concept != pick.concept and not m.component
+                 and (m.family != pick.family or m.family == "company-specific"))

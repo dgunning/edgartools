@@ -227,6 +227,24 @@ def test_no_profit_measure_raises_with_reason():
     ("us-gaap:IncomeTaxExpenseBenefit", False),
     ("us-gaap:InterestAndDividendIncomeOperating", False),
     ("us-gaap:EarningsPerShareBasic", False),
+    # Filer-defined names for the segment measure.
+    ("abc:SegmentOperatingProfit", True),
+    ("abc:OperatingIncome", True),
+    ("abc:AdjustedEBIT", True),
+    ("abc:SegmentNetIncome", True),
+    # Expense words after "Before" or "Excluding" say what the measure leaves out: EBIT.
+    ("us-gaap:IncomeLossFromContinuingOperationsBeforeInterestExpenseInterestIncomeIncomeTaxes"
+     "ExtraordinaryItemsNoncontrollingInterestsNet", True),
+    ("abc:AdjustedEBITDAExcludingStockBasedCompensationExpense", True),
+    # Profit-like words that are never the measure.
+    ("abc:IncomeTaxBenefit", False),
+    ("us-gaap:IncomeLossFromDiscontinuedOperationsNetOfTax", False),
+    ("us-gaap:OtherComprehensiveIncomeLossNetOfTax", False),
+    ("abc:RetainedEarnings", False),
+    ("cvx:NonoperatingIncome", False),
+    ("us-gaap:NoninterestIncomeOtherOperatingIncome", False),
+    ("us-gaap:IncomeLossFromContinuingOperationsPerBasicShare", False),
+    ("abc:DebitCardFees", False),                   # EBIT is matched case-sensitively
 ])
 def test_profit_like_classifier(qname, expected):
     assert is_profit_like(qname) is expected
@@ -242,6 +260,11 @@ def test_profit_like_classifier(qname, expected):
     ("ci:AdjustedIncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
      "Pre-tax adjusted income (loss) from operations", False),
     ("lyv:AdjustedOperatingIncome", "AOI", False),
+    # "Before provision for income taxes" is pre-tax income, the measure itself.
+    ("abc:IncomeBeforeProvisionForIncomeTaxes", "Income before provision for income taxes", False),
+    ("abc:AdjustedPretaxIncome", "Adjusted income before the provision for income taxes", False),
+    # A filer's own equity-method line is a slice, like the standard concept.
+    ("abc:EquityInEarningsOfUnconsolidatedAffiliates", "", True),
 ])
 def test_component_test_is_narrow(qname, label, expected):
     assert is_component(qname, label) is expected
@@ -262,6 +285,51 @@ def test_family_priority_then_presentation_order():
     assert choice.measure.concept == "us-gaap:OperatingIncomeLoss"
     assert "x:IncomeBeforeProvision" not in [a.concept for a in choice.alternatives]
     assert choose_primary([]) is None
+
+
+def test_two_company_specific_measures_are_alternatives():
+    def m(q, pos):
+        rank, family = family_of(q)
+        return ProfitMeasure(concept=q, label=q, family=family, rank=rank, position=pos)
+
+    choice = choose_primary([m("abc:AdjustedOperatingIncome", 0), m("abc:AdjustedEBITDA", 1)])
+    assert choice.measure.concept == "abc:AdjustedOperatingIncome"
+    assert choice.ambiguous and [a.concept for a in choice.alternatives] == ["abc:AdjustedEBITDA"]
+    # Standard taxonomies other than us-gaap are not company-specific.
+    assert family_of("ifrs-full:GrossProfit") == (5, "gross profit")
+
+
+def test_cached_error_is_raised_fresh_each_time(unh):
+    seg = unh()
+    depths = []
+    for _ in range(3):
+        with pytest.raises(SegmentDataNotFoundError) as err:
+            seg.breakdown("us-gaap:NoSuchConcept")
+        tb, n = err.value.__traceback__, 0
+        while tb:
+            tb, n = tb.tb_next, n + 1
+        depths.append(n)
+    assert len(set(depths)) == 1, depths
+
+
+def test_engine_accepts_a_profit_measure(unh):
+    from edgar.xbrl.segments import breakdown
+    seg = unh()
+    pretax = next(m for m in seg.profit_measures if m.concept == PRETAX)
+    assert breakdown(seg._xbrl, pretax).concept == PRETAX
+
+
+def test_total_row_says_consolidated_only_when_every_period_has_the_fact():
+    from types import SimpleNamespace
+
+    from edgar.xbrl.segments.render import _total_label
+    def bd(*facts):
+        periods = [f"p{i}" for i in range(len(facts))]
+        return SimpleNamespace(periods=periods, reconciliation={p: SimpleNamespace(consolidated=f)
+                                                                for p, f in zip(periods, facts, strict=True)})
+    assert _total_label(bd(1.0, 2.0)) == "Consolidated total"
+    assert _total_label(bd(1.0, None)) == "Total (sum of rows where no consolidated fact)"
+    assert _total_label(bd(None, None)) == "Sum of rows (no consolidated fact)"
 
 
 # ---------------------------------------------------------------------------

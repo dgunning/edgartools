@@ -111,13 +111,22 @@ def render_rich(bd):
         table.add_row(Text(label, style=style),
                       *[Text(_fmt(r.amounts.get(p), scale), style=style) for p in bd.periods])
     totals = [bd.total(p) for p in bd.periods]
-    checkable = any(r.consolidated is not None for r in bd.reconciliation.values())
-    table.add_row(Text("Consolidated total" if checkable else "Sum of rows (no consolidated fact)",
-                       style="bold"),
+    table.add_row(Text(_total_label(bd), style="bold"),
                   *[Text(_fmt(t, scale), style="bold") for t in totals])
 
     lines = _status_lines(bd)
     return Group(table, *lines)
+
+
+def _total_label(bd) -> str:
+    """'Consolidated total' only when every period has a consolidated fact to check against."""
+    has_fact = [bd.reconciliation[p].consolidated is not None
+                for p in bd.periods if p in bd.reconciliation]
+    if has_fact and all(has_fact):
+        return "Consolidated total"
+    if any(has_fact):
+        return "Total (sum of rows where no consolidated fact)"
+    return "Sum of rows (no consolidated fact)"
 
 
 def _status_lines(bd) -> list:

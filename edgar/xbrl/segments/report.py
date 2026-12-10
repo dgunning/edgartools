@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import copy
 import dataclasses
 from typing import Dict, List, Optional, Tuple, Union
 
@@ -102,6 +103,8 @@ class SegmentReport:
         self._choice = choose_primary(measures)
         self._views = list(views)
         self._has_assets = has_assets
+        # A breakdown, or the SegmentDataNotFoundError it raised. A copy is raised each time,
+        # so the cached exception never accumulates traceback frames.
         self._cache: Dict[str, Union[Breakdown, SegmentDataNotFoundError]] = {}
 
     # -- breakdowns -------------------------------------------------------------
@@ -114,10 +117,10 @@ class SegmentReport:
             try:
                 self._cache[key] = _breakdown(self._xbrl, qname, by="segment", period=period, filing=self.filing)
             except SegmentDataNotFoundError as e:
-                self._cache[key] = e
+                self._cache[key] = e.with_traceback(None)
         result = self._cache[key]
         if isinstance(result, SegmentDataNotFoundError):
-            raise result
+            raise copy.copy(result)
         return result
 
     @property
@@ -129,7 +132,9 @@ class SegmentReport:
     def profit(self) -> Breakdown:
         """The primary segment profit measure by segment, reconciled where the filing allows.
 
-        Raises SegmentDataNotFoundError when no profit-like concept is tagged by segment.
+        Raises SegmentDataNotFoundError when no profit-like concept is tagged by segment, or
+        when the chosen measure cannot be broken down; another measure is then still
+        available through `breakdown(m)` for m in `profit_measures`.
         """
         if self._choice is None:
             raise SegmentDataNotFoundError(

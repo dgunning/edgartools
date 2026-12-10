@@ -186,8 +186,11 @@ Implemented in `profit.py` (`profit_measures`, `choose_primary`, `is_component`)
 end, presented by a role that presents the axis and has "segment" in its title (every role
 presenting the axis only when none does), whose local name reads as profit: operating, net,
 pre-tax and continuing-operations income, `ProfitLoss`, `GrossProfit`, underwriting income,
-EBITDA, NOI, margin, `Adjusted…Income`, and not revenue, expense, a balance, a ratio, a share
-count or a per-share amount. The latest-period and segment-titled-role limits keep out one-off
+EBIT and EBITDA, NOI, margin, segment and adjusted income or profit, and not revenue, expense, a
+balance, a ratio, a share count or a per-share amount. Expense words after "Before" or
+"Excluding" do not disqualify a name, because they say what the measure leaves out (the standard
+EBIT concept is `…BeforeInterestExpenseInterestIncomeIncomeTaxes…`). Income tax, discontinued
+operations, comprehensive income, retained earnings and nonoperating income are never the measure. The latest-period and segment-titled-role limits keep out one-off
 items tagged by segment elsewhere (PEP's FY2024 product recall charge in its FY2025 10-K, MET's
 market risk benefit roll-forward, whose "RiskMargin" reads as profit). `profit_measures` lists
 them in presentation order.
@@ -196,7 +199,7 @@ them in presentation order.
 
 | Rank | Family |
 |---|---|
-| 0 | company-specific (any non-us-gaap concept) or `UnderwritingIncomeLoss` |
+| 0 | company-specific (any concept outside the standard taxonomies) or `UnderwritingIncomeLoss` |
 | 1 | `OperatingIncomeLoss` |
 | 2 | `NetIncomeLoss` |
 | 3 | `ProfitLoss`, `IncomeLossFromContinuingOperations`, `…Including…NoncontrollingInterest` |
@@ -207,13 +210,16 @@ them in presentation order.
 A component is a listed standard concept (`IncomeLossFromEquityMethodInvestments`, the
 noncontrolling-interest net income concepts, preferred dividends) or a filer's own concept whose
 name or label marks a slice or a pre-deduction subtotal: other segment items, attributable to
-noncontrolling or minority interests, NCI, before provision, pre-provision. Standard concepts
+noncontrolling or minority interests, NCI, the equity-method share, and income before the
+provision for credit losses (not before the provision for income taxes, which is pre-tax income
+and the measure itself). Standard concepts
 are never matched by words, because JNJ's measure itself names a noncontrolling interest. This
 skips Cigna's `ci:OtherSegmentItemsIncomeLossAttributableToNoncontrollingInterestsBeforeTax` and
 U.S. Bancorp's `usb:IncomeBeforeProvisionAndIncomeTaxes`.
 
 The pick is never presented as certain. `SegmentReport.profit_choice` holds the rule, every
-candidate and the alternatives (candidates of another family, components excluded), and the
+candidate and the alternatives (candidates of another family, or another company-specific
+concept; components excluded), and the
 profit `Breakdown`'s first warning repeats them. When no candidate exists, `profit` raises
 `SegmentDataNotFoundError` with the reason. The CODM prose text block is not parsed.
 
