@@ -40,7 +40,7 @@ from mcp import Resource, Tool
 from mcp.server import NotificationOptions, Server
 from mcp.server.models import InitializationOptions
 from mcp.server.stdio import stdio_server
-from mcp.types import GetPromptResult, Prompt, TextContent
+from mcp.types import GetPromptResult, Prompt, TextContent, ToolAnnotations
 from pydantic import AnyUrl
 
 # Set up logging
@@ -145,12 +145,16 @@ async def list_tools() -> list[Tool]:
     # Ensure tools are imported
     _import_tools()
 
+    # Missing hints default to read-only false and destructive true, so Claude
+    # prompts on every call and will not honor Always allow.
+    read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
     tools = []
     for info in TOOLS.values():
         kwargs = {
             "name": info["name"],
             "description": info["description"],
             "inputSchema": info["schema"],
+            "annotations": read_only if info["read_only"] else None,
         }
         tools.append(Tool(**kwargs))
     return tools
