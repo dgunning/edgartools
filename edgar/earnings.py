@@ -18,7 +18,6 @@ Features:
 - Rich terminal display
 """
 
-import json
 import logging
 import re
 from calendar import monthrange
@@ -28,7 +27,6 @@ from datetime import date, timedelta
 from enum import Enum
 from functools import cached_property
 from html import escape as html_escape
-from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, Union
 
 import pandas as pd
@@ -568,48 +566,136 @@ def _fiscal_labels(period_end: Optional[date], duration_months: Optional[int],
 
 # ── Label-to-concept mapping ──────────────────────────────────────────────
 
-_CONCEPT_REVERSE_MAP: Optional[Dict[str, str]] = None
+_LABEL_CONCEPTS: Dict[str, str] = {
+    # Press-release caption (matched case-insensitively) -> us-gaap element (GH #2073).
+    #
+    # Every value is a non-abstract element in the current us-gaap taxonomy. Where a
+    # caption has more than one sound element, the choice is the one most filers use for
+    # it (company_count in xbrl/standardization/gaap_mappings.json). A caption with no
+    # sound single element is left out and falls back to its PascalCase form with no
+    # prefix: "Operating expenses" (NoninterestExpense fits banks only), "Cost of sales"
+    # (filers split between CostOfRevenue and CostOfGoodsAndServicesSold), "Product
+    # revenue", "Earnings per share" (basic or diluted) and "Shares outstanding"
+    # (basic, diluted or period end).
+    #
+    # concept_mappings.json is a list of candidate tags per display label, read by
+    # MappingStore and the Financials label lists. Its first tag is not a preferred tag,
+    # so this table does not read it.
 
+    # Income statement
+    'revenue': 'Revenues',
+    'contract revenue': 'RevenueFromContractWithCustomerExcludingAssessedTax',
+    'operating lease revenue': 'OperatingLeaseLeaseIncome',
+    'cost of revenue': 'CostOfRevenue',
+    'total cost of revenue': 'CostOfRevenue',
+    'cost of goods sold': 'CostOfGoodsAndServicesSold',
+    'cost of goods and services sold': 'CostOfGoodsAndServicesSold',
+    'cost of goods and services excluding depreciation':
+        'CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization',
+    'direct operating costs': 'DirectOperatingCosts',
+    'costs and expenses': 'CostsAndExpenses',
+    'gross profit': 'GrossProfit',
+    'total operating expenses': 'OperatingExpenses',
+    'research and development expense': 'ResearchAndDevelopmentExpense',
+    'selling, general and administrative expense': 'SellingGeneralAndAdministrativeExpense',
+    'general and administrative expense': 'GeneralAndAdministrativeExpense',
+    'selling expense': 'SellingAndMarketingExpense',
+    'marketing expense': 'MarketingExpense',
+    'operating income': 'OperatingIncomeLoss',
+    'nonoperating income/expense': 'NonoperatingIncomeExpense',
+    'interest expense': 'InterestExpense',
+    'interest expense (operating)': 'InterestExpenseOperating',
+    'interest expense (non-operating)': 'InterestExpenseNonoperating',
+    'income before tax': 'IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest',
+    'income before tax from continuing operations':
+        'IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest',
+    'income tax expense': 'IncomeTaxExpenseBenefit',
+    'net income': 'NetIncomeLoss',
+    'net income from continuing operations':
+        'IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest',
+    'profit or loss': 'ProfitLoss',
+    'net income attributable to noncontrolling interest': 'NetIncomeLossAttributableToNoncontrollingInterest',
+    'basic net income available to common shareholders': 'NetIncomeLossAvailableToCommonStockholdersBasic',
+    'diluted net income available to common shareholders': 'NetIncomeLossAvailableToCommonStockholdersDiluted',
+    'earnings per share (basic)': 'EarningsPerShareBasic',
+    'earnings per share (diluted)': 'EarningsPerShareDiluted',
+    'shares outstanding (basic)': 'WeightedAverageNumberOfSharesOutstandingBasic',
+    'shares outstanding (diluted)': 'WeightedAverageNumberOfDilutedSharesOutstanding',
+    'depreciation and amortization': 'DepreciationDepletionAndAmortization',
 
-def _load_concept_reverse_map() -> Dict[str, str]:
-    """Build a reverse lookup from lowercase display label → first XBRL tag."""
-    global _CONCEPT_REVERSE_MAP
-    if _CONCEPT_REVERSE_MAP is not None:
-        return _CONCEPT_REVERSE_MAP
+    # Balance sheet
+    'cash and cash equivalents': 'CashAndCashEquivalentsAtCarryingValue',
+    'accounts receivable': 'AccountsReceivableNetCurrent',
+    'inventory': 'InventoryNet',
+    'prepaid expenses': 'PrepaidExpenseAndOtherAssetsCurrent',
+    'current marketable securities': 'AvailableForSaleSecuritiesDebtSecuritiesCurrent',
+    'non current marketable securities': 'MarketableSecuritiesNoncurrent',
+    'other current assets': 'OtherAssetsCurrent',
+    'total current assets': 'AssetsCurrent',
+    'property, plant and equipment': 'PropertyPlantAndEquipmentNet',
+    'goodwill': 'Goodwill',
+    'intangible assets': 'IntangibleAssetsNetExcludingGoodwill',
+    'long-term investments': 'LongTermInvestments',
+    'deferred tax assets': 'DeferredIncomeTaxAssetsNet',
+    'other assets': 'OtherAssets',
+    'other non current assets': 'OtherAssetsNoncurrent',
+    'total non current assets': 'AssetsNoncurrent',
+    'total assets': 'Assets',
+    'accounts payable': 'AccountsPayableCurrent',
+    'accrued liabilities': 'AccruedLiabilitiesCurrent',
+    'short term debt': 'DebtCurrent',
+    'notes payable, current': 'NotesPayableCurrent',
+    'deferred revenue': 'ContractWithCustomerLiabilityCurrent',
+    'other current liabilities': 'OtherLiabilitiesCurrent',
+    'total current liabilities': 'LiabilitiesCurrent',
+    'long term debt': 'LongTermDebtNoncurrent',
+    'notes payable, non current': 'LongTermNotesAndLoans',
+    'other liabilities': 'OtherLiabilities',
+    'other non current liabilities': 'OtherLiabilitiesNoncurrent',
+    'total non current liabilities': 'LiabilitiesNoncurrent',
+    'total liabilities': 'Liabilities',
+    'common stock shares outstanding': 'CommonStockSharesOutstanding',
+    'common stock shares issued': 'CommonStockSharesIssued',
+    'common stock': 'CommonStocksIncludingAdditionalPaidInCapital',
+    'preferred stock': 'PreferredStockValue',
+    'treasury stock common value': 'TreasuryStockCommonValue',
+    'retained earnings': 'RetainedEarningsAccumulatedDeficit',
+    'accumulated other comprehensive income/loss': 'AccumulatedOtherComprehensiveIncomeLossNetOfTax',
+    'minority interest': 'MinorityInterest',
+    "total stockholders' equity": 'StockholdersEquity',
+    "total liabilities and stockholders' equity": 'LiabilitiesAndStockholdersEquity',
 
-    mapping_path = Path(__file__).parent / 'xbrl' / 'standardization' / 'concept_mappings.json'
-    reverse: Dict[str, str] = {}
-    try:
-        with open(mapping_path) as f:
-            mappings = json.load(f)
-        for display_label, tags in mappings.items():
-            if display_label.startswith('_'):
-                continue
-            if isinstance(tags, list) and tags:
-                # Use colon notation: "us-gaap_Revenue" → "us-gaap:Revenue"
-                tag = tags[0].replace('_', ':', 1)
-                key = display_label.strip().lower()
-                if key not in reverse:
-                    reverse[key] = tag
-    except (OSError, json.JSONDecodeError):
-        pass
-
-    _CONCEPT_REVERSE_MAP = reverse
-    return reverse
+    # Cash flow statement
+    'net cash from operating activities': 'NetCashProvidedByUsedInOperatingActivities',
+    'net cash from investing activities': 'NetCashProvidedByUsedInInvestingActivities',
+    'net cash from financing activities': 'NetCashProvidedByUsedInFinancingActivities',
+    'net change in cash':
+        'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect',
+    'payments for property, plant and equipment': 'PaymentsToAcquirePropertyPlantAndEquipment',
+    'payments of dividends': 'PaymentsOfDividends',
+    'tax withholding for share-based compensation': 'PaymentsRelatedToTaxWithholdingForShareBasedCompensation',
+    'payments to acquire businesses': 'PaymentsToAcquireBusinessesNetOfCashAcquired',
+    'proceeds from issuance of common stock': 'ProceedsFromIssuanceOfCommonStock',
+    'proceeds from issuance of long-term debt': 'ProceedsFromIssuanceOfLongTermDebt',
+    'proceeds from maturities, prepayments and calls of securities':
+        'ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities',
+    'proceeds from sale and maturity of other investments': 'ProceedsFromSaleAndMaturityOfOtherInvestments',
+    'proceeds from sale of debt securities,': 'ProceedsFromSaleOfAvailableForSaleSecuritiesDebt',
+    'proceeds from (repayments of) commercial paper': 'ProceedsFromRepaymentsOfCommercialPaper',
+}
 
 
 def _label_to_concept(label: str) -> str:
     """Map a row label to an XBRL concept name.
 
-    Tries exact case-insensitive match against concept_mappings.json.
-    Falls back to a PascalCase normalized form of the label.
+    A caption in ``_LABEL_CONCEPTS`` (case-insensitive) maps to its us-gaap element,
+    e.g. "Cash and cash equivalents" -> "us-gaap:CashAndCashEquivalentsAtCarryingValue".
+    Any other label gets a PascalCase form with no prefix ("Adj. EBITDA" -> "AdjEbitda"),
+    so a name that is not a us-gaap element never carries the us-gaap prefix.
     """
-    reverse = _load_concept_reverse_map()
-    key = label.strip().lower()
-
-    # Exact match
-    if key in reverse:
-        return reverse[key]
+    element = _LABEL_CONCEPTS.get(label.strip().lower())
+    if element is not None:
+        return f'us-gaap:{element}'
 
     # Fallback: normalize to PascalCase
     # "Net sales" → "NetSales", "Adj. EBITDA" → "AdjEbitda"
