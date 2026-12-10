@@ -508,7 +508,15 @@ class FilingSGML:
             logging.getLogger(__name__).info(
                 f"Response for {source} is an HTML page, retrying with direct fetch"
             )
-            header, documents = parse_submission_text(_fetch_url_directly(source))
+            try:
+                header, documents = parse_submission_text(_fetch_url_directly(source))
+            except SECHTMLResponseError as e:
+                raise SECHTMLResponseError(
+                    f"SEC returned an HTML page instead of the submission text for {source}, "
+                    "and again when refetched with a new client. If it persists, check for a "
+                    "proxy, captive portal or SEC_BASE_URL mirror answering in SEC's place.",
+                    url=source,
+                ) from e
 
         # Create FilingSGML instance
         return cls(header=header, documents=documents)

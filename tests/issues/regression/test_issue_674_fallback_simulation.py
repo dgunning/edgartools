@@ -164,8 +164,9 @@ class TestFallbackSimulation:
         with _forced_fallback() as spy:
             xbrl = filing.xbrl()
 
-        # sgml() runs more than once here, and a fallback is not kept on the filing.
-        assert spy.call_count >= 1
+        # sgml() runs three times here, and a fallback is not kept on the filing,
+        # so each call fetches the homepage again.
+        assert spy.call_count == 3
         facts = xbrl.facts.to_dataframe()
         assert len(facts) == baseline['fact_count'], (
             f"fallback parsed {len(facts)} facts, the SGML path "
@@ -186,7 +187,8 @@ class TestFallbackSimulation:
         with _forced_fallback() as spy:
             text = filing.text()
 
-        # sgml() runs more than once here, and a fallback is not kept on the filing.
-        assert spy.call_count >= 1
+        # sgml() runs three times here, and a fallback is not kept on the filing,
+        # so each call fetches the homepage again.
+        assert spy.call_count == 3
         assert text == baseline['text']
         assert 'NVIDIA' in text

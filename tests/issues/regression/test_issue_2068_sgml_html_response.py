@@ -81,8 +81,7 @@ def test_an_html_page_from_sec_is_not_a_network_failure():
     assert not is_unreachable(SECHTMLResponseError("SEC returned HTML"))
 
 
-@pytest.mark.vcr
-def test_a_homepage_fallback_is_not_kept_on_the_filing(monkeypatch):
+def test_a_page_that_survives_the_refetch_raises_and_names_the_url(monkeypatch):
     monkeypatch.setattr("edgar._filings.is_using_local_storage", lambda: False)
     monkeypatch.setattr("edgar.storage.datamule.is_using_datamule_storage", lambda: False)
     filing = Filing(
@@ -92,19 +91,25 @@ def test_a_homepage_fallback_is_not_kept_on_the_filing(monkeypatch):
         filing_date="2026-11-30",
         accession_no="0000947871-26-001066",
     )
-    reads = []
+    reads, refetches = [], []
 
     def error_page(source, *args, **kwargs):
         reads.append(source)
         return SEC_502_PAGE
 
-    # Every read of the .txt gets the page: the filing falls back to its homepage.
+    def error_page_again(source):
+        refetches.append(source)
+        return SEC_504_PAGE
+
+    # Both the read and the refetch get a page: a proxy, a mirror or a lasting SEC
+    # error. It raises rather than returning a homepage-only SGML without a header.
     monkeypatch.setattr(sgml_common, "read_content_as_string", error_page)
-    monkeypatch.setattr(sgml_common, "_fetch_url_directly", lambda source: SEC_502_PAGE)
+    monkeypatch.setattr(sgml_common, "_fetch_url_directly", error_page_again)
 
-    fallback = filing.sgml()
-    filing.sgml()
+    with pytest.raises(SECHTMLResponseError, match="0000947871-26-001066.txt") as raised:
+        filing.sgml()
 
-    assert "ownership.xml" in [attachment.document for attachment in fallback.attachments]
+    assert raised.value.url == filing.text_url
+    assert reads == [filing.text_url]
+    assert refetches == [filing.text_url]
     assert filing._sgml is None
-    assert reads == [filing.text_url, filing.text_url]
