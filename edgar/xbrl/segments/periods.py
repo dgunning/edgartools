@@ -173,14 +173,20 @@ def _candidate_periods(consolidated: pd.DataFrame,
     frame = source[["period_type", "period_start", "period_end", "period_instant"]].drop_duplicates()
     if len(consolidated):
         return frame
-    counts = segment_facts.groupby(["period_start", "period_end", "period_instant"],
-                                   dropna=False)["_segment_member"].nunique()
+    # A duration has no instant and an instant no start. The keys are compared as tuples,
+    # and NaN only equals itself as the same object: under pandas 2 the groupby index and
+    # an object column hold different NaN objects, so no period matched. Blanks compare.
+    keys = ["period_start", "period_end", "period_instant"]
+    blank_keys = segment_facts[keys].fillna("")
+    counts = segment_facts["_segment_member"].groupby(
+        [blank_keys[k] for k in keys]).nunique()
     if counts.empty:
         return None
     threshold = max(1, counts.max() / 2)
     keep = set(counts[counts >= threshold].index)
-    return frame[[(s, e, i) in keep for s, e, i in
-                  zip(frame.period_start, frame.period_end, frame.period_instant, strict=True)]]
+    blank = frame[keys].fillna("")
+    return frame[[key in keep for key in
+                  zip(blank.period_start, blank.period_end, blank.period_instant, strict=True)]]
 
 
 def _str_or_empty(value) -> str:

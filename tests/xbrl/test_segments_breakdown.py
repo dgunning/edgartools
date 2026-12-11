@@ -561,6 +561,25 @@ def test_two_annual_periods_ending_the_same_day_get_distinct_columns():
     assert len(columns) == len(set(columns)) == 2
 
 
+def test_periods_without_a_consolidated_fact_survive_distinct_nan_objects():
+    """With no consolidated fact, the periods come from the segment facts. Under pandas 2 a
+    duration's missing instant is a NaN object that is not the NaN in the groupby index, so
+    tuple lookups never matched and every period was dropped (PNC's net income, 10-K 2025).
+    Separate NaN objects in an object column reproduce that on any pandas version."""
+    doc = _q_doc("FY", end="2025-12-31", document_type="10-K")
+    segments = pd.DataFrame({
+        "period_type": ["duration"] * 4,
+        "period_start": ["2025-01-01", "2025-01-01", "2024-01-01", "2024-01-01"],
+        "period_end": ["2025-12-31", "2025-12-31", "2024-12-31", "2024-12-31"],
+        "period_instant": pd.Series([float("nan") for _ in range(4)], dtype=object),
+        "_segment_member": ["x:A", "x:B", "x:A", "x:B"],
+    })
+    consolidated = segments.iloc[0:0]
+    groups = reporting_periods(segments, consolidated, segments, doc)
+    assert [p.key for p in groups["default"]] == ["duration_2025-01-01_2025-12-31",
+                                                  "duration_2024-01-01_2024-12-31"]
+
+
 def test_int_period_means_the_fiscal_year(unh):
     bd = Financials(unh).breakdown("Revenue", period=2024)
     assert bd.periods == ("2024-12-31",)
