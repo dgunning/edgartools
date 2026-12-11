@@ -49,10 +49,31 @@ def _partial_downloads(storage_path: Path) -> List[Path]:
     return sorted(found)
 
 
+def _part_of(path: Path) -> Path:
+    """The ``.part`` file a partial-download file belongs to: itself, or the part beside its ETag."""
+    return path.with_name(path.name[:-len('.etag')]) if path.name.endswith('.part.etag') else path
+
+
 def _partial_download_mtime(path: Path) -> float:
     """When the download was last written. An ETag file, written once at the start, goes by its part."""
-    part = path.with_name(path.name[:-len('.etag')]) if path.name.endswith('.part.etag') else path
+    part = _part_of(path)
     return (part if part.exists() else path).stat().st_mtime
+
+
+def _partial_download_in_use(path: Path) -> bool:
+    """True while a download holds the part's lock, ``.<archive>.part.lock``, whatever the part's age.
+
+    A running download can go minutes without writing, while a read waits out its
+    timeout or the backoff, so age alone could remove the part from under it.
+    """
+    from edgar.httprequests import _bulk_file_lock
+
+    part = _part_of(path)
+    lock = part.with_name(f".{part.name}.lock")
+    if not lock.exists():
+        return False
+    with _bulk_file_lock(lock, blocking=False) as acquired:
+        return not acquired
 
 
 def _partial_download_findings(storage_path: Path) -> Tuple[List[str], List[str]]:
@@ -75,7 +96,8 @@ def _remove_partial_downloads(storage_path: Path, cutoff: datetime, dry_run: boo
     # Decide every age before removing anything, so an ETag file is judged by its part.
     for path in _partial_downloads(storage_path):
         try:
-            if datetime.fromtimestamp(_partial_download_mtime(path)) < cutoff:
+            if (datetime.fromtimestamp(_partial_download_mtime(path)) < cutoff
+                    and not _partial_download_in_use(path)):
                 stale.append((path, path.stat().st_size))
         except OSError:
             errors += 1
@@ -639,7 +661,7 @@ def cleanup_storage(days: int = 365, dry_run: bool = True, partial_only: bool = 
 
     Partial downloads (``<archive>.part`` and ``<archive>.part.etag``, left by an
     interrupted bulk download) not written to for that many days are removed too.
-    A download still in progress keeps writing, so it is never old enough.
+    A part whose download is still running is kept, however old.
 
     Args:
         days: Remove filings older than this many days (default: 365)

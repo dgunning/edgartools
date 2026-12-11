@@ -397,6 +397,15 @@ def test_cleanup_storage_removes_partial_downloads_by_age(data_directory):
     assert len(list((root / "filings").rglob("*.nc"))) == 1
 
 
+def test_cleanup_storage_keeps_a_part_whose_download_is_running(data_directory):
+    """A running download can go minutes without a write, so age alone could remove its part."""
+    root, parts = data_directory
+    with httprequests._bulk_file_lock(root / ".companyfacts.zip.part.lock"):
+        result = _management.cleanup_storage(days=30, dry_run=False, partial_only=True)
+    assert result == {"files_deleted": 0, "bytes_freed": 0, "errors": 0}
+    assert all(path.exists() for path in parts)
+
+
 def test_cleanup_storage_includes_partial_downloads_with_old_filings(data_directory):
     root, parts = data_directory
     result = _management.cleanup_storage(days=30, dry_run=True)
