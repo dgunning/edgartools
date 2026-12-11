@@ -214,7 +214,12 @@ def test_intangible_assets_label_no_longer_resolves_to_goodwill_plus_intangibles
     assert earnings._label_to_concept("Goodwill") == "us-gaap:Goodwill"
 
 
-def test_first_tag_for_the_other_two_touched_labels_is_unchanged():
-    """The two removals that sat behind the first tag change nothing a caller can see."""
-    assert earnings._label_to_concept("Interest Expense") == "us-gaap:InterestAndDebtExpense"
-    assert earnings._label_to_concept("Total Stockholders' Equity") == "us-gaap:EquityAttributableToParent"
+def test_the_other_two_touched_labels_resolve_to_real_elements():
+    """The two removals that sat behind the first tag change nothing a caller can see.
+
+    Since GH #2073, _label_to_concept() reads its own table rather than the first tag in
+    concept_mappings.json. The values below are that table's: EquityAttributableToParent
+    is not a us-gaap element, and InterestExpense is used by 4,458 companies against 193
+    for InterestAndDebtExpense (company_count in gaap_mappings.json)."""
+    assert earnings._label_to_concept("Interest Expense") == "us-gaap:InterestExpense"
+    assert earnings._label_to_concept("Total Stockholders' Equity") == "us-gaap:StockholdersEquity"
