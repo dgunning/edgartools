@@ -1,0 +1,1 @@
+**Segment breakdowns found no periods on pandas 2 when a filing tags no consolidated total.** Breaking PNC's FY2025 net income down by segment raised `SegmentDataNotFoundError` on pandas 2.2 instead of returning its three segments ($10,963M in all), because a duration's missing instant never matched itself. The fallback now compares blank keys.
