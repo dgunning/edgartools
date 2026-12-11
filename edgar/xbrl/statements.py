@@ -2298,6 +2298,8 @@ class Statement:
     def __getitem__(self, label: str) -> Optional['StatementLineItem']:
         """Look up a line item by exact label (case-insensitive).
 
+        When several rows share the label, such as a heading and the line with
+        values under it, the row with values wins, then the exact-case match.
         For fuzzy/partial matching, use .search() instead.
 
         Args:
@@ -2315,14 +2317,12 @@ class Statement:
         if not rendered or not rendered.rows:
             return None
 
-        label_lower = label.lower()
+        row = rendered[label]
+        if row is None:
+            return None
         columns = rendered.header.columns if rendered.header else []
-        for row in rendered.rows:
-            if row.label.lower() == label_lower:
-                return StatementLineItem(row, self.xbrl, columns=columns,
-                                         period_keys=[pd_.key for pd_ in rendered.periods or []])
-
-        return None
+        return StatementLineItem(row, self.xbrl, columns=columns,
+                                 period_keys=[pd_.key for pd_ in rendered.periods or []])
 
     def search(self, keyword: str) -> List['StatementLineItem']:
         """Search line items by keyword. Returns all matches, best first.
@@ -2346,6 +2346,8 @@ class Statement:
         if not rendered or not rendered.rows:
             return []
 
+        from edgar.xbrl.rendering import lookup_rank
+
         key = keyword.strip().lower()
         scored = []
         for row in rendered.rows:
@@ -2365,7 +2367,8 @@ class Statement:
             elif key in label:
                 scored.append((4, row))
 
-        scored.sort(key=lambda x: x[0])
+        # Within a score, rank ties as [] does, so the first result agrees with it.
+        scored.sort(key=lambda x: (x[0],) + lookup_rank(x[1], keyword.strip()))
         columns = rendered.header.columns if rendered.header else []
         keys = [pd_.key for pd_ in rendered.periods or []]
         return [StatementLineItem(row, self.xbrl, columns=columns, period_keys=keys) for _, row in scored]
