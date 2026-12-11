@@ -280,6 +280,24 @@ class StatementHeader:
     metadata: Dict[str, Any] = field(default_factory=dict)  # Info like date ranges, fiscal periods
 
 
+def _row_has_values(row) -> bool:
+    """Whether a rendered row shows at least one value (a heading shows none)."""
+    for cell in row.cells:
+        value = cell.value
+        if value is None or value == '':
+            continue
+        if isinstance(value, float) and value != value:  # NaN
+            continue
+        return True
+    return False
+
+
+def lookup_rank(row, label: str) -> tuple:
+    """Sort key among rows matching ``label`` case-insensitively: rows with values
+    before headings, then the exact-case match. ``min``/stable sorts keep the first."""
+    return (not _row_has_values(row), row.label != label)
+
+
 @dataclass
 class RenderedStatement:
     """Complete representation of a financial statement.
@@ -302,16 +320,21 @@ class RenderedStatement:
     def __getitem__(self, label: str) -> Optional['StatementRow']:
         """Look up a row by exact label (case-insensitive).
 
+        When several rows share the label, the row with values wins over a heading,
+        then the exact-case match, then the first.
+
         For drill-down to notes, use Statement.__getitem__ instead which
         returns a StatementLineItem with .note/.notes properties.
         """
         if not self.rows:
             return None
         label_lower = label.lower()
-        for row in self.rows:
-            if row.label.lower() == label_lower:
-                return row
-        return None
+        matches = [row for row in self.rows if row.label.lower() == label_lower]
+        if not matches:
+            return None
+        # A heading and the line with values can share a label, often differing only in
+        # case, with the heading first (Issue #2121).
+        return min(matches, key=lambda row: lookup_rank(row, label))
 
     def to_dict(self) -> Dict[str, Any]:
         """Serialize to a JSON-safe dict.
