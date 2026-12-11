@@ -213,6 +213,28 @@ class StorageInfo:
     def __repr__(self):
         return repr_rich(self.__rich__())
 
+def _uncompressed_size(file_path: Path, file_size: int) -> float:
+    """Size of a stored file's content. A .gz file is estimated, not read."""
+    if str(file_path).endswith('.gz'):
+        # Estimate: compressed files are typically 70% smaller
+        # For accuracy, could decompress header, but that's expensive
+        return file_size / 0.3  # Assuming 70% compression
+    return file_size
+
+
+def _is_filing(file_path: Path) -> bool:
+    """True for a filing file, compressed or not."""
+    return file_path.suffix == '.nc' or file_path.name.endswith('.nc.gz')
+
+
+def _filing_year(file_path: Path) -> Optional[int]:
+    """Year from the filing's directory (filings/YYYYMMDD/*.nc), None when it is not a date."""
+    date_dir = file_path.parent.name
+    if len(date_dir) == 8 and date_dir.isdigit():
+        return int(date_dir[:4])
+    return None
+
+
 def _scan_storage(force_refresh: bool = False) -> StorageInfo:
     """
     Scan .edgar directory and collect storage statistics.
@@ -257,24 +279,13 @@ def _scan_storage(force_refresh: bool = False) -> StorageInfo:
             type_files += 1
             file_count += 1
             total_size_compressed += file_size
-
-            # Calculate uncompressed size
-            if str(file_path).endswith('.gz'):
-                # Estimate: compressed files are typically 70% smaller
-                # For accuracy, could decompress header, but that's expensive
-                estimated_uncompressed = file_size / 0.3  # Assuming 70% compression
-                total_size_bytes += estimated_uncompressed
-            else:
-                total_size_bytes += file_size
+            total_size_bytes += _uncompressed_size(file_path, file_size)
 
             # Count filings specifically
-            if subdir == 'filings' and (file_path.suffix == '.nc' or file_path.name.endswith('.nc.gz')):
+            if subdir == 'filings' and _is_filing(file_path):
                 filing_count += 1
-
-                # Extract year from path (filings/YYYYMMDD/*.nc)
-                date_dir = file_path.parent.name
-                if len(date_dir) == 8 and date_dir.isdigit():
-                    year = int(date_dir[:4])
+                year = _filing_year(file_path)
+                if year is not None:
                     by_year[year] = by_year.get(year, 0) + 1
 
         by_type[subdir] = type_files

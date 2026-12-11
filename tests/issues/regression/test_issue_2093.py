@@ -364,11 +364,18 @@ def data_directory(tmp_path, monkeypatch):
 
 def test_storage_info_counts_partial_downloads(data_directory):
     root, parts = data_directory
+    today = datetime.now()
+    (root / "filings" / today.strftime("%Y%m%d") / "0000000000-26-000002.nc.gz").write_bytes(b"z" * 30)
     info = _management.storage_info(force_refresh=True)
     assert info.by_type["partial_downloads"] == 4
-    assert info.by_type["filings"] == 1
-    assert info.file_count == 5
-    assert info.total_size_compressed == sum(len(data) for data in parts.values()) + len(b"a filing")
+    assert info.by_type["filings"] == 2
+    assert info.file_count == 6
+    assert info.filing_count == 2
+    assert info.by_year == {today.year: 2}
+    part_bytes = sum(len(data) for data in parts.values())
+    assert info.total_size_compressed == part_bytes + len(b"a filing") + 30
+    # A .gz file counts as about 70% smaller than its content.
+    assert info.total_size_bytes == part_bytes + len(b"a filing") + 100
 
 
 def test_analyze_storage_reports_partial_downloads(data_directory):
