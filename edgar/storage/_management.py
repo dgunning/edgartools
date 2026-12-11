@@ -35,6 +35,82 @@ if TYPE_CHECKING:
 _storage_cache: Optional[Tuple['StorageInfo', float]] = None
 _CACHE_TTL = 60.0
 
+# download_bulk_data keeps an interrupted download beside the directory it fills, as
+# ``<archive>.part`` plus ``<archive>.part.etag`` (GH #2093): in the data directory
+# for companyfacts and submissions, in ``filings/`` for the daily feed archives.
+_PARTIAL_DOWNLOAD_PATTERNS = ('*.part', '*.part.etag', '*/*.part', '*/*.part.etag')
+
+
+def _partial_downloads(storage_path: Path) -> List[Path]:
+    """Files left by interrupted bulk downloads, in the data directory or one level below it."""
+    found = set()
+    for pattern in _PARTIAL_DOWNLOAD_PATTERNS:
+        found.update(path for path in storage_path.glob(pattern) if path.is_file())
+    return sorted(found)
+
+
+def _part_of(path: Path) -> Path:
+    """The ``.part`` file a partial-download file belongs to: itself, or the part beside its ETag."""
+    return path.with_name(path.name[:-len('.etag')]) if path.name.endswith('.part.etag') else path
+
+
+def _partial_download_mtime(path: Path) -> float:
+    """When the download was last written. An ETag file, written once at the start, goes by its part."""
+    part = _part_of(path)
+    return (part if part.exists() else path).stat().st_mtime
+
+
+def _partial_download_in_use(path: Path) -> bool:
+    """True while a download holds the part's lock, ``.<archive>.part.lock``, whatever the part's age.
+
+    A running download can go minutes without writing, while a read waits out its
+    timeout or the backoff, so age alone could remove the part from under it.
+    """
+    from edgar.httprequests import _bulk_file_lock
+
+    part = _part_of(path)
+    lock = part.with_name(f".{part.name}.lock")
+    if not lock.exists():
+        return False
+    with _bulk_file_lock(lock, blocking=False) as acquired:
+        return not acquired
+
+
+def _partial_download_findings(storage_path: Path) -> Tuple[List[str], List[str]]:
+    """The issue and recommendation analyze_storage reports for partial downloads, if any."""
+    partial = _partial_downloads(storage_path)
+    if not partial:
+        return [], []
+    size = sum(path.stat().st_size for path in partial)
+    return (
+        [f"Found {len(partial):,} partial download files ({size / 1e9:.2f} GB) left by interrupted bulk downloads"],
+        ["Repeat the download to resume them, or run cleanup_storage(days=1, partial_only=True) "
+         "to remove those untouched for a day"],
+    )
+
+
+def _remove_partial_downloads(storage_path: Path, cutoff: datetime, dry_run: bool) -> Tuple[int, int, int]:
+    """Remove partial downloads last written before ``cutoff``. Returns (files, bytes, errors)."""
+    files = size = errors = 0
+    stale = []
+    # Decide every age before removing anything, so an ETag file is judged by its part.
+    for path in _partial_downloads(storage_path):
+        try:
+            if (datetime.fromtimestamp(_partial_download_mtime(path)) < cutoff
+                    and not _partial_download_in_use(path)):
+                stale.append((path, path.stat().st_size))
+        except OSError:
+            errors += 1
+    for path, path_size in stale:
+        try:
+            if not dry_run:
+                path.unlink()
+            files += 1
+            size += path_size
+        except OSError:
+            errors += 1
+    return files, size, errors
+
 
 @dataclass
 class StorageAnalysis:
@@ -140,7 +216,8 @@ class StorageInfo:
             cache_labels = {
                 '_tcache': '_tcache (HTTP cache):',
                 '_pcache': '_pcache (obsolete cache):',
-                '_cache': '_cache (legacy cache):'
+                '_cache': '_cache (legacy cache):',
+                'partial_downloads': 'partial downloads (.part):'
             }
 
             for data_type, count in sorted(self.by_type.items()):
@@ -157,6 +234,28 @@ class StorageInfo:
 
     def __repr__(self):
         return repr_rich(self.__rich__())
+
+def _uncompressed_size(file_path: Path, file_size: int) -> float:
+    """Size of a stored file's content. A .gz file is estimated, not read."""
+    if str(file_path).endswith('.gz'):
+        # Estimate: compressed files are typically 70% smaller
+        # For accuracy, could decompress header, but that's expensive
+        return file_size / 0.3  # Assuming 70% compression
+    return file_size
+
+
+def _is_filing(file_path: Path) -> bool:
+    """True for a filing file, compressed or not."""
+    return file_path.suffix == '.nc' or file_path.name.endswith('.nc.gz')
+
+
+def _filing_year(file_path: Path) -> Optional[int]:
+    """Year from the filing's directory (filings/YYYYMMDD/*.nc), None when it is not a date."""
+    date_dir = file_path.parent.name
+    if len(date_dir) == 8 and date_dir.isdigit():
+        return int(date_dir[:4])
+    return None
+
 
 def _scan_storage(force_refresh: bool = False) -> StorageInfo:
     """
@@ -182,6 +281,8 @@ def _scan_storage(force_refresh: bool = False) -> StorageInfo:
     by_type = {}
     by_form = {}
     by_year = {}
+    # Counted once, as their own type, wherever they sit.
+    partial = set(_partial_downloads(storage_path))
 
     # Scan subdirectories
     for subdir in ['filings', 'companyfacts', 'submissions', 'reference', '_cache', '_pcache', '_tcache']:
@@ -193,34 +294,30 @@ def _scan_storage(force_refresh: bool = False) -> StorageInfo:
 
         # Recursively scan files
         for file_path in subdir_path.rglob('*'):
-            if not file_path.is_file():
+            if not file_path.is_file() or file_path in partial:
                 continue
 
             file_size = file_path.stat().st_size
             type_files += 1
             file_count += 1
             total_size_compressed += file_size
-
-            # Calculate uncompressed size
-            if str(file_path).endswith('.gz'):
-                # Estimate: compressed files are typically 70% smaller
-                # For accuracy, could decompress header, but that's expensive
-                estimated_uncompressed = file_size / 0.3  # Assuming 70% compression
-                total_size_bytes += estimated_uncompressed
-            else:
-                total_size_bytes += file_size
+            total_size_bytes += _uncompressed_size(file_path, file_size)
 
             # Count filings specifically
-            if subdir == 'filings' and (file_path.suffix == '.nc' or file_path.name.endswith('.nc.gz')):
+            if subdir == 'filings' and _is_filing(file_path):
                 filing_count += 1
-
-                # Extract year from path (filings/YYYYMMDD/*.nc)
-                date_dir = file_path.parent.name
-                if len(date_dir) == 8 and date_dir.isdigit():
-                    year = int(date_dir[:4])
+                year = _filing_year(file_path)
+                if year is not None:
                     by_year[year] = by_year.get(year, 0) + 1
 
         by_type[subdir] = type_files
+
+    if partial:
+        partial_bytes = sum(path.stat().st_size for path in partial)
+        by_type['partial_downloads'] = len(partial)
+        file_count += len(partial)
+        total_size_compressed += partial_bytes
+        total_size_bytes += partial_bytes
 
     # Calculate compression savings
     compression_savings = total_size_bytes - total_size_compressed
@@ -414,6 +511,11 @@ def analyze_storage(force_refresh: bool = False) -> StorageAnalysis:
             issues.append(f"Obsolete _pcache directory contains {pcache_files:,} files ({pcache_size / 1e9:.2f} GB)")
             recommendations.append(f"Run clear_cache(obsolete_only=True) to remove old cache and free {pcache_size / 1e9:.1f} GB")
 
+    # Check for partial downloads left by interrupted bulk downloads
+    partial_issues, partial_recommendations = _partial_download_findings(storage_path)
+    issues.extend(partial_issues)
+    recommendations.extend(partial_recommendations)
+
     # Check for large cache directories
     cache_size = 0
     cache_files = 0
@@ -550,16 +652,21 @@ def optimize_storage(dry_run: bool = True) -> Dict[str, int]:
     }
 
 
-def cleanup_storage(days: int = 365, dry_run: bool = True) -> Dict[str, int]:
+def cleanup_storage(days: int = 365, dry_run: bool = True, partial_only: bool = False) -> Dict[str, int]:
     """
     Remove old filings from local storage.
 
     Deletes filing files older than the specified number of days. This helps
     free up space for users who only need recent filings.
 
+    Partial downloads (``<archive>.part`` and ``<archive>.part.etag``, left by an
+    interrupted bulk download) not written to for that many days are removed too.
+    A part whose download is still running is kept, however old.
+
     Args:
         days: Remove filings older than this many days (default: 365)
         dry_run: If True, only report what would be deleted without making changes
+        partial_only: If True, remove only partial downloads and keep every filing
 
     Returns:
         Dict with 'files_deleted', 'bytes_freed', 'errors'
@@ -580,13 +687,11 @@ def cleanup_storage(days: int = 365, dry_run: bool = True) -> Dict[str, int]:
     storage_path = get_edgar_data_directory()
     cutoff_date = datetime.now() - timedelta(days=days)
 
-    files_deleted = 0
-    bytes_freed = 0
-    errors = 0
+    files_deleted, bytes_freed, errors = _remove_partial_downloads(storage_path, cutoff_date, dry_run)
 
     filings_dir = storage_path / 'filings'
-    if not filings_dir.exists():
-        return {'files_deleted': 0, 'bytes_freed': 0, 'errors': 0}
+    if partial_only or not filings_dir.exists():
+        return {'files_deleted': files_deleted, 'bytes_freed': bytes_freed, 'errors': errors}
 
     for date_dir in filings_dir.iterdir():
         if not date_dir.is_dir():

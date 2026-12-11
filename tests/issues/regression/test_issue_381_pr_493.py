@@ -100,15 +100,15 @@ class TestDownloadBulkDataRespectsLocalStorage:
             # Set custom storage path
             use_local_storage(custom_path)
 
-            # Mock stream_file to avoid actual download
-            with patch('edgar.httprequests.stream_file', new_callable=AsyncMock) as mock_stream:
+            # Mock _download_resumable to avoid actual download
+            with patch('edgar.httprequests._download_resumable', new_callable=AsyncMock) as mock_stream:
                 # Create a fake zip file that would be "downloaded"
                 test_url = "https://www.sec.gov/Archives/edgar/daily-index/xbrl/test.zip"
 
                 # The function will try to extract - mock that too
                 with patch('zipfile.ZipFile'):
                     # Mocking the download means the call is expected to fail
-                    # somewhere after stream_file; the path resolution has
+                    # somewhere after _download_resumable; the path resolution has
                     # already happened by then. The exception is kept rather
                     # than swallowed so it can explain a missing call below.
                     download_error = None
@@ -118,22 +118,22 @@ class TestDownloadBulkDataRespectsLocalStorage:
                         download_error = exc
 
                 # Every check below used to be behind an `if`, so a run where
-                # stream_file was never called, or was called without a path,
+                # _download_resumable was never called, or was called without a path,
                 # asserted nothing at all and still reported green. Both
                 # conditions are now failures: this test exists to prove the
                 # path came from use_local_storage, and it cannot prove that
                 # without a call to inspect.
                 assert mock_stream.called, (
-                    "download_bulk_data never reached stream_file, so this test "
+                    "download_bulk_data never reached _download_resumable, so this test "
                     "could not check which directory it resolved. Call raised: "
                     f"{download_error!r}"
                 )
                 call_args = mock_stream.call_args
-                # stream_file is called with (url, client=..., path=...)
+                # _download_resumable is called with (url, client=..., path=...)
                 called_path = (call_args.kwargs.get('path')
                                or (call_args.args[2] if len(call_args.args) > 2 else None))
                 assert called_path is not None, (
-                    "stream_file was called without a path argument, so the "
+                    "_download_resumable was called without a path argument, so the "
                     f"directory cannot be verified: {call_args!r}"
                 )
                 assert str(custom_path) in str(called_path), \
