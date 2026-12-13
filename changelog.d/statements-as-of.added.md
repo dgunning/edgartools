@@ -1,0 +1,1 @@
+**Financial statements can be read as of a filing date.** `EntityFacts.income_statement()` and `cash_flow_statement()` take `as_of`, `balance_sheet()` takes `filed_by` for the multi-period view, and the MCP `edgar_company` tool takes `as_of` (YYYY-MM-DD). Kraft Heinz's quarterly Q3 2018 net income reads $630M as of 2019-05-31 and $619M without it.
