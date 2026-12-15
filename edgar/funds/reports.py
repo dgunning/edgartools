@@ -606,7 +606,10 @@ class FundReport:
                 "payoff_profile": investment.payoff_profile,
                 "asset_category": investment.asset_category,
                 "issuer_category": investment.issuer_category,
-                "currency_code": investment.currency_code,
+                # Item C.4: a holding not in USD states its currency as
+                # <currencyConditional curCd=".." exchangeRt=".."/> (Issue #2133).
+                "currency_code": investment.currency_conditional_code or investment.currency_code,
+                "exchange_rate": investment.exchange_rate,
                 "investment_country": investment.investment_country,
                 "restricted": investment.is_restricted_security,
                 "is_derivative": investment.is_derivative,
