@@ -124,8 +124,11 @@ def test_ten_q_part_ii_items_are_not_judged_by_part_i_bands(rel, len_item_1, len
 # Re-pinned for edgartools-wzgu (tables rendered cell by cell).
 @pytest.mark.parametrize("rel,expected", [
     ("aapl/10q/aapl-10-q-2025-08-01.html", 25_807),  # was 25,844 before the trailing page footer left the slice (llmp.12 step 6)
-    ("ibm/10q/ibm-10-q-2025-07-24.html", 118_852),
-    ("ko/10q/ko-10-q-2025-07-24.html", 103_213),
+    # IBM 118,852 -> 118,840 and KO 103,213 -> 103,212 for GH #1485: tables whose
+    # title row heads their column labels now print the title as a caption line and
+    # detect the header below it. Words identical and in order (18,074 and 16,235).
+    ("ibm/10q/ibm-10-q-2025-07-24.html", 118_840),
+    ("ko/10q/ko-10-q-2025-07-24.html", 103_212),
     ("tsla/10q/tsla-10-q-2025-07-24.html", 65_475),
 ])
 def test_part_i_item_1_is_still_enforced(rel, expected):

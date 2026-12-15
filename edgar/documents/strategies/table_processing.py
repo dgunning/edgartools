@@ -6,7 +6,7 @@ import logging
 import re
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from lxml.html import HtmlElement
 
@@ -276,8 +276,11 @@ class TableProcessor:
         headers_found = bool(table.headers)
         consecutive_header_rows = 0
         data_rows_started = False
+        # Set when a title row above the column labels became the caption (#1485)
+        under_title = False
 
-        for tr in self._own_rows(rows_container):
+        ordered_rows = self._own_rows(rows_container)
+        for row_index, tr in enumerate(ordered_rows):
             # Skip if already processed in thead (identity, never id() - see above)
             if any(tr is head_row for head_row in thead_rows):
                 continue
@@ -310,6 +313,33 @@ class TableProcessor:
                             years_found = re.findall(year_pattern, row_text)
                             if years_found:
                                 is_header_row = True
+
+                # A title over the column headers (#1485): JPMorgan's "Loan
+                # modifications" above its period and metric rows, Goldman's "As of"
+                # above "June 2025 | December 2024". Left as a body row it ended header
+                # detection (JPMorgan lost both header rows), and once that was relaxed
+                # it rendered below the headers it labels. It becomes the table's
+                # caption: printed above the table, and kept out of the header so it
+                # does not become part of every column name.
+                # Only before any header: under a header, a lone spanning row is a
+                # group label of the body ("U.S. unemployment rate" under Goldman's
+                # "As of June 2025"). Nor after a body row with content, which the
+                # caption would otherwise move below.
+                if (not is_header_row and not headers_found
+                        and not any(c.text().strip() for row in table.rows for c in row.cells)
+                        and self._is_title_over_headers(tr, ordered_rows, row_index)):
+                    title_cell = next(c for c in self._own_cells(tr) if _text_content(c).strip())
+                    title = ' '.join(self._extract_text(title_cell).split())
+                    table.caption = f"{table.caption}\n{title}" if table.caption else title
+                    under_title = True
+                    continue
+                # _is_header_row also accepts data rows whose amounts are blank or
+                # figures ("Long-Term Notes Payable | $ | $ | $"), which did no harm
+                # while the title row ended detection before reaching them. Under a
+                # title only rows of labels join the header (the contractual
+                # obligations table of 20-F 0001144204-10-017467).
+                if under_title and is_header_row and self._row_has_amount_marks(tr):
+                    is_header_row = False
 
             cells = self._process_row(tr, is_header=is_header_row)
             if not data_rows_started:
@@ -350,8 +380,10 @@ class TableProcessor:
                             bool(re.search(r'\b(19\d{2}|20\d{2})\b', row_text))
                         )
 
-                        # Only mark data_rows_started if this seems like actual data, not header-related
-                        if not is_header_related:
+                        # Only mark data_rows_started if this seems like actual data, not header-related.
+                        # Under a title the header is the rows directly below it: a later
+                        # header row would render above this one and reorder the table.
+                        if not is_header_related or under_title:
                             data_rows_started = True
 
                     consecutive_header_rows = 0
@@ -703,6 +735,82 @@ class TableProcessor:
         em-dash placeholder still counts as text, exactly as before.
         """
         return cell_text.translate(TableProcessor._FIGURE_ORNAMENTS).isdigit()
+
+    def _row_figure_counts(self, tr: HtmlElement, skip_label: bool = False) -> Tuple[int, int]:
+        """(figure cells, cells with any text other than ornaments) in the row.
+
+        A lone "$" or "%" in its own column is an ornament of the figure next to
+        it, so it is counted as neither. With ``skip_label`` the first cell, the
+        row label, is not counted.
+        """
+        figures = values = 0
+        cells = self._own_cells(tr)
+        for cell in cells[1:] if skip_label else cells:
+            text = _text_content(cell).strip()
+            if not text.translate(self._FIGURE_ORNAMENTS):
+                continue
+            values += 1
+            if self._is_figure_cell(text):
+                figures += 1
+        return figures, values
+
+    _YEAR = re.compile(r'(?:19|20)\d{2}')
+
+    def _row_has_amount_marks(self, tr: HtmlElement) -> bool:
+        """True when a cell holds a figure, or a lone "$" or "%" for a blank amount.
+
+        A bare year (2025) is a period label, not an amount.
+        """
+        for cell in self._own_cells(tr):
+            text = _text_content(cell).strip()
+            if text in ('$', '%'):
+                return True
+            if text and self._is_figure_cell(text) and not self._YEAR.fullmatch(text):
+                return True
+        return False
+
+    def _is_figure_row(self, tr: HtmlElement) -> bool:
+        """A data row of figures: two or more, and most of the row's values.
+
+        The first cell is the row label and is left out, since a label can be a
+        number (a year, or an exhibit number). An exhibit index row (4.29 |
+        Officer's Certificate | 8-K | 4.1 | 5/10/23) or a contents row (Item 1 |
+        Business | 3) carries numbers too, but as a minority among words.
+        """
+        figures, values = self._row_figure_counts(tr, skip_label=True)
+        return figures >= 2 and figures * 2 > values
+
+    def _is_label_row(self, tr: HtmlElement) -> bool:
+        """A header-shaped row of labels: no figure, and some words."""
+        if not self._is_header_row(tr) or self._row_figure_counts(tr)[0]:
+            return False
+        return any(ch.isalpha() for ch in _text_content(tr))
+
+    def _is_title_over_headers(self, tr: HtmlElement, rows: list, index: int) -> bool:
+        """True for a lone spanning title that heads the column labels below it (#1485).
+
+        Three things must hold. The row is one non-empty cell spanning several
+        columns, with no amount in it (a year such as "2009" is a label). The next
+        row with any text is a label row, so the title heads a header rather than
+        labelling a group of columns above rows that are not headers. And the
+        table is a table of figures: a later row is a figure row. The last
+        condition keeps the rule out of tables made only of words, such as a table
+        of contents, an exhibit index or a signature block, where every row reads
+        like a label row and nothing is a header.
+        """
+        cells = self._own_cells(tr)
+        non_empty = [c for c in cells if _text_content(c).strip()]
+        if len(non_empty) != 1:
+            return False
+        colspan = (non_empty[0].get('colspan') or '1').strip()
+        if not (colspan.isdigit() and int(colspan) > 1):
+            return False
+        if self._row_has_amount_marks(tr):
+            return False
+        follower = next((row for row in rows[index + 1:] if _text_content(row).strip()), None)
+        if follower is None or not self._is_label_row(follower):
+            return False
+        return any(self._is_figure_row(row) for row in rows[index + 1:])
 
     def _is_header_row(self, tr: HtmlElement) -> bool:
         """Detect if row is likely a header row in SEC filings."""
