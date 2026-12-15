@@ -86,4 +86,6 @@ def test_real_filing_names_unchanged_where_nothing_collides():
 
     df = doc.to_dataframe()
     assert df.columns.is_unique
-    assert df.shape == (3629, 741)
+    # (3629, 741) before GH #1485: 29 title rows became table captions rather than
+    # data rows, and one table's newly detected header adds its label column.
+    assert df.shape == (3600, 742)

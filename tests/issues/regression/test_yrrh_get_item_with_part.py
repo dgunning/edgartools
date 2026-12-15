@@ -143,7 +143,9 @@ def _parser_only(cls):
         # ("Level", "Effect", "Counterparty"), with every number still in order.
         # 170,411 once a pattern section stopped before the trailing "Table of
         # Contents" backlink it ended on (edgartools-llmp.12.1): 19 chars, that line.
-        ("xom", "Part I", "Item 1", 170411),
+        # 170,725 for GH #1485: three tables print their title row as a caption and
+        # detect the header below it, with its rule line; the 6,935 words are unchanged.
+        ("xom", "Part I", "Item 1", 170725),
         ("pg", "Part II", "Item 1", 975),
         # And the two that closed earlier with the 10-Q Part II boundary fix
         # (dt1f.1 Defect D), kept here so the whole method is covered by one

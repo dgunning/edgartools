@@ -206,8 +206,11 @@ def test_2010_20f_resolves_all_eight_wrapped_items_without_the_legacy_parser():
     # Item 11's forward-contract paragraph. The counts below match the source's
     # own item spans. This test skips in CI (the fixture is gitignored), so the
     # pins went stale there; #1386 then took 3 whitespace characters off Item 5.
+    # GH #1485 took Item 5 to 105,978: its contractual obligations table prints
+    # "Payments due by period" as a caption, detects the header below it and prints
+    # its rule line; no word moves.
     expected = {
-        "Item 5": 106093,
+        "Item 5": 105978,
         # Item 6 moved twice: 57,841 -> 57,861 for kq2q, then -> 58,425 for
         # y0ri/3cis, which recovers "Headcount", "Bonus", "Shares" and "Common"
         # label cells and merges "24.8" + "%" into "24.8%". Numbers unchanged.

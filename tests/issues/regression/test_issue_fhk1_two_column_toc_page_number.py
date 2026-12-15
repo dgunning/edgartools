@@ -178,5 +178,7 @@ def test_ambac_item_7_includes_its_non_gaap_subsection():
     )
 
     item_7 = sections["part_ii_item_7"].text()
-    assert len(item_7) == 159_655, f"Item 7 is {len(item_7):,} chars (was 149,459; 159,709 before the trailing \"Ambac Financial Group, Inc. 56 2022 FORM 10-K\" footer left the slice, llmp.12 step 6)"
+    # 159,655 -> 159,653 for GH #1485: one claim-payments row joins "$" to its figure
+    # ("$1,279") like the rest of its row; the 24,425 words are identical and in order.
+    assert len(item_7) == 159_653, f"Item 7 is {len(item_7):,} chars (was 149,459; 159,709 before the trailing \"Ambac Financial Group, Inc. 56 2022 FORM 10-K\" footer left the slice, llmp.12 step 6)"
     assert "NON-GAAP FINANCIAL MEASURES" in item_7

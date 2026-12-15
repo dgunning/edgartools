@@ -231,7 +231,11 @@ BASELINE = {
         # characters is no longer read as spacing. Apple's text gains "11", "30" and
         # two "—" cells, two rule lines widen with the regained column, and no
         # token is lost -- 2,966 numbers become 2,968, the old ones in order.
-        "e53e59fcb2f320c00b27153a3d5369735083b264f424f31fdaadac9bf9c19104",
+        # Re-captured for GH #1485: the marketable securities tables print their year
+        # title ("2023", "2022") as a caption above the column labels, and the "Cash
+        # $ 28,359" row that had been read as a header returns to the body. The 30,339
+        # words are the same; only those year titles and Cash rows change place.
+        "08db7f6be43e16595e4d2623fd3db9663b70a3bcf245902baa0d3ceaf98cf1af",
     ),
     # Plain HTML 10-K
     "0001193125-20-052640": (
@@ -251,7 +255,10 @@ BASELINE = {
         # Re-captured for edgartools-wzgu (short columns kept): a numbered list laid
         # out as a table regains its "1." .. "9." markers and seven rule lines
         # resize; no token is lost -- 3,803 numbers become 3,812, the old in order.
-        "857b48fd9e2cd67cd65a66aa01debab8a23600a10174782b98432b0890a86c6f",
+        # Re-captured for GH #1485: the contractual obligations table prints "Payments
+        # due by period" as a caption and gains the header below it and its rule line;
+        # the 82,268 words are identical and in order.
+        "48b50911d187b8ef8071619e7343c6a897d254ead480c0903c3bab362afa9b31",
     ),
     # CORRESP — the shape where the two paths already agreed before the fix
     "0000065873-05-000060": (

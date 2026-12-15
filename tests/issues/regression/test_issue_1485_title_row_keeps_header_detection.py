@@ -11,6 +11,8 @@ period and metric rows were never offered to ``_is_header_row``, which returns
 True for both. ``table.headers`` came back ``[]`` and the filed column labels
 were rendered as body rows. Offline.
 """
+from pathlib import Path
+
 import pytest
 
 from edgar.documents import HTMLParser, ParserConfig
@@ -43,10 +45,20 @@ def test_filed_table_row_period_and_metric_labels_are_headers(table):
     assert "Amortized cost basis" in headers
 
 
-def test_filed_table_spanning_title_stays_a_body_row(table):
+def test_filed_table_spanning_title_is_the_caption(table):
+    """The title becomes the caption, printed above the header rows it labels.
+
+    Left as a body row it renders below the header separator, after the rows it
+    labels: Goldman's 10-Q balance sheet printed "As of" under "June 2025 |
+    December 2024" that way. As a caption it stays out of the column names.
+    """
+    assert table.caption == "Loan modifications"
+    cells = [' '.join(c.text().split()) for row in [*table.headers, *(r.cells for r in table.rows)] for c in row]
+    assert "Loan modifications" not in cells
     body = [' '.join(c.text().split()) for row in table.rows for c in row.cells]
-    assert "Loan modifications" in body            # the spanning title is a body row
     assert "648" in body and "1,262" in body       # the filed amounts are retained
+    text = table.text()
+    assert text.index("Loan modifications") < text.index("Three months ended June 30, 2026") < text.index("648")
 
 
 # The guard must only accept header evidence, not invent a header: a table whose
@@ -118,3 +130,32 @@ def test_amount_row_below_a_spanning_label_is_not_a_header():
     assert "14,433" not in " ".join(headers)
     body = [' '.join(c.text().split()) for row in table.rows for c in row.cells]
     assert "14,433" in body
+
+
+# Ground truth: Goldman Sachs 10-Q for the quarter ended June 2025, accession
+# 0000886982-25-000022 (committed under tests/fixtures/html/gs/10q). Its consolidated
+# balance sheet files "As of" over "June | December" over "$ in millions | 2025 | 2024".
+# Cash and cash equivalents are $152,967 million at 2025-06-30 and $182,092 million at
+# 2024-12-31 (us-gaap:CashAndCashEquivalentsAtCarryingValue in that filing's XBRL).
+GS_10Q = Path(__file__).parents[2] / "fixtures" / "html" / "gs" / "10q" / "gs-10-q-2025-08-01.html"
+
+
+@pytest.fixture(scope="module")
+def gs_balance_sheet():
+    document = HTMLParser(ParserConfig(form="10-Q")).parse(GS_10Q.read_text(encoding="utf-8", errors="replace"))
+    return next(t for t in document.tables
+                if t.caption == "As of" and any(' '.join(c.text().split()) == "Cash and cash equivalents"
+                                                 for r in t.rows[:3] for c in r.cells))
+
+
+def test_goldman_balance_sheet_title_is_the_caption_above_its_header(gs_balance_sheet):
+    headers = [[' '.join(c.text().split()) for c in row if c.text().strip()] for row in gs_balance_sheet.headers]
+    assert headers == [["June", "December"], ["$ in millions", "2025", "2024"]]
+    text = gs_balance_sheet.text()
+    assert text.index("As of") < text.index("June") < text.index("Cash and cash equivalents")
+
+
+def test_goldman_balance_sheet_cash_stays_in_the_body(gs_balance_sheet):
+    cash = next(r for r in gs_balance_sheet.rows if ' '.join(r.cells[0].text().split()) == "Cash and cash equivalents")
+    values = [c.text().strip() for c in cash.cells if c.text().strip() not in ("", "$")]
+    assert values == ["Cash and cash equivalents", "152,967", "182,092"]

@@ -35,7 +35,12 @@ NO_HEADER_TABLE = """<html><body><table>
 @pytest.mark.regression
 def test_percent_change_header_keeps_its_column():
     node = parse_html(NO_HEADER_TABLE).tables[0]
-    assert not node.headers
+    # Since GH #1485 the title row is the caption and the date row is detected as the
+    # header; before, the title ended header detection and the dates sat in the data.
+    # Either way "% Change" keeps a column of its own.
+    assert node.caption == "CONDENSED STATEMENTS OF INCOME"
+    assert [c.text().strip() for c in node.headers[0] if c.text().strip()] == [
+        "(dollars in thousands, except per share data)", "3/31/2025", "12/31/2024", "% Change", "3/31/2024"]
     df = _extract_clean_dataframe(node)
     assert list(df.columns) == ["3/31/2025", "12/31/2024", "% Change", "3/31/2024"]
     assert list(df.index) == ["Total interest income", "Net income"]
