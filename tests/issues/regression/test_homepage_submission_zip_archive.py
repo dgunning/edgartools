@@ -17,6 +17,7 @@ fixture README), lists seven documents, the submission text file
 0001045810-21-000064.txt (7,571,457 bytes), the archive 0001045810-21-000064.zip
 (1,999,818 bytes) and six XBRL data files.
 """
+import gzip
 import pathlib
 
 import pytest
@@ -27,18 +28,22 @@ pytestmark = pytest.mark.fast
 
 ACCESSION = "0001045810-21-000064"
 FIXTURE = (pathlib.Path(__file__).parents[2] / "fixtures" / "issues" / "regression"
-           / "homepage_zip_archive" / f"{ACCESSION}-index.htm")
+           / "homepage_zip_archive" / f"{ACCESSION}-index.htm.gz")
+
+
+def _html() -> bytes:
+    return gzip.decompress(FIXTURE.read_bytes())
 
 
 @pytest.fixture(scope="module")
 def homepage() -> FilingHomepage:
-    root = parse_homepage_html(FIXTURE.read_bytes())
+    root = parse_homepage_html(_html())
     return FilingHomepage(f"file://{FIXTURE}", root, Attachments.load(root))
 
 
 def test_the_fixture_has_the_archive_row():
     """Without the row the tests below would pass on the old parser too."""
-    html = FIXTURE.read_text()
+    html = _html().decode()
     assert "Complete submission files archive" in html
     assert f"{ACCESSION}.zip" in html
 
