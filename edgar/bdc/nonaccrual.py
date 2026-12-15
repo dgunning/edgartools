@@ -57,6 +57,7 @@ DIM_KEY = 'dim_us-gaap_InvestmentIdentifierAxis'
 # Concepts for portfolio data
 CONCEPT_FAIR_VALUE = 'us-gaap:InvestmentOwnedAtFairValue'
 CONCEPT_COST = 'us-gaap:InvestmentOwnedAtCost'
+CONCEPT_PRINCIPAL = 'us-gaap:InvestmentOwnedBalancePrincipalAmount'
 
 # Standard aggregate concept (works for ~1/11 BDCs)
 CONCEPT_NONACCRUAL_LOANS_FV = (
@@ -833,6 +834,40 @@ def _investment_fv_facts_for_footnote(
     return facts
 
 
+def _linked_holdings_without_fair_value(
+    footnote,
+    fact_by_id: Dict[str, dict],
+    fv_by_position: Dict[tuple, List[dict]],
+    all_facts: List[dict],
+    period: str,
+) -> List[dict]:
+    """One stand-in fact per holding a footnote links to at *period* that has no fair value (GH #2131).
+
+    A holding written down to nothing often has no InvestmentOwnedAtFairValue
+    fact: the schedule prints "—" and tags cost and principal only. Trinity
+    Capital links its non-accrual footnote to the cost, principal, rate and
+    maturity of two Nomad Health loans and a 3DEO financing that have no fair
+    value at 2026-06-30, $13.7M at cost, and left out its list came to $27.3M
+    where it tags NonAccrualCost $41.0M. Only identifier-axis holdings that
+    carry a cost or principal at *period* stand in, so the holding is a row of
+    the schedule; the stand-in is the linked fact, and its holding's fair value
+    reads as None.
+    """
+    balances = {_position_key(fact) for fact in all_facts
+                if fact.get('concept') in (CONCEPT_COST, CONCEPT_PRINCIPAL)
+                and fact.get('period_instant') == period and fact.get(DIM_KEY)}
+    stand_ins: Dict[object, dict] = {}
+    for fact_id in footnote.related_fact_ids:
+        enriched = fact_by_id.get(fact_id)
+        if enriched is None or not enriched.get(DIM_KEY) or enriched.get('period_instant') != period:
+            continue
+        position = _position_key(enriched)
+        if (position, period) in fv_by_position or position not in balances:
+            continue
+        stand_ins.setdefault(position, enriched)
+    return list(stand_ins.values())
+
+
 def _drop_subtotals(flagged: List[Tuple[dict, str]]) -> List[Tuple[dict, str]]:
     """Drop facts that roll up other flagged facts.
 
@@ -936,6 +971,9 @@ def _extract_from_footnotes(
         # This footnote flags non-accrual status for its linked investments.
         flagged.extend((enriched, footnote.text) for enriched in linked_fv_facts
                        if enriched.get('period_instant') == period)
+        if identifier_axis:
+            flagged.extend((stand_in, footnote.text) for stand_in in _linked_holdings_without_fair_value(
+                footnote, fact_by_id, fv_by_position, all_facts, period))
 
     if not identifier_axis:
         flagged = _drop_subtotals(flagged)
@@ -962,7 +1000,7 @@ def _extract_from_footnotes(
         cost = _find_cost_for_investment(all_facts, position, period)
 
         fv = None
-        numeric = enriched.get('numeric_value')
+        numeric = enriched.get('numeric_value') if enriched.get('concept') == CONCEPT_FAIR_VALUE else None
         if numeric is not None and not pd.isna(numeric):
             try:
                 fv = Decimal(str(numeric))
