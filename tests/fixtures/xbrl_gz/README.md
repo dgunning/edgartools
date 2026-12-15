@@ -27,6 +27,11 @@ MSFT, JNJ, UNH, CAT, XOM, PGR, WFC, SO, CSX and HLT (and PBHC, as a filing with 
 eight, `Financials.breakdown("Revenue")` on the fixture gave the same rows and reconciliation as on
 `filing.xbrl()` of the live filing, checked on 2026-12-02.
 CI, USB and PNC (with UNH, MSFT, XOM and PBHC) are used by `tests/xbrl/test_segments_profit.py`.
+AAPL, PHM, DELL, SNDK and AMD are used by the `Note.text` tests,
+`tests/issues/regression/test_issue_2123.py`, `test_issue_2124.py` and `test_issue_2125.py`.
+Their directories also hold the filing's `FilingSummary.xml`, which the notes are built from.
+They were fetched on 2026-12-15 the same way, and the notes built from each equal those of the
+live filing.
 They were fetched on 2026-12-06 as raw bytes from each file's SEC URL and compressed with
 Python's `gzip.compress(data, compresslevel=9, mtime=0)`, which is reproducible like `gzip -n -9`.
 
@@ -65,6 +70,11 @@ Python's `gzip.compress(data, compresslevel=9, mtime=0)`, which is reproducible 
 | USB | US BANCORP \DE\ | 10-K | 2026-02-23 | `0000036104-26-000011` | `usb/10k_2025` |
 | PNC | PNC FINANCIAL SERVICES GROUP, INC. | 10-K | 2026-02-20 | `0000713676-26-000020` | `pnc/10k_2025` |
 | JNJ | JOHNSON & JOHNSON | 10-Q | 2026-10-21 | `0000200406-26-000197` | `jnj/10q_202609` |
+| AAPL | Apple Inc. | 10-K | 2021-10-29 | `0000320193-21-000105` | `aapl/10k_2021` |
+| PHM | PULTEGROUP INC/MI/ | 10-K | 2024-02-05 | `0000822416-24-000010` | `phm/10k_2023` |
+| DELL | Dell Technologies Inc. | 10-Q | 2020-06-08 | `0001571996-20-000034` | `dell/10q_202005` |
+| SNDK | Sandisk Corp | 10-Q | 2025-03-07 | `0002023554-25-000004` | `sndk/10q_202412` |
+| AMD | ADVANCED MICRO DEVICES INC | 10-Q | 2026-11-04 | `0000002488-26-000191` | `amd/10q_202609` |
 
 ## SHA-256 of the decompressed files
 
@@ -245,4 +255,39 @@ c8998e72e1a144d663a051a0ff1c1458ffbf018359670e42571ae5214865c4d1  jnj/10q_202609
 f5e7f709426c361985734ac324291165c2a947942b70fada434e96b6bc20761b  jnj/10q_202609/jnj-20260927_cal.xml
 3b208a41a4b019035ca516d59b53d074bc3f751792a37613b15d04ca460d1bb1  jnj/10q_202609/jnj-20260927_lab.xml
 7ffac5c2ec728787f0e28d71a66eb00b165ad960126d259c190b3358453c47ec  jnj/10q_202609/jnj-20260927_pre.xml
+80b1307f72e709b4f23961f38d3f3a950b65a8feaa4499241f55962d2a2a70a9  aapl/10k_2021/aapl-20210925_htm.xml
+80456504d2fd74c58125ee4538e137fbc15da375f062c33cdf00f54ee55e24c6  aapl/10k_2021/aapl-20210925.xsd
+8481b890fbde7bb5fec120a1fc154997ad5c9bcd63ce961db46182b570c15a9c  aapl/10k_2021/aapl-20210925_cal.xml
+a3a63e421703d2a3104cd75a4c9a616408597b350fcbe17deedbe786f9cd58a6  aapl/10k_2021/aapl-20210925_def.xml
+fee40e24c596a550b400b9ae9b8ef4979c6b575eeb195f61eb5dca49128f3a9b  aapl/10k_2021/aapl-20210925_lab.xml
+7c758398b51c473447e94c0463cd3666f9047df2262bc21473ed1b655e8a4b7c  aapl/10k_2021/aapl-20210925_pre.xml
+9815370fa7e0a393e57b8c6478a1f5318f3ed6532251139d2d435521421cbdeb  aapl/10k_2021/FilingSummary.xml
+6457e22df897d97f0242cb8462394195113395593ad55b748e1dad62966f930e  phm/10k_2023/phm-20231231_htm.xml
+12f8f890338e7e04958c1ac497c3ac8acff81eeac8e11e42e1fd8651a8d55271  phm/10k_2023/phm-20231231.xsd
+6989b6b5c6edeff78d5a7841e6fea5360429e2016a50c9388029203153ec2d16  phm/10k_2023/phm-20231231_cal.xml
+bef8d83c5e6170c331535fee5fc7180e23762ad4e16d365df7cf16898c8fe744  phm/10k_2023/phm-20231231_def.xml
+faf1e07b8273e8a9eb2f40720ea83cc3e9af3d0638ca1b1d7b7dada1f381e97a  phm/10k_2023/phm-20231231_lab.xml
+916cb3cc12f59ed233f5de4f3b8fca74ceafe9b50c51a976a6899e53c39434df  phm/10k_2023/phm-20231231_pre.xml
+3ac9592a07219793b910d508932cd81678de41632b33099720bb5a40d67ce4a6  phm/10k_2023/FilingSummary.xml
+9da8a62a757ff7f484c592d11c32274baf31ae2527b8691b9fe6d09e3644482b  dell/10q_202005/delltechnologiesq1fy21_htm.xml
+6c334ccde0ed54187c713f2e058d7cfef043419a6e8d68cec3075a2cf38a7e60  dell/10q_202005/dell-20200501.xsd
+3879644a3041a8ab8795d92ff7c256834cbbe20a9139a0177cb228963fdf88cb  dell/10q_202005/dell-20200501_cal.xml
+a999e7eec5207850f7ae52b79a9fb8c6ef7e7863d55d1a2b217abd03aaf7da06  dell/10q_202005/dell-20200501_def.xml
+ea4d9249b2f965b0292d47c80c8eff4edc4f8a15ce79b8c836c48dbfffda6f79  dell/10q_202005/dell-20200501_lab.xml
+9deae77d377297a492209d18dd3a602c1781852e07f47d09bbc065e2069a6905  dell/10q_202005/dell-20200501_pre.xml
+2940281570d86fbab4cbce6ea318684d1b7fc6c36cbba77d22a29504d75a4d60  dell/10q_202005/FilingSummary.xml
+ecc0dd765f49c35e92beaee7887733a077ef0e2611d2ef5f0e2fbc45272c841d  sndk/10q_202412/sndk-20241227_htm.xml
+a1197a4601279d773967e7437e07fe1079bb1290a9a4b2d612e4dbf63001bae8  sndk/10q_202412/sndk-20241227.xsd
+6df06c71403a0b1b60631d0466267bc3a22dad2e12872386eb0d30a7627fe02e  sndk/10q_202412/sndk-20241227_cal.xml
+8f51d41c9f2c36523ce96bc76dfe54146e0b2fd065f6fea0478ddb88c988aca3  sndk/10q_202412/sndk-20241227_def.xml
+e05c350a0eb83543b54124ee165c4b7ca98dc850e3af9f612c8fe3a48eb86d90  sndk/10q_202412/sndk-20241227_lab.xml
+59dd88b330d62bbae6529d5dee36bc91622606dccb488a3d1ea3c40968da3fed  sndk/10q_202412/sndk-20241227_pre.xml
+017711189afe463ca85fb235f9bedf3e9868fa2d44d4de555d4e6d5e19242427  sndk/10q_202412/FilingSummary.xml
+e5e55dbf4984b2eb3d6c24a752b80d9947f7903461e4948e4acf34afee8b397e  amd/10q_202609/amd-20260926_htm.xml
+84624361861931eddca9d8b15b4b0db745574fa55f93d97c32545bc0310f81f0  amd/10q_202609/amd-20260926.xsd
+1b80f410138a0cc400ac072d0feaa9bada0377f68b3e8e0006d74c0355cd7992  amd/10q_202609/amd-20260926_cal.xml
+d1a829a28c167e0eba310bb638ec814fb6a6a06e7bf479a9a227c83fed947d41  amd/10q_202609/amd-20260926_def.xml
+13242d9d2801f2168047f6bc588baef42dc7500b9c1a4eb7ddf4796829409f5e  amd/10q_202609/amd-20260926_lab.xml
+85c1d243d8f18a676ebab80a1f8791293240fcd201ebfd625051a0d469d1c677  amd/10q_202609/amd-20260926_pre.xml
+f7cb532cd42ba24351d99a0af09072d5f62c718d1c7b91e52e31a2250a29fb9e  amd/10q_202609/FilingSummary.xml
 ```

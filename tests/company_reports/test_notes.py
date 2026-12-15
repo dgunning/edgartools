@@ -14,6 +14,7 @@ from unittest.mock import Mock, MagicMock, patch, PropertyMock
 
 import pytest
 
+from edgar.xbrl.statements import TextBlock
 from edgar.xbrl.notes import (
     Note, Notes,
     _extract_short_name, _is_data_concept, _get_concept_label,
@@ -24,6 +25,12 @@ from edgar.xbrl.notes import (
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
+
+def _narrative(stmt, value):
+    """Give a mocked note statement one TextBlock fact, as Note.text reads it."""
+    stmt.text_blocks.side_effect = lambda raw_html=False: [
+        TextBlock.of('us-gaap_DebtDisclosureTextBlock', value, raw_html)]
 
 def _make_note(number=1, title='Debt', short_name='Debt', role='http://co/role/Debt',
                tables=None, policies=None, details=None, xbrl=None, statement=None):
@@ -93,10 +100,10 @@ class TestNote:
     @pytest.mark.fast
     def test_text_delegates_to_statement(self):
         stmt = Mock()
-        stmt.text.return_value = 'Some narrative about debt.'
+        _narrative(stmt, 'Some narrative about debt.')
         note = _make_note(statement=stmt)
         assert note.text == 'Some narrative about debt.'
-        stmt.text.assert_called_once()
+        stmt.text_blocks.assert_called_once_with(False)
 
     @pytest.mark.fast
     def test_text_returns_none_without_statement(self):
@@ -106,10 +113,10 @@ class TestNote:
     @pytest.mark.fast
     def test_html_delegates_to_statement(self):
         stmt = Mock()
-        stmt.text.return_value = '<p>Debt disclosure</p>'
+        _narrative(stmt, '<p>Debt disclosure</p>')
         note = _make_note(statement=stmt)
         assert note.html == '<p>Debt disclosure</p>'
-        stmt.text.assert_called_with(raw_html=True)
+        stmt.text_blocks.assert_called_with(True)
 
     @pytest.mark.fast
     def test_html_returns_none_without_statement(self):
@@ -166,7 +173,7 @@ class TestNoteToContext:
     @pytest.mark.fast
     def test_standard_detail_includes_narrative(self):
         stmt = Mock()
-        stmt.text.return_value = 'The company has outstanding debt of $5 billion.'
+        _narrative(stmt, 'The company has outstanding debt of $5 billion.')
         note = _make_note(number=3, title='Debt', short_name='Debt', statement=stmt)
         ctx = note.to_context(detail='standard')
         assert 'NOTE 3: Debt' in ctx
@@ -176,7 +183,7 @@ class TestNoteToContext:
     @pytest.mark.fast
     def test_full_detail_includes_policies_and_details(self):
         stmt = Mock()
-        stmt.text.return_value = 'Short narrative.'
+        _narrative(stmt, 'Short narrative.')
         policy = Mock()
         policy.text.return_value = 'Accounting policy for debt instruments.'
         detail = Mock()
@@ -194,7 +201,7 @@ class TestNoteToContext:
     @pytest.mark.fast
     def test_narrative_truncated_at_500_chars(self):
         stmt = Mock()
-        stmt.text.return_value = 'A' * 800
+        _narrative(stmt, 'A' * 800)
         note = _make_note(statement=stmt)
         ctx = note.to_context(detail='standard')
         # Should truncate and add ellipsis

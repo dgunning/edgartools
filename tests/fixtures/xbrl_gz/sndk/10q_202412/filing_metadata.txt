@@ -1,0 +1,6 @@
+ticker=SNDK
+accession=0002023554-25-000004
+form=10-Q
+filing_date=2025-03-07
+cik=2023554
+company=Sandisk Corp
