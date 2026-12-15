@@ -37,6 +37,64 @@ if TYPE_CHECKING:
 __all__ = ['Note', 'Notes']
 
 
+def _textblock_concepts(note: 'Note') -> List[str]:
+    """TextBlock concepts the note's presentation role lists, in tree order."""
+    from edgar.xbrl.abstract_detection import is_textblock_concept
+
+    xbrl = note._xbrl
+    trees = getattr(xbrl, 'presentation_trees', None) or {}
+    tree = trees.get(note.role)
+    if tree is None:
+        return []
+    return [node for node in tree.all_nodes if is_textblock_concept(node)]
+
+
+def _without_other_notes(blocks: list, owned_elsewhere: set) -> list:
+    """Leave out blocks that are another note's whole text (Issue #2124), unless nothing
+    of the note's own would be left, or its own blocks are only parts of those blocks.
+
+    The two exceptions keep text the filer tagged once for two printed notes: SanDisk's
+    notes 3 and 4 share one block, and AMD's note 2 has only its last paragraph as its own.
+    """
+    foreign = [block for block in blocks if block.concept in owned_elsewhere]
+    if not foreign:
+        return blocks
+    own = [block for block in blocks if block.concept not in owned_elsewhere]
+    if not own:
+        return blocks
+    if all(any(block.normalized in other.normalized for other in foreign) for block in own):
+        return blocks
+    return own
+
+
+def _longest_text_fact(statement, raw_html: bool):
+    """The longest narrative fact of a role with no TextBlock, such as Dell's note tagged
+    us-gaap:BasisOfAccounting (Issue #2125). Only a fact formatted as HTML counts, as a
+    note's text is: plain strings such as the names, titles and dates of an insider
+    trading arrangement (Disney's ecd facts) are data, not the note's text."""
+    from edgar.xbrl.rendering import _is_html
+    from edgar.xbrl.statements import TextBlock
+
+    try:
+        data = statement.get_raw_data()
+    except Exception:
+        return None
+    best = None
+    for item in data:
+        if item.get('is_abstract'):
+            continue
+        for value in item.get('values', {}).values():
+            if not isinstance(value, str) or not _is_html(value):
+                continue
+            block = TextBlock.of(item.get('concept', '').replace(':', '_'), value, raw_html)
+            if not block.normalized:
+                continue
+            if best is None or len(block.normalized) > len(best.normalized):
+                best = block
+            break
+    return best
+
+
 class Note:
     """
     A single note to the financial statements.
@@ -82,17 +140,33 @@ class Note:
 
     @property
     def text(self) -> Optional[str]:
-        """Full narrative text from TextBlock XBRL tags."""
-        if self.statement:
-            return self.statement.text()
-        return None
+        """Full narrative text of the note, from its TextBlock XBRL tags.
+
+        A block that repeats another block of the note is left out (Issue #2123), and so
+        is another note's whole text when the note's role also lists it (Issue #2124).
+        A note tagged with no TextBlock falls back to its longest text fact (Issue #2125).
+        """
+        return self._text(raw_html=False)
 
     @property
     def html(self) -> Optional[str]:
-        """Raw HTML content from TextBlock XBRL tags."""
-        if self.statement:
-            return self.statement.text(raw_html=True)
-        return None
+        """Raw HTML content of the note, chosen as for ``text``."""
+        return self._text(raw_html=True)
+
+    def _text(self, raw_html: bool) -> Optional[str]:
+        from edgar.xbrl.statements import drop_repeated_blocks, join_text_blocks
+
+        if not self.statement:
+            return None
+        blocks = self.statement.text_blocks(raw_html)
+        owner = getattr(self, '_owner', None)
+        if owner is not None:
+            blocks = _without_other_notes(blocks, owner._blocks_owned_elsewhere(self))
+        blocks = drop_repeated_blocks(blocks)
+        if not blocks:
+            fallback = _longest_text_fact(self.statement, raw_html)
+            return fallback.text if fallback else None
+        return join_text_blocks(blocks)
 
     def _get_expands_data(self) -> List[tuple]:
         """Cached computation of (concept_id, label) pairs shared with statements."""
@@ -329,11 +403,23 @@ class Notes:
     def __init__(self, notes: List[Note], entity_name: str = "", form: str = "",
                  period: str = ""):
         self._notes = notes
+        for note in notes:
+            note._owner = self
         self._by_number: Dict[int, Note] = {n.number: n for n in notes}
         self._by_name: Dict[str, Note] = {n.short_name.lower(): n for n in notes}
         self.entity_name = entity_name
         self.form = form
         self.period = period
+
+    def _blocks_owned_elsewhere(self, note: 'Note') -> set:
+        """TextBlock concepts that are another note's only TextBlock: that note's whole text."""
+        if not hasattr(self, '_only_block'):
+            self._only_block = {}
+            for other in self._notes:
+                concepts = _textblock_concepts(other)
+                if len(concepts) == 1:
+                    self._only_block[id(other)] = concepts[0]
+        return {concept for key, concept in self._only_block.items() if key != id(note)}
 
     @classmethod
     def from_xbrl(cls, xbrl: 'XBRL', filing_summary=None) -> 'Notes':

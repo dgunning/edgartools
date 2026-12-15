@@ -1,0 +1,6 @@
+ticker=PHM
+accession=0000822416-24-000010
+form=10-K
+filing_date=2024-02-05
+cik=822416
+company=PULTEGROUP INC/MI/

@@ -20,6 +20,7 @@ from edgar.xbrl.rendering import (
     RenderedStatement, StatementRow, StatementCell, StatementHeader,
 )
 from edgar.xbrl.notes import Note, Notes
+from edgar.xbrl.statements import TextBlock
 
 
 # ---------------------------------------------------------------------------
@@ -30,6 +31,12 @@ def _cell(value, formatted=None):
     """Create a StatementCell with a simple formatter."""
     fmt = formatted or str(value) if value is not None else ""
     return StatementCell(value=value, formatter=lambda v, f=fmt: f if v is not None else "")
+
+def _narrative(stmt, value):
+    """Give a mocked note statement one TextBlock fact, as Note.text reads it."""
+    stmt.text_blocks.side_effect = lambda raw_html=False: [
+        TextBlock.of('us-gaap_DebtDisclosureTextBlock', value, raw_html)]
+
 
 
 def _row(label, values, level=0, is_abstract=False, is_dimension=False, concept=''):
@@ -392,7 +399,7 @@ class TestNoteToMarkdown:
         )
         # Main statement with narrative
         main_stmt = Mock()
-        main_stmt.text.return_value = 'The Company issues short-term promissory notes.'
+        _narrative(main_stmt, 'The Company issues short-term promissory notes.')
 
         note = _make_note(number=9, title='Debt', tables=[table_stmt], statement=main_stmt)
         md = note.to_markdown(detail='standard')
@@ -417,7 +424,7 @@ class TestNoteToMarkdown:
         )
 
         main_stmt = Mock()
-        main_stmt.text.return_value = 'Narrative text here.'
+        _narrative(main_stmt, 'Narrative text here.')
 
         note = _make_note(
             number=9, title='Debt',

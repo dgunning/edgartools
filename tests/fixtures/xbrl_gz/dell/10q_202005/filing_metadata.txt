@@ -1,0 +1,6 @@
+ticker=DELL
+accession=0001571996-20-000034
+form=10-Q
+filing_date=2020-06-08
+cik=1571996
+company=Dell Technologies Inc.
