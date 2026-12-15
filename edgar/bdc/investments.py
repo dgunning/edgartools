@@ -1200,6 +1200,60 @@ def _percent_headings(identifier: str) -> tuple[list[str], str]:
     return headings, identifier[position:].strip(' ,-–—')
 
 
+def _instrument_headings(headings: list[str], rest: str) -> tuple[list[str], str]:
+    """The instrument headings after the first, and *rest* without an unmarked one.
+
+    PNNT prints a company before an instrument heading ("Walker Edison Furniture
+    Company LLC First Lien Secured Debt - 0.4%"), so the heading is cut to the
+    instrument. GSBD once omits the instrument's percent: "... 204.2% 2nd
+    Lien/Senior Secured Debt - Tiger Acquisition, LLC (dba Sabre Industries)
+    Industry ...".
+    """
+    instruments = []
+    for heading in headings[1:]:
+        matches = _known_investment_type_matches(heading)
+        if matches:
+            instruments.append(heading[min(match.start() for match in matches):])
+    unmarked = re.match(r'(?P<heading>[^-–—]+?)\s+[-–—]\s+', rest)
+    if unmarked and any(match.start() == 0 for match in _known_investment_type_matches(unmarked.group('heading'))):
+        instruments.append(unmarked.group('heading'))
+        rest = rest[unmarked.end():]
+    return instruments, rest
+
+
+def _field_led_company(rest: str, field: re.Match, member_candidates: tuple[str, ...]) -> str:
+    """The company in PNNT's, PFLT's and GSBD's "[Issuer[ Name] ]<Company>[ - <facility>] <Field> ..."."""
+    company_name = re.sub(r'^.*?\bIssuer(?: Name)?\s+', '', rest[:field.start()]).strip()
+    facility = _PERCENT_HEADED_FACILITY_RE.search(company_name)
+    if facility and facility.start() > 0:
+        company_name = company_name[:facility.start()]
+    company_name = _DUPLICATE_COUNTER_RE.sub(r'\1', company_name.strip(' ,-'))
+    # GSBD leaves out the "Industry" field name once: "Altitude US Buyer, LLC
+    # (dba Avantus Aerospace) Aerospace & Defense Interest Rate ...". With the
+    # field name there ("UniVista Insurance Industry ...") or a name that ends
+    # in its "(dba Quorum Software)", no industry trails the name.
+    if field.group() != 'Industry' and not company_name.endswith(')'):
+        company_name = _strip_trailing_member_candidate(company_name, member_candidates)
+    return company_name
+
+
+def _dash_led_fields(rest: str, instruments: list[str]) -> Optional[tuple[str, str]]:
+    """SAR's "<Company> - <Industry> - <Instrument>[ - <detail>]", or "<Company> -
+    <Instrument>"; "Artemis Wax Corp.- Consumer Services" drops a space."""
+    parts = [part.strip() for part in re.split(r'\s*[-–—]\s+', rest)]
+    if len(parts) < 2:
+        return None
+    heading_type = instruments[-1] if instruments else None
+    instrument_matches = _known_investment_type_matches(' - '.join(parts[1:] if len(parts) == 2 else parts[2:]))
+    if instrument_matches:
+        return parts[0], min(instrument_matches, key=lambda m: m.start()).group().strip()
+    if len(parts) == 2:
+        # PFLT: "Common Equity/Warrants - 15.1% Magnolia Topco LP - Class B"
+        return (parts[0], heading_type) if heading_type else None
+    # "Revolving Credit Facility (1M USD TERM SOFR+6.25%), 10.06% Cash, ..."
+    return parts[0], heading_type or re.split(r'\s*[(,]', parts[2])[0]
+
+
 def _percent_headed_fields(
     identifier: str,
     member_candidates: tuple[str, ...] = (),
@@ -1214,56 +1268,12 @@ def _percent_headed_fields(
     if not rest or re.search(r'(?:^|[-–—]\s)Total\b', rest):
         return None
 
-    # The instrument heading, without a company PNNT prints before it ("Walker
-    # Edison Furniture Company LLC First Lien Secured Debt - 0.4%").
-    instruments = []
-    for heading in headings[1:]:
-        matches = _known_investment_type_matches(heading)
-        if matches:
-            instruments.append(heading[min(match.start() for match in matches):])
-    # GSBD once omits the instrument's percent: "... 204.2% 2nd Lien/Senior Secured
-    # Debt - Tiger Acquisition, LLC (dba Sabre Industries) Industry ...".
-    unmarked = re.match(r'(?P<heading>[^-–—]+?)\s+[-–—]\s+', rest)
-    if unmarked and any(match.start() == 0 for match in _known_investment_type_matches(unmarked.group('heading'))):
-        instruments.append(unmarked.group('heading'))
-        rest = rest[unmarked.end():]
-    investment_type = instruments[-1] if instruments else 'Unclassified'
-
+    instruments, rest = _instrument_headings(headings, rest)
     field = _PERCENT_HEADED_FIELD_RE.search(rest)
-    if field:
-        # [Issuer[ Name] ]<Company>[ - <facility>] <Field> ...
-        company_name = re.sub(r'^.*?\bIssuer(?: Name)?\s+', '', rest[:field.start()]).strip()
-        facility = _PERCENT_HEADED_FACILITY_RE.search(company_name)
-        if facility and facility.start() > 0:
-            company_name = company_name[:facility.start()]
-        company_name = company_name.strip(' ,-')
-        company_name = _DUPLICATE_COUNTER_RE.sub(r'\1', company_name)
-        # GSBD leaves out the "Industry" field name once: "Altitude US Buyer, LLC
-        # (dba Avantus Aerospace) Aerospace & Defense Interest Rate ...". With the
-        # field name there ("UniVista Insurance Industry ...") or a name that ends
-        # in its "(dba Quorum Software)", no industry trails the name.
-        if field.group() != 'Industry' and not company_name.endswith(')'):
-            company_name = _strip_trailing_member_candidate(company_name, member_candidates)
-        return (company_name, investment_type) if company_name else None
-
-    # SAR: <Company> - <Industry> - <Instrument>[ - <detail>], or <Company> -
-    # <Instrument>; "Artemis Wax Corp.- Consumer Services" drops a space.
-    parts = [part.strip() for part in re.split(r'\s*[-–—]\s+', rest)]
-    if len(parts) < 2:
-        return None
-    instrument_text = ' - '.join(parts[1:] if len(parts) == 2 else parts[2:])
-    instrument_matches = _known_investment_type_matches(instrument_text)
-    if instrument_matches:
-        investment_type = min(instrument_matches, key=lambda m: m.start()).group().strip()
-    elif len(parts) == 2:
-        if not instruments:
-            return None
-        # PFLT: "Common Equity/Warrants - 15.1% Magnolia Topco LP - Class B"
-        return parts[0], investment_type
-    elif not instruments:
-        # "Revolving Credit Facility (1M USD TERM SOFR+6.25%), 10.06% Cash, ..."
-        investment_type = re.split(r'\s*[(,]', parts[2])[0]
-    return parts[0], investment_type
+    if not field:
+        return _dash_led_fields(rest, instruments)
+    company_name = _field_led_company(rest, field, member_candidates)
+    return (company_name, instruments[-1] if instruments else 'Unclassified') if company_name else None
 
 
 def _parse_investment_identifier(
