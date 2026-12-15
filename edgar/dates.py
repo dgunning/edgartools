@@ -299,10 +299,12 @@ def calculate_fiscal_year_for_label(period_end: date, fiscal_year_end_month: int
         >>> calculate_fiscal_year_for_label(date(2023, 9, 3), 8)
         2023
     """
-    # Early January (Jan 1-7): Use prior year (52/53-week calendar convention)
-    # Companies with 52/53-week calendars can have fiscal year end dates
-    # fall in the first week of January (e.g., Jan 1 belongs to prior FY)
-    if period_end.month == 1 and period_end.day <= 7:
+    # Early January (Jan 1-7) for a December year end: use the prior year
+    # (52/53-week calendar convention). A December fiscal year can close in the
+    # first week of January (e.g., Jan 1 belongs to the prior FY). For any other
+    # year-end month an early-January period is mid-year: Qorvo's (March FYE)
+    # third quarter of FY2022 ended 2022-01-01.
+    if fiscal_year_end_month == 12 and period_end.month == 1 and period_end.day <= 7:
         return period_end.year - 1
 
     # The same drift for any fiscal year-end month: a 52/53-week year closes on
