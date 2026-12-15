@@ -1,0 +1,1 @@
+**A filing's attachments listed SEC's new submission zip as a document.** SEC now adds a "Complete submission files archive" row to some filing index pages, so `filing.homepage.attachments` (and `filing.attachments` on the homepage fallback) included `<accession>.zip`, a 2 MB copy of the documents already listed for NVIDIA's 10-Q 0001045810-21-000064. The row is now skipped.
