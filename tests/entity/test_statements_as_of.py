@@ -4,12 +4,18 @@ Offline: facts are built in memory, no network. A period that a later filing
 restated must show its first-reported value under a cutoff, and the restated one
 without it.
 """
+import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 
 from edgar.entity.entity_facts import EntityFacts
 from edgar.entity.models import FinancialFact
+from edgar.entity.parser import EntityFactsParser
+
+KHC_COMPANY_FACTS = (Path(__file__).resolve().parents[1] / "fixtures" / "entity"
+                     / "statements_as_of" / "khc_income_companyfacts.json")
 
 # Kraft Heinz FY2017 NetIncomeLoss as reported in the 10-K filed 2018-02-16 (0001637459-18-000015)
 # and as restated in the 10-K filed 2019-06-07 (0001637459-19-000049).
@@ -82,9 +88,22 @@ def test_statement_as_of_shows_value_as_first_reported(method, concept):
     ef = _facts()
     fn = getattr(ef, method)
     assert _value(fn(periods=1, as_dataframe=True), concept) == RESTATED  # unchanged default
-    assert _value(fn(periods=1, as_dataframe=True, as_of=date(2019, 5, 31)), concept) == ORIGINAL
-    assert _value(fn(periods=1, as_dataframe=True, as_of="2019-05-31"), concept) == ORIGINAL
-    assert _value(fn(periods=1, as_dataframe=True, as_of="2019-06-07"), concept) == RESTATED  # inclusive
+    assert _value(fn(periods=1, as_dataframe=True, filed_by=date(2019, 5, 31)), concept) == ORIGINAL
+    assert _value(fn(periods=1, as_dataframe=True, filed_by="2019-05-31"), concept) == ORIGINAL
+    assert _value(fn(periods=1, as_dataframe=True, filed_by="2019-06-07"), concept) == RESTATED  # inclusive
+
+
+def test_kraft_heinz_q3_2018_net_income_as_first_reported():
+    """Kraft Heinz Q3 2018 net income: $630M as first reported in the 10-Q filed 2018-11-02
+    (0001637459-18-000124), $619M as restated in the 10-K filed 2019-06-07 (0001637459-19-000049).
+
+    Read from SEC company facts (trimmed, facts copied verbatim; see the fixture README).
+    """
+    facts = EntityFactsParser.parse_company_facts(json.loads(KHC_COMPANY_FACTS.read_text("utf-8")))
+    restated = facts.income_statement(periods=40, period="quarterly", as_dataframe=True)
+    assert restated.loc["NetIncomeLoss", "Q3 2018"] == 619_000_000
+    first = facts.income_statement(periods=40, period="quarterly", as_dataframe=True, filed_by="2019-05-31")
+    assert first.loc["NetIncomeLoss", "Q3 2018"] == 630_000_000
 
 
 def test_balance_sheet_multi_period_filed_by():
@@ -102,13 +121,13 @@ def test_balance_sheet_as_of_keeps_snapshot_meaning():
 
 def test_cutoff_before_any_filing_is_empty_not_an_error():
     ef = _facts()
-    df = ef.income_statement(periods=1, as_dataframe=True, as_of="2017-01-01")
+    df = ef.income_statement(periods=1, as_dataframe=True, filed_by="2017-01-01")
     assert len(df) == 0 or df.drop(columns=[c for c in df.columns if not str(c).startswith("FY")]).empty
 
 
 def test_as_of_does_not_mutate_the_original_facts():
     ef = _facts()
-    ef.income_statement(periods=1, as_dataframe=True, as_of="2019-05-31")
+    ef.income_statement(periods=1, as_dataframe=True, filed_by="2019-05-31")
     assert len(ef._facts) == 36
     assert _value(ef.income_statement(periods=1, as_dataframe=True), "NetIncomeLoss") == RESTATED
 
@@ -117,9 +136,9 @@ def test_as_of_does_not_mutate_the_original_facts():
 def test_bad_date_raises_clear_error(bad):
     ef = _facts()
     with pytest.raises(ValueError, match="as_of|filed_by"):
-        ef.income_statement(as_of=bad)
+        ef.income_statement(filed_by=bad)
     with pytest.raises(ValueError):
-        ef.cash_flow_statement(as_of=bad)
+        ef.cash_flow_statement(filed_by=bad)
     with pytest.raises(ValueError):
         ef.balance_sheet(filed_by=bad)
 

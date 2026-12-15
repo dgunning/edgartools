@@ -529,15 +529,7 @@ class EntityFacts:
         filtered_facts = self.query().by_period_type(period_type).execute()
 
         # Create a new EntityFacts instance with the filtered facts
-        filtered = EntityFacts(
-            cik=self.cik,
-            name=self.name,
-            facts=filtered_facts,
-            sic_code=self._sic_code,
-            ticker=self._ticker
-        )
-        filtered._sic_resolver = self._sic_resolver
-        return filtered
+        return self._with_facts(filtered_facts)
 
     def __rich__(self):
         """Creates a rich representation providing an at-a-glance view of company facts."""
@@ -2156,16 +2148,22 @@ class EntityFacts:
         from edgar.ttm.calculator import facts_filed_by
 
         cutoff_date = self._parse_filed_by(cutoff)
-        view = EntityFacts(
+        return self._with_facts(facts_filed_by(self._facts or [], cutoff_date))
+
+    def _with_facts(self, facts: List[FinancialFact]) -> 'EntityFacts':
+        """A new EntityFacts for the same company holding ``facts``.
+
+        Keeps the industry info already resolved, so the copy makes no extra lookups.
+        """
+        copy = EntityFacts(
             cik=self.cik,
             name=self.name,
-            facts=facts_filed_by(self._facts or [], cutoff_date),
+            facts=facts,
             sic_code=self._sic_code,
             ticker=self._ticker,
         )
-        # Keep industry info already resolved, so the view makes no extra lookups
-        view._sic_resolver = self._sic_resolver
-        return view
+        copy._sic_resolver = self._sic_resolver
+        return copy
 
     def _build_enhanced_statement(self,
                                   facts: List[FinancialFact],
@@ -2202,7 +2200,7 @@ class EntityFacts:
                          annual: Optional[bool] = None,
                          concise_format: bool = False,
                          period: Optional[str] = None,
-                         as_of: Optional[Union[date, str]] = None) -> Union[pd.DataFrame, MultiPeriodStatement, 'TTMStatement']:
+                         filed_by: Optional[Union[date, str]] = None) -> Union[pd.DataFrame, MultiPeriodStatement, 'TTMStatement']:
         """
         Get income statement facts for recent periods.
 
@@ -2212,9 +2210,10 @@ class EntityFacts:
             annual: Legacy parameter - if provided, overrides period (True='annual', False='quarterly')
             concise_format: If True, display values as $1.0B, if False display as $1,000,000,000
             period: 'annual' (the default), 'quarterly', or 'ttm' (trailing twelve months)
-            as_of: Optional filing-date cutoff (a date or 'YYYY-MM-DD'). Only facts from
+            filed_by: Optional filing-date cutoff (a date or 'YYYY-MM-DD'). Only facts from
                 filings made on or before this date are used, so a period shows the value
-                as first reported, not a later restatement. Default None uses all facts.
+                as first reported, not a later restatement. Same meaning as ``filed_by`` on
+                ``balance_sheet`` and ``get_ttm``. Default None uses all facts.
 
         Returns:
             MultiPeriodStatement or DataFrame with income statement data
@@ -2234,8 +2233,8 @@ class EntityFacts:
             stmt = facts.income_statement(periods=4)
             df = stmt.to_dataframe()
         """
-        if as_of is not None:
-            return self._filed_by_view(as_of).income_statement(
+        if filed_by is not None:
+            return self._filed_by_view(filed_by).income_statement(
                 periods, as_dataframe=as_dataframe, annual=annual,
                 concise_format=concise_format, period=period)
 
@@ -2379,7 +2378,7 @@ class EntityFacts:
                            annual: Optional[bool] = None,
                            concise_format: bool = False,
                            period: Optional[str] = None,
-                           as_of: Optional[Union[date, str]] = None) -> Union[pd.DataFrame, MultiPeriodStatement, 'TTMStatement']:
+                           filed_by: Optional[Union[date, str]] = None) -> Union[pd.DataFrame, MultiPeriodStatement, 'TTMStatement']:
         """
         Get cash flow statement facts.
 
@@ -2389,9 +2388,10 @@ class EntityFacts:
             annual: Legacy parameter - if provided, overrides period
             concise_format: If True, display values as $1.0B, if False display as $1,000,000,000
             period: 'annual' (the default), 'quarterly', or 'ttm' (trailing twelve months)
-            as_of: Optional filing-date cutoff (a date or 'YYYY-MM-DD'). Only facts from
+            filed_by: Optional filing-date cutoff (a date or 'YYYY-MM-DD'). Only facts from
                 filings made on or before this date are used, so a period shows the value
-                as first reported, not a later restatement. Default None uses all facts.
+                as first reported, not a later restatement. Same meaning as ``filed_by`` on
+                ``balance_sheet`` and ``get_ttm``. Default None uses all facts.
 
         Returns:
             MultiPeriodStatement or DataFrame with cash flow data
@@ -2408,8 +2408,8 @@ class EntityFacts:
             stmt = facts.cash_flow_statement(periods=4)
             df = stmt.to_dataframe()
         """
-        if as_of is not None:
-            return self._filed_by_view(as_of).cash_flow_statement(
+        if filed_by is not None:
+            return self._filed_by_view(filed_by).cash_flow_statement(
                 periods, as_dataframe=as_dataframe, annual=annual,
                 concise_format=concise_format, period=period)
 

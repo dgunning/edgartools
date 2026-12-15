@@ -216,7 +216,7 @@ def _build_financials(company, periods: int, period: str, as_of: Optional[date] 
             financials["suggestions"] = ERROR_SUGGESTIONS["CompanyFactsNotFoundError"]
             return financials
 
-        kwargs = {"period": period, "as_of": as_of}
+        kwargs = {"period": period, "filed_by": as_of}
 
         # Income Statement
         try:
