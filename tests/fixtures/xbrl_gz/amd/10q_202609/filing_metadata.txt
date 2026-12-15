@@ -1,0 +1,6 @@
+ticker=AMD
+accession=0000002488-26-000191
+form=10-Q
+filing_date=2026-11-04
+cik=2488
+company=ADVANCED MICRO DEVICES INC

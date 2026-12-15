@@ -2250,32 +2250,37 @@ class Statement:
         data = _merge_complementary_rows(data)
         return data
 
-    def text(self, raw_html: bool = False) -> Optional[str]:
-        """Get narrative text content from a note/disclosure statement."""
+    def text_blocks(self, raw_html: bool = False) -> List['TextBlock']:
+        """The statement's TextBlock facts in presentation order, one per concept.
+
+        Each block keeps its concept, the text as requested (plain or raw HTML) and its
+        plain text, so callers can compare blocks whichever form they return.
+        """
         from edgar.xbrl.abstract_detection import is_textblock_concept
-        from edgar.xbrl.rendering import _is_html, html_to_text
 
         try:
             data = self.get_raw_data()
         except Exception:
-            return None
+            return []
 
-        text_parts = []
+        blocks = []
         for item in data:
             concept = item.get('concept', '').replace(':', '_')
             if not is_textblock_concept(concept):
                 continue
             for value in item.get('values', {}).values():
                 if value and isinstance(value, str) and value.strip():
-                    if raw_html:
-                        text_parts.append(value)
-                    elif _is_html(value):
-                        text_parts.append(html_to_text(value))
-                    else:
-                        text_parts.append(value)
+                    blocks.append(TextBlock.of(concept, value, raw_html))
                     break  # One value per TextBlock (same across periods)
+        return blocks
 
-        return "\n\n".join(text_parts) if text_parts else None
+    def text(self, raw_html: bool = False) -> Optional[str]:
+        """Get narrative text content from a note/disclosure statement.
+
+        A block whose text repeats another block of the statement, exactly or wholly
+        inside a longer one, is left out (Issue #2123).
+        """
+        return join_text_blocks(drop_repeated_blocks(self.text_blocks(raw_html)))
 
     @property
     def html(self) -> Optional[str]:
@@ -2372,6 +2377,45 @@ class Statement:
         columns = rendered.header.columns if rendered.header else []
         keys = [pd_.key for pd_ in rendered.periods or []]
         return [StatementLineItem(row, self.xbrl, columns=columns, period_keys=keys) for _, row in scored]
+
+
+@dataclass(frozen=True)
+class TextBlock:
+    """One narrative text fact of a statement: its concept, its text, and its plain text."""
+    concept: str
+    text: str
+    plain: str
+
+    @classmethod
+    def of(cls, concept: str, value: str, raw_html: bool = False) -> 'TextBlock':
+        from edgar.xbrl.rendering import _is_html, html_to_text
+
+        plain = html_to_text(value) if _is_html(value) else value
+        return cls(concept, value if raw_html else plain, plain)
+
+    @property
+    def normalized(self) -> str:
+        """Plain text with whitespace collapsed, for comparing blocks."""
+        return " ".join(self.plain.split())
+
+
+def drop_repeated_blocks(blocks: List[TextBlock]) -> List[TextBlock]:
+    """Leave out a block whose text is already in another block: an exact repeat of an
+    earlier block, or wholly inside a longer one. Filers sometimes put one note's text
+    under two concepts (Apple's leases note, Issue #2123)."""
+    texts = [block.normalized for block in blocks]
+    kept = []
+    for i, block in enumerate(blocks):
+        repeated = any(
+            j != i and texts[i] in texts[j] and (len(texts[j]) > len(texts[i]) or j < i)
+            for j in range(len(blocks)))
+        if not repeated:
+            kept.append(block)
+    return kept
+
+
+def join_text_blocks(blocks: List[TextBlock]) -> Optional[str]:
+    return "\n\n".join(block.text for block in blocks) if blocks else None
 
 
 class StatementLineItem:
