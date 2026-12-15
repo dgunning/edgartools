@@ -762,6 +762,26 @@ def _extract_structured_investment_type(
     return "Unknown"
 
 
+def _bound_by_leading_member_candidate(company_name: str, member_candidates: tuple[str, ...]) -> str:
+    """Cut *company_name* after the longest filing member it opens with, dropping an
+    unlabelled industry that trails it ("Rotation Buyer, LLC (dba Rotating Machinery
+    Services) Machinery")."""
+    company_name = company_name.strip()
+    normalized_company = _normalize_member_text(company_name)
+    candidate_prefixes = [
+        candidate for candidate in member_candidates
+        if normalized_company == candidate or normalized_company.startswith(f'{candidate} ')
+        if not _PORTFOLIO_CATEGORY_RE.match(candidate)
+    ]
+    if candidate_prefixes:
+        company_tokens = list(re.finditer(r'[A-Za-z0-9]+', company_name))
+        candidate_token_count = len(max(candidate_prefixes, key=len).split())
+        if candidate_token_count < len(company_tokens):
+            # The cut can fall inside "(GBP)" or before "- Term Loan": drop what it leaves open
+            company_name = company_name[:company_tokens[candidate_token_count].start()].rstrip(' ,(-–—')
+    return company_name
+
+
 def _parse_percentage_hierarchy(
     identifier: str,
     member_candidates: tuple[str, ...],
@@ -782,18 +802,7 @@ def _parse_percentage_hierarchy(
     if not hierarchy_match:
         return None
 
-    company_name = hierarchy_match.group('company').strip()
-    normalized_company = _normalize_member_text(company_name)
-    candidate_prefixes = [
-        candidate for candidate in member_candidates
-        if normalized_company == candidate or normalized_company.startswith(f'{candidate} ')
-        if not _PORTFOLIO_CATEGORY_RE.match(candidate)
-    ]
-    if candidate_prefixes:
-        company_tokens = list(re.finditer(r'[A-Za-z0-9]+', company_name))
-        candidate_token_count = len(max(candidate_prefixes, key=len).split())
-        if candidate_token_count < len(company_tokens):
-            company_name = company_name[:company_tokens[candidate_token_count].start()].strip()
+    company_name = _bound_by_leading_member_candidate(hierarchy_match.group('company'), member_candidates)
     investment_type = re.sub(r'\s*\(\d+\)$', '', hierarchy_match.group('type')).strip()
     return company_name, investment_type
 
@@ -1140,9 +1149,10 @@ def _category_led_fields(identifier: str) -> Optional[tuple[str, str]]:
 # Industry ...", SAR "Control investments - 12.8% - <Company> - <Industry> -
 # <Instrument>". A heading holds no digit but an ordinal ("1st Lien"), so a
 # coupon ("S + 6.00%") never ends one. GSBD drops the sign once ("195.7Blast
-# Bidco") and spaces the point once ("195 .7%").
+# Bidco") and spaces the point once ("195 .7%"), and marks a heading with a
+# footnote: "1st Lien/Last-Out Unitranche (14) - 9.5%".
 _PERCENT_HEADING_RE = re.compile(
-    r'(?P<heading>(?:\d+(?:st|nd|rd|th)\b|[A-Za-z])(?:\d+(?:st|nd|rd|th)\b|[A-Za-z ,/&\'.–—-])*?)'
+    r'(?P<heading>(?:\d+(?:st|nd|rd|th)\b|[A-Za-z])(?:\d+(?:st|nd|rd|th)\b|\(\d{1,2}\)|[A-Za-z ,/&\'.–—-])*?)'
     r'\s*[-–—]?\s*'
     r'(?:\d{1,3}(?:,?\d{3})*(?: ?\.\d+)?%+|\d{1,3}\.\d(?=[A-Z]))'
     r'(?:\s+of\s+Net\s+Assets)?\s*[-–—]?\s*'
@@ -1213,7 +1223,7 @@ def _instrument_headings(headings: list[str], rest: str) -> tuple[list[str], str
     for heading in headings[1:]:
         matches = _known_investment_type_matches(heading)
         if matches:
-            instruments.append(heading[min(match.start() for match in matches):])
+            instruments.append(re.sub(r'\s*\(\d+\)$', '', heading[min(match.start() for match in matches):]))
     unmarked = re.match(r'(?P<heading>[^-–—]+?)\s+[-–—]\s+', rest)
     if unmarked and any(match.start() == 0 for match in _known_investment_type_matches(unmarked.group('heading'))):
         instruments.append(unmarked.group('heading'))
@@ -1232,8 +1242,10 @@ def _field_led_company(rest: str, field: re.Match, member_candidates: tuple[str,
     # (dba Avantus Aerospace) Aerospace & Defense Interest Rate ...". With the
     # field name there ("UniVista Insurance Industry ...") or a name that ends
     # in its "(dba Quorum Software)", no industry trails the name.
-    if field.group() != 'Industry' and not company_name.endswith(')'):
-        company_name = _strip_trailing_member_candidate(company_name, member_candidates)
+    if field.group() != 'Industry':
+        company_name = _bound_by_leading_member_candidate(company_name, member_candidates)
+        if not company_name.endswith(')'):
+            company_name = _strip_trailing_member_candidate(company_name, member_candidates)
     return company_name
 
 

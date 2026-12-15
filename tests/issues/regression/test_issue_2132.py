@@ -114,3 +114,31 @@ def test_a_percent_headed_identifier_names_the_company(identifier, company_name,
 def test_other_identifiers_are_left_to_the_other_parsers(identifier):
     assert _percent_headed_fields(identifier) is None
 
+
+
+def test_a_footnote_mark_in_a_heading_does_not_end_it():
+    """GSBD marks a heading with its footnote: "1st Lien/Last-Out Unitranche (14) - 9.5%". The heading
+    chain stopped at "(14)", so ten loans were named after it and typed Unclassified."""
+    identifier = ('Investment Debt Investments – 226.3% United States – 214.3% 1st Lien/Last-Out Unitranche (14) '
+                  '- 9.5% K2 Towers III, LLC Industry Wireless Telecommunication Services Interest Rate 8.37% '
+                  'Reference Rate and Spread S + 4.67% Maturity 12/06/28')
+    assert _percent_headed_fields(identifier) == ('K2 Towers III, LLC', '1st Lien/Last-Out Unitranche')
+
+
+@pytest.mark.parametrize(
+    ('identifier', 'member_candidates', 'company_name', 'investment_type'),
+    [
+        # PNNT: the filing's member is "AKW Holdings Limited"; the cut must not leave "(" of "(GBP)".
+        ('Investments in Controlled, Affiliated Portfolio Companies - 77.8% First Lien Secured Debt - 21.5% '
+         'Issuer Name AKW Holdings Limited (GBP) Maturity 03/15/2027 Industry Healthcare, Education and '
+         'Childcare Current Coupon 12.16% (PIK 5.47%) Basis Point Spread Above Index 3M SOFR+700',
+         ('akw holding limited',), 'AKW Holdings Limited', 'First Lien Secured Debt'),
+        # PFLT prints its fields in capitals; the member bounds the company before the facility.
+        ('INVESTMENTS IN CONTROLLED, AFFILIATED PORTFOLIO COMPANIES—40.0% FIRST LIEN SECURED DEBT—31.3% '
+         'MARKETPLACE EVENTS, LLC - SUPER PRIORITY FIRST LIEN TERM LOAN, MATURITY 09/30/2025 INDUSTRY '
+         'MEDIADiversified and Production Current Coupon 10.26% Basis Point Spread Above Index 3 M S O F R+540',
+         ('marketplace event l l c', 'marketplace event llc'), 'MARKETPLACE EVENTS, LLC', 'FIRST LIEN SECURED DEBT'),
+    ],
+)
+def test_the_filings_members_bound_the_company(identifier, member_candidates, company_name, investment_type):
+    assert _percent_headed_fields(identifier, member_candidates) == (company_name, investment_type)
