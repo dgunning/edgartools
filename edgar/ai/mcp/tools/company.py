@@ -11,6 +11,7 @@ import logging
 from datetime import date
 from typing import Any, Optional
 
+from edgar.exceptions import ValidationError
 from edgar.ai.mcp.tools.base import (
     tool,
     success,
@@ -169,7 +170,8 @@ def _parse_as_of(as_of: Optional[str]) -> Optional[date]:
     try:
         return date.fromisoformat(str(as_of).strip())
     except ValueError:
-        raise ValueError(f"Invalid as_of '{as_of}'. Use a date as YYYY-MM-DD, e.g. '2019-05-31'.") from None
+        raise ValidationError(f"Invalid as_of '{as_of}'. Use a date as YYYY-MM-DD, e.g. '2019-05-31'.",
+                              parameter='as_of', invalid_value=as_of) from None
 
 
 def _build_financials(company, periods: int, period: str, as_of: Optional[date] = None) -> dict:
