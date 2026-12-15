@@ -287,6 +287,10 @@ def parse_homepage_html(html: Union[str, bytes]) -> lxml.html.HtmlElement:
     return tree
 
 
+# The row SEC's filing index page adds for the zip of the whole submission
+_SUBMISSION_ARCHIVE_DESCRIPTION = "Complete submission files archive"
+
+
 def _by_class(element, tag: str, class_name: str) -> List:
     """Elements of `tag` carrying `class_name` among their classes.
 
@@ -1077,6 +1081,11 @@ class Attachments:
                 sequence_number = cols[0].text_content().strip().replace('\xa0', '-')
 
                 description = cols[1].text_content().strip()
+                # SEC now lists a zip of the whole submission after the submission
+                # .txt on some index pages. It is a copy of every document already
+                # listed, not a document of the filing, so leave it out.
+                if description == _SUBMISSION_ARCHIVE_DESCRIPTION:
+                    continue
                 # The document text is the text of the document link.
                 document_text = cols[2].text_content().strip()
                 document = document_text.split(' ')[0].strip()
