@@ -2172,7 +2172,7 @@ def _combine_split_dates(partial_dates: List[str], next_row) -> List[str]:
     # 4-digit numbers starting with 19 or 20
     years = [c for c in next_non_empty if re.match(r'^(19|20)\d{2}$', c)]
     if years and len(years) == len(partial_dates):
-        return [f"{date} {year}" for date, year in zip(partial_dates, years)]
+        return [f"{date} {year}" for date, year in zip(partial_dates, years, strict=True)]
     return []
 
 
