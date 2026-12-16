@@ -54,17 +54,20 @@ def test_trinity_subtotals_flagged_on_their_cost_are_not_holdings(trin):
     identifiers = {inv.identifier for inv in trin.investments}
     assert US not in identifiers
     assert US_TRANSPORTATION not in identifiers
-    assert len(trin.investments) == 19
-    # The issue's figure for "dropping the subtotals alone": $1,637,052,000 and
-    # $64,811,000 of subtotal cost no longer count.
-    assert sum(inv.cost for inv in trin.investments) == Decimal("147330000")
+    assert len(trin.investments) == 20
+    # The issue's figure for "dropping the subtotals alone" was $147,330,000:
+    # $1,637,052,000 and $64,811,000 of subtotal cost no longer count. Since GH
+    # #2131 the list also holds Bowery Farming's secured loan, cost $6,939,000,
+    # which the schedule marks (18) "on non-accrual status" with fair value "—"
+    # and which has no fair-value fact.
+    assert sum(inv.cost for inv in trin.investments) == Decimal("154269000")
 
 
 def test_trinity_warns_against_the_total_it_tags(trin):
     assert trin.extraction_method == "footnote"
     [warning] = trin.warnings
     assert "trin:NonAccrualCost = $49,700,000 at 2025-03-31" in warning
-    assert "$147,330,000 at cost" in warning
+    assert "$154,269,000 at cost" in warning
 
 
 def test_blackstone_compares_its_loan_count_not_its_borrower_count():
