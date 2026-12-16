@@ -2104,44 +2104,17 @@ def _find_date_header_rows(table_node, fiscal_rows: bool = True) -> Tuple[List[s
 
     Returns the headers and the indices of the rows they came from.
     """
-    # Month pattern for detecting partial dates (month + day, no year)
-    month_pattern = re.compile(
-        r'^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+',
-        re.IGNORECASE
-    )
-
     rows = table_node.rows[:10]  # Scan first 10 rows
     # A row of fiscal labels with no date, used only when no row of dates is found (GH #2082)
     fiscal = None
     seen_figures = False  # a header row comes before the data: after a row of figures, none is taken
 
     for i, row in enumerate(rows):
-        cells = row.cells
-        non_empty = [c.content.strip() for c in cells if c.content.strip()]
-
+        non_empty = [c.content.strip() for c in row.cells if c.content.strip()]
         if not non_empty:
             continue
 
-        # Check if this row contains dates but no numeric values
-        dates_found = []
-        partial_dates = []
-        has_numeric = False
-
-        for content in non_empty:
-            # Skip scale descriptions
-            if _is_scale_caption(content):
-                continue
-
-            # Check for complete date pattern (contains year)
-            if _YEAR_PATTERN.search(content):
-                dates_found.append(content)
-            # Check for partial date pattern (month + day, no year)
-            elif month_pattern.match(content):
-                partial_dates.append(content)
-            # Check for numeric values (actual data, not headers)
-            elif _is_numeric_or_currency(content) and content not in ('$', '—', '-', '–'):
-                has_numeric = True
-                break
+        dates_found, partial_dates, has_numeric = _scan_date_row(non_empty)
 
         # If we found complete dates without numeric data, use them
         if dates_found and not has_numeric:
@@ -2151,28 +2124,56 @@ def _find_date_header_rows(table_node, fiscal_rows: bool = True) -> Tuple[List[s
         # Coca-Cola's "1Q24 | 2Q24 | 3Q24 | 4Q24 | FY24" and NVIDIA's "Q4 FY25 | Q3 FY25 |
         # Q4 FY24 | Q/Q | Y/Y" below a row the HTML parser did not take as a header. A row of
         # dates further down still wins: it says more than the fiscal labels do.
-        if (fiscal_rows and fiscal is None and not seen_figures
-                and not dates_found and not partial_dates and not has_numeric):
-            fiscal_headers = _fiscal_label_headers(non_empty)
-            if fiscal_headers:
-                fiscal = (fiscal_headers, [i])
-                continue
+        if not (dates_found or partial_dates or has_numeric):
+            if fiscal_rows and fiscal is None and not seen_figures:
+                fiscal_headers = _fiscal_label_headers(non_empty)
+                if fiscal_headers:
+                    fiscal = (fiscal_headers, [i])
+            continue
         seen_figures = seen_figures or has_numeric
 
         # If we found partial dates, check if next row has years to combine
         if partial_dates and not has_numeric and i + 1 < len(rows):
-            next_row = rows[i + 1]
-            next_non_empty = [c.content.strip() for c in next_row.cells if c.content.strip()]
-
-            # Check if next row contains only years (4-digit numbers starting with 19 or 20)
-            years = [c for c in next_non_empty if re.match(r'^(19|20)\d{2}$', c)]
-
-            if years and len(years) == len(partial_dates):
-                # Combine partial dates with years
-                combined = [f"{date} {year}" for date, year in zip(partial_dates, years)]
+            combined = _combine_split_dates(partial_dates, rows[i + 1])
+            if combined:
                 return combined, [i, i + 1]
 
     return fiscal or ([], [])
+
+
+# A cell that starts with a month and day but has no year: "October 26,"
+_PARTIAL_DATE = re.compile(
+    r'^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+',
+    re.IGNORECASE
+)
+
+
+def _scan_date_row(texts: List[str]) -> Tuple[List[str], List[str], bool]:
+    """A row's cells with a year, its month-and-day cells without one, and whether it holds
+    a figure (actual data, not a header). Scale captions are skipped."""
+    dates_found = []
+    partial_dates = []
+    for content in texts:
+        if _is_scale_caption(content):
+            continue
+        if _YEAR_PATTERN.search(content):
+            dates_found.append(content)
+        elif _PARTIAL_DATE.match(content):
+            partial_dates.append(content)
+        elif _is_numeric_or_currency(content) and content not in ('$', '—', '-', '–'):
+            return dates_found, partial_dates, True
+    return dates_found, partial_dates, False
+
+
+def _combine_split_dates(partial_dates: List[str], next_row) -> List[str]:
+    """Month-and-day cells joined with the years in the next row (Nvidia's "October 26," over
+    "2025"), or [] when that row's years do not pair up with them one for one."""
+    next_non_empty = [c.content.strip() for c in next_row.cells if c.content.strip()]
+    # 4-digit numbers starting with 19 or 20
+    years = [c for c in next_non_empty if re.match(r'^(19|20)\d{2}$', c)]
+    if years and len(years) == len(partial_dates):
+        return [f"{date} {year}" for date, year in zip(partial_dates, years)]
+    return []
 
 
 # A scale caption such as "In millions, except per share amounts", "(IN THOUSANDS, ...)" or
@@ -2392,8 +2393,8 @@ def _with_dated_phrases(row, occupied: frozenset = frozenset(), covered=()):
         if pending and not used:
             out.append(pending)
         pending, phrase, used = None, None, False
-        dated = _dated_phrase(text)
-        if dated and not any(s <= v < e for v in occupied):
+        dated = _period_phrase(text, s, e, occupied)
+        if dated:
             pending, phrase = (s, e, text), dated
         else:
             out.append((s, e, text))
@@ -2680,29 +2681,7 @@ def _extract_header_columns(table_node) -> List[_CleanColumn]:
 
     # For single header row, extract date columns directly
     if len(table_node.headers) == 1:
-        # "Quarters Ended December 31," names the period of the bare years after it, unless
-        # a value cell sits under it and it is a column itself (GH #2082)
-        occupied = _value_columns(table_node.rows)
-        phrase = None
-        col = 0
-        for cell in table_node.headers[0]:
-            start, col = col, col + max(cell.colspan or 1, 1)
-            content = cell.content.strip()
-            # Skip scale/unit descriptions and empty cells
-            if not content or content.startswith("(In ") or content.startswith("(Dollars"):
-                continue
-            # Check if it looks like a date (contains year pattern)
-            if _YEAR_PATTERN.search(content):
-                if phrase and _is_bare_year(content):
-                    content = f'{phrase} - {content}'
-                else:
-                    phrase = None
-                columns.append(_CleanColumn(header=content))
-            else:
-                phrase = _dated_phrase(content)
-                if phrase and any(start <= v < col for v in occupied):
-                    phrase = None
-        return columns
+        return _single_row_date_columns(table_node)
 
     # For multi-row headers, use parent/child logic
     parent_headers = {}
@@ -2724,6 +2703,38 @@ def _extract_header_columns(table_node) -> List[_CleanColumn]:
             col_pos += cell.colspan
 
     return columns
+
+
+def _single_row_date_columns(table_node) -> List[_CleanColumn]:
+    """The date columns of a table with one header row: the cells with a year in them.
+
+    "Quarters Ended December 31," names the period of the bare years after it, unless a value
+    cell sits under it and it is a column itself (GH #2082).
+    """
+    columns = []
+    occupied = _value_columns(table_node.rows)
+    phrase = None
+    col = 0
+    for cell in table_node.headers[0]:
+        start, col = col, col + max(cell.colspan or 1, 1)
+        content = cell.content.strip()
+        # Skip scale/unit descriptions and empty cells
+        if not content or content.startswith("(In ") or content.startswith("(Dollars"):
+            continue
+        if not _YEAR_PATTERN.search(content):
+            phrase = _period_phrase(content, start, col, occupied)
+            continue
+        labelled = bool(phrase) and _is_bare_year(content)
+        columns.append(_CleanColumn(header=f'{phrase} - {content}' if labelled else content))
+        phrase = phrase if labelled else None
+    return columns
+
+
+def _period_phrase(text: str, start: int, end: int, occupied) -> Optional[str]:
+    """The dated phrase in a header cell over grid columns start..end, unless a value cell
+    starts under it (then the cell is a column of its own), else None."""
+    phrase = _dated_phrase(text)
+    return phrase if phrase and not any(start <= v < end for v in occupied) else None
 
 
 def _is_numeric_or_currency(s: str) -> bool:
