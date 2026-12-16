@@ -762,6 +762,26 @@ def _extract_structured_investment_type(
     return "Unknown"
 
 
+def _bound_by_leading_member_candidate(company_name: str, member_candidates: tuple[str, ...]) -> str:
+    """Cut *company_name* after the longest filing member it opens with, dropping an
+    unlabelled industry that trails it ("Rotation Buyer, LLC (dba Rotating Machinery
+    Services) Machinery")."""
+    company_name = company_name.strip()
+    normalized_company = _normalize_member_text(company_name)
+    candidate_prefixes = [
+        candidate for candidate in member_candidates
+        if normalized_company == candidate or normalized_company.startswith(f'{candidate} ')
+        if not _PORTFOLIO_CATEGORY_RE.match(candidate)
+    ]
+    if candidate_prefixes:
+        company_tokens = list(re.finditer(r'[A-Za-z0-9]+', company_name))
+        candidate_token_count = len(max(candidate_prefixes, key=len).split())
+        if candidate_token_count < len(company_tokens):
+            # The cut can fall inside "(GBP)" or before "- Term Loan": drop what it leaves open
+            company_name = company_name[:company_tokens[candidate_token_count].start()].rstrip(' ,(-–—')
+    return company_name
+
+
 def _parse_percentage_hierarchy(
     identifier: str,
     member_candidates: tuple[str, ...],
@@ -782,18 +802,7 @@ def _parse_percentage_hierarchy(
     if not hierarchy_match:
         return None
 
-    company_name = hierarchy_match.group('company').strip()
-    normalized_company = _normalize_member_text(company_name)
-    candidate_prefixes = [
-        candidate for candidate in member_candidates
-        if normalized_company == candidate or normalized_company.startswith(f'{candidate} ')
-        if not _PORTFOLIO_CATEGORY_RE.match(candidate)
-    ]
-    if candidate_prefixes:
-        company_tokens = list(re.finditer(r'[A-Za-z0-9]+', company_name))
-        candidate_token_count = len(max(candidate_prefixes, key=len).split())
-        if candidate_token_count < len(company_tokens):
-            company_name = company_name[:company_tokens[candidate_token_count].start()].strip()
+    company_name = _bound_by_leading_member_candidate(hierarchy_match.group('company'), member_candidates)
     investment_type = re.sub(r'\s*\(\d+\)$', '', hierarchy_match.group('type')).strip()
     return company_name, investment_type
 
@@ -1132,6 +1141,153 @@ def _category_led_fields(identifier: str) -> Optional[tuple[str, str]]:
     return None
 
 
+# Percent-headed identifiers (GH #2132) print each schedule heading with its
+# share of net assets before the company: PNNT "Investments in Non-Controlled,
+# Non-Affiliated Portfolio Companies - 148.3% First Lien Secured Debt - 78.4%
+# Issuer Name CJX Borrower, LLC Maturity ...", GSBD "Investment Debt Investments
+# – 217.3% United States - 204.3% 1st Lien/Senior Secured Debt - 195.7% <Company>
+# Industry ...", SAR "Control investments - 12.8% - <Company> - <Industry> -
+# <Instrument>". A heading holds no digit but an ordinal ("1st Lien"), so a
+# coupon ("S + 6.00%") never ends one. GSBD drops the sign once ("195.7Blast
+# Bidco") and spaces the point once ("195 .7%"), and marks a heading with a
+# footnote: "1st Lien/Last-Out Unitranche (14) - 9.5%".
+_PERCENT_HEADING_RE = re.compile(
+    r'(?P<heading>(?:\d+(?:st|nd|rd|th)\b|[A-Za-z])(?:\d+(?:st|nd|rd|th)\b|\(\d{1,2}\)|[A-Za-z ,/&\'.–—-])*?)'
+    r'\s*[-–—]?\s*'
+    r'(?:\d{1,3}(?:,?\d{3})*(?: ?\.\d+)?%+|\d{1,3}\.\d(?=[A-Z]))'
+    r'(?:\s+of\s+Net\s+Assets)?\s*[-–—]?\s*'
+)
+# The fields that follow the company in the PNNT, PFLT and GSBD layout. GSBD
+# runs words together: "Otodata Holdings, Inc.IndustryElectronic Equipment".
+_PERCENT_HEADED_FIELD_RE = re.compile(
+    r'\b(?:Industry|Maturity|Current Coupon|Interest Rate|Reference Rate|Basis Point)(?![a-z])'
+)
+# The facility PNNT and PFLT print after the company: "Dynata, LLC - Last-Out Term
+# Loan", "RRA Corporate, LLC - Unfunded Term Loan 2", "OES Co-Invest, LP - Class A".
+# "Funded" and "Unfunded" also follow the name without a dash ("CJX Borrower, LLC
+# Funded Revolver"). A dash inside a name ("AFC - Dell Holding Corp.") is followed
+# by none of these.
+_PERCENT_HEADED_FACILITY_RE = re.compile(
+    r'\s*(?:-+|[–—])?\s*\b(?=(?:LC )?(?:Un)?funded\b|Unfounded\b)|'
+    r'\s+[-–—]\s+(?=(?:Revolver|Junior|Term Loan|Delayed|DIP\b|'
+    r'Incremental|(?:Second |\d+(?:st|nd|rd|th) )?Amendment|Convertible|Promissory|Class\b|Series\b|'
+    r'(?:First|Second|Third|Fourth|Last)[- ]Out|Second Lien|Common Equity|(?:Super )?Senior Preferred|Preferred))',
+    re.IGNORECASE,
+)
+# The first heading names the relationship and nothing else: "Investments in
+# Non-Controlled, Non-Affiliated Portfolio Companies", "Control investments",
+# GSBD's "Investment Debt Investments - United States". Without that condition
+# a company and loan up to its first coupon read as a heading ("Non-controlled/
+# Non-Affiliated Investments High Tech Industries LogRhythm, Inc. First Lien
+# Senior Secured Loan SOFR Floor 1.00%", BCSF). PNNT's "Related Party PSLF First
+# Lien Secured Debt - 1002.1%" heads its joint venture's portfolio, which is not
+# PNNT's own: naming those rows after the borrower would merge them with PNNT's
+# direct positions.
+_PERCENT_HEADED_FIRST_WORDS = _HEADING_WORDS | {'in', 'companies', 'united', 'states'}
+
+
+def _is_percent_first_heading(heading: str) -> bool:
+    words = re.findall(r'[A-Za-z]+', heading.lower())
+    return (bool({'investment', 'investments'} & set(words))
+            and all(word in _PERCENT_HEADED_FIRST_WORDS for word in words))
+
+
+def _percent_headings(identifier: str) -> tuple[list[str], str]:
+    """The leading "<heading> - NN.N%" segments and the text after them. Only the
+    first heading may hold a spaced dash (GSBD's "Investment Debt Investments -
+    United States"): a later one that holds a dash or a field name is SAR's
+    "<Company> - <Industry> - <Loan> 9.30% PIK" or GSBD's "<Company> Industry ...
+    Interest Rate 10.17%", which a coupon ends."""
+    headings: list[str] = []
+    position = 0
+    while match := _PERCENT_HEADING_RE.match(identifier, position):
+        heading = match.group('heading').strip(' -–—')
+        if headings and (re.search(r'\s[-–—]\s', heading) or _PERCENT_HEADED_FIELD_RE.search(heading)
+                         or re.search(r'\bIssuer\b', heading)):
+            break
+        headings.append(heading)
+        position = match.end()
+    return headings, identifier[position:].strip(' ,-–—')
+
+
+def _instrument_headings(headings: list[str], rest: str) -> tuple[list[str], str]:
+    """The instrument headings after the first, and *rest* without an unmarked one.
+
+    PNNT prints a company before an instrument heading ("Walker Edison Furniture
+    Company LLC First Lien Secured Debt - 0.4%"), so the heading is cut to the
+    instrument. GSBD once omits the instrument's percent: "... 204.2% 2nd
+    Lien/Senior Secured Debt - Tiger Acquisition, LLC (dba Sabre Industries)
+    Industry ...".
+    """
+    instruments = []
+    for heading in headings[1:]:
+        matches = _known_investment_type_matches(heading)
+        if matches:
+            instruments.append(re.sub(r'\s*\(\d+\)$', '', heading[min(match.start() for match in matches):]))
+    unmarked = re.match(r'(?P<heading>[^-–—]+?)\s+[-–—]\s+', rest)
+    if unmarked and any(match.start() == 0 for match in _known_investment_type_matches(unmarked.group('heading'))):
+        instruments.append(unmarked.group('heading'))
+        rest = rest[unmarked.end():]
+    return instruments, rest
+
+
+def _field_led_company(rest: str, field: re.Match, member_candidates: tuple[str, ...]) -> str:
+    """The company in PNNT's, PFLT's and GSBD's "[Issuer[ Name] ]<Company>[ - <facility>] <Field> ..."."""
+    company_name = re.sub(r'^.*?\bIssuer(?: Name)?\s+', '', rest[:field.start()]).strip()
+    facility = _PERCENT_HEADED_FACILITY_RE.search(company_name)
+    if facility and facility.start() > 0:
+        company_name = company_name[:facility.start()]
+    company_name = _DUPLICATE_COUNTER_RE.sub(r'\1', company_name.strip(' ,-'))
+    # GSBD leaves out the "Industry" field name once: "Altitude US Buyer, LLC
+    # (dba Avantus Aerospace) Aerospace & Defense Interest Rate ...". With the
+    # field name there ("UniVista Insurance Industry ...") or a name that ends
+    # in its "(dba Quorum Software)", no industry trails the name.
+    if field.group() != 'Industry':
+        company_name = _bound_by_leading_member_candidate(company_name, member_candidates)
+        if not company_name.endswith(')'):
+            company_name = _strip_trailing_member_candidate(company_name, member_candidates)
+    return company_name
+
+
+def _dash_led_fields(rest: str, instruments: list[str]) -> Optional[tuple[str, str]]:
+    """SAR's "<Company> - <Industry> - <Instrument>[ - <detail>]", or "<Company> -
+    <Instrument>"; "Artemis Wax Corp.- Consumer Services" drops a space."""
+    parts = [part.strip() for part in re.split(r'\s*[-–—]\s+', rest)]
+    if len(parts) < 2:
+        return None
+    heading_type = instruments[-1] if instruments else None
+    instrument_matches = _known_investment_type_matches(' - '.join(parts[1:] if len(parts) == 2 else parts[2:]))
+    if instrument_matches:
+        return parts[0], min(instrument_matches, key=lambda m: m.start()).group().strip()
+    if len(parts) == 2:
+        # PFLT: "Common Equity/Warrants - 15.1% Magnolia Topco LP - Class B"
+        return (parts[0], heading_type) if heading_type else None
+    # "Revolving Credit Facility (1M USD TERM SOFR+6.25%), 10.06% Cash, ..."
+    return parts[0], heading_type or re.split(r'\s*[(,]', parts[2])[0]
+
+
+def _percent_headed_fields(
+    identifier: str,
+    member_candidates: tuple[str, ...] = (),
+) -> Optional[tuple[str, str]]:
+    """Company and investment type from an identifier that opens with
+    "<heading> - NN.N%" segments, or None for any other identifier and for the
+    filer's subtotals and roll-ups ("Related Party PSLF Investments - 1004.3%",
+    "... - 299.4% - Total Consumer Services"), which keep their current names."""
+    headings, rest = _percent_headings(identifier)
+    if not headings or not _is_percent_first_heading(headings[0]):
+        return None
+    if not rest or re.search(r'(?:^|[-–—]\s)Total\b', rest):
+        return None
+
+    instruments, rest = _instrument_headings(headings, rest)
+    field = _PERCENT_HEADED_FIELD_RE.search(rest)
+    if not field:
+        return _dash_led_fields(rest, instruments)
+    company_name = _field_led_company(rest, field, member_candidates)
+    return (company_name, instruments[-1] if instruments else 'Unclassified') if company_name else None
+
+
 def _parse_investment_identifier(
     dimension_label: str,
     member_candidates: tuple[str, ...] = (),
@@ -1184,6 +1340,10 @@ def _parse_investment_identifier(
         re.IGNORECASE,
     ):
         return identifier, identifier, "Unknown"
+
+    percent_headed = _percent_headed_fields(identifier, member_candidates)
+    if percent_headed:
+        return identifier, *percent_headed
 
     company_name = identifier
     investment_type = "Unknown"
