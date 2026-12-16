@@ -299,20 +299,16 @@ def calculate_fiscal_year_for_label(period_end: date, fiscal_year_end_month: int
         >>> calculate_fiscal_year_for_label(date(2023, 9, 3), 8)
         2023
     """
-    # Early January (Jan 1-7) for a December year end: use the prior year
-    # (52/53-week calendar convention). A December fiscal year can close in the
-    # first week of January (e.g., Jan 1 belongs to the prior FY). For any other
-    # year-end month an early-January period is mid-year: Qorvo's (March FYE)
-    # third quarter of FY2022 ended 2022-01-01.
-    if fiscal_year_end_month == 12 and period_end.month == 1 and period_end.day <= 7:
-        return period_end.year - 1
-
-    # The same drift for any fiscal year-end month: a 52/53-week year closes on
-    # the weekday nearest the month end, which can be a few days into the next
-    # month (Costco, August FYE: 2023-09-03; Home Depot, January FYE:
-    # 2026-02-01). That period closes the fiscal year, it does not open the next.
+    # A 52/53-week year closes on the weekday nearest the month end, which can
+    # be a few days into the next month (Costco, August FYE: 2023-09-03; Home
+    # Depot, January FYE: 2026-02-01). That period closes the fiscal year, it
+    # does not open the next. For a December year end the next month is
+    # January of the following calendar year, so the fiscal year is the prior
+    # one (Jan 1, 2023 belongs to FY2022). An early-January period for any
+    # other year-end month is mid-year: Qorvo's (March FYE) third quarter of
+    # FY2022 ended 2022-01-01.
     if period_end.month == fiscal_year_end_month % 12 + 1 and period_end.day <= 7:
-        return period_end.year
+        return period_end.year - 1 if fiscal_year_end_month == 12 else period_end.year
 
     # Fiscal year convention: if the period ends after the FYE month,
     # it belongs to the next fiscal year (which ends in FYE month of the following year)

@@ -21,7 +21,7 @@ import pytest
 from edgar.dates import calculate_fiscal_year_for_label, fiscal_year_end_month
 from edgar.xbrl.parsers.instance import _fiscal_year_for_date
 
-pytestmark = pytest.mark.regression
+pytestmark = pytest.mark.fast
 
 
 def test_qorvo_third_quarter_ending_on_new_years_day_is_fiscal_2022():
