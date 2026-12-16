@@ -254,6 +254,7 @@ Get comprehensive company information in one call.
 {"identifier": "AAPL"}
 {"identifier": "AAPL", "include": ["profile", "financials"]}
 {"identifier": "MSFT", "periods": 8, "annual": false}
+{"identifier": "KHC", "include": ["financials"], "as_of": "2019-05-31"}
 ```
 
 ### edgar_search
