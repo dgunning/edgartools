@@ -72,6 +72,9 @@ def test_microsoft_cash_row_is_the_cash_and_cash_equivalents_element(microsoft_f
     ("Earnings per share", "EarningsPerShare"),                             # EarningsPerShareAbstract
     ("Shares outstanding", "SharesOutstanding"),                            # ...SharesOutstandingAbstract
     ("Operating expenses", "OperatingExpenses"),                            # NoninterestExpense, banks only
+    # From review: the usual element is absent from gaap_mappings.json, so it had no count.
+    ("Common stock", "us-gaap:CommonStockValue"),                           # CommonStocksIncludingAdditionalPaidInCapital
+    ("Proceeds from sale of debt securities", "us-gaap:ProceedsFromSaleOfAvailableForSaleSecuritiesDebt"),
 ])
 def test_issue_captions(label, concept):
     assert _label_to_concept(label) == concept
@@ -94,5 +97,7 @@ def test_every_element_in_the_table_is_a_current_non_abstract_us_gaap_element():
 
 
 def test_table_keys_are_normalized_like_the_lookup():
-    """The lookup strips and lowercases the label, so a key in any other form never matches."""
+    """The lookup strips and lowercases the label, so a key in any other form never matches.
+    A key ending in punctuation copied from a display label would not match a real caption."""
     assert [key for key in _LABEL_CONCEPTS if key != key.strip().lower()] == []
+    assert [key for key in _LABEL_CONCEPTS if key[-1] in ",;:."] == []

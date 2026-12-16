@@ -571,7 +571,9 @@ _LABEL_CONCEPTS: Dict[str, str] = {
     #
     # Every value is a non-abstract element in the current us-gaap taxonomy. Where a
     # caption has more than one sound element, the choice is the one most filers use for
-    # it (company_count in xbrl/standardization/gaap_mappings.json). A caption with no
+    # it (company_count in xbrl/standardization/gaap_mappings.json). An element missing
+    # from that file has no count, so its absence is not evidence it is rare
+    # (CommonStockValue is the usual "Common stock" element). A caption with no
     # sound single element is left out and falls back to its PascalCase form with no
     # prefix: "Operating expenses" (NoninterestExpense fits banks only), "Cost of sales"
     # (filers split between CostOfRevenue and CostOfGoodsAndServicesSold), "Product
@@ -656,7 +658,7 @@ _LABEL_CONCEPTS: Dict[str, str] = {
     'total liabilities': 'Liabilities',
     'common stock shares outstanding': 'CommonStockSharesOutstanding',
     'common stock shares issued': 'CommonStockSharesIssued',
-    'common stock': 'CommonStocksIncludingAdditionalPaidInCapital',
+    'common stock': 'CommonStockValue',
     'preferred stock': 'PreferredStockValue',
     'treasury stock common value': 'TreasuryStockCommonValue',
     'retained earnings': 'RetainedEarningsAccumulatedDeficit',
@@ -680,7 +682,7 @@ _LABEL_CONCEPTS: Dict[str, str] = {
     'proceeds from maturities, prepayments and calls of securities':
         'ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities',
     'proceeds from sale and maturity of other investments': 'ProceedsFromSaleAndMaturityOfOtherInvestments',
-    'proceeds from sale of debt securities,': 'ProceedsFromSaleOfAvailableForSaleSecuritiesDebt',
+    'proceeds from sale of debt securities': 'ProceedsFromSaleOfAvailableForSaleSecuritiesDebt',
     'proceeds from (repayments of) commercial paper': 'ProceedsFromRepaymentsOfCommercialPaper',
 }
 
