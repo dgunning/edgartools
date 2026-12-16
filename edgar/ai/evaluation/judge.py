@@ -11,6 +11,9 @@ Two-phase workflow (mirrors code generation):
     2. parse_judge_response() extracts JSON scores from responses
     3. build_judge_comparison() aggregates into an A/B comparison
 
+A reply that cannot be read in full is marked readable=False and its test is
+left out of the comparison. See judge_controls for checking the judge itself.
+
 Example:
     >>> from edgar.ai.evaluation.judge import (
     ...     build_judge_prompt, parse_judge_response, build_judge_comparison
@@ -25,9 +28,8 @@ Example:
 """
 
 import json
-import re
 from dataclasses import dataclass, field
-from typing import Dict, Optional
+from typing import Any, Dict, List
 
 from edgar.ai.evaluation.test_cases import SECAnalysisTestCase
 
@@ -43,6 +45,7 @@ class JudgeScore:
     conciseness: int  # 1-5
     efficiency: int  # 1-5
     rationale: str = ""
+    readable: bool = True  # False if any score above is a default, not the judge's
 
     @property
     def overall(self) -> float:
@@ -67,7 +70,8 @@ class JudgeComparison:
     without_skills: Dict[str, JudgeScore]  # test_id -> score
     per_test_deltas: Dict[str, Dict[str, float]] = field(default_factory=dict)
     mean_deltas: Dict[str, float] = field(default_factory=dict)
-    winner: str = ""  # "with_skills" or "without_skills" or "tie"
+    winner: str = ""  # "with_skills", "without_skills", "tie" or "inconclusive"
+    unreadable_tests: List[str] = field(default_factory=list)  # left out of the deltas
 
 
 # =============================================================================
@@ -156,8 +160,9 @@ def parse_judge_response(
 ) -> JudgeScore:
     """Extract JSON scores from a judge LLM response.
 
-    Handles raw JSON, markdown-wrapped JSON (```json ... ```), and
-    falls back to default scores on parse failure.
+    Handles raw JSON, markdown-wrapped JSON (```json ... ```), and JSON inside
+    prose. A dimension that is missing or is not a number from 1 to 5 gets the
+    default score 3, and the result is marked readable=False.
 
     Args:
         response_text: Raw text from the judge LLM
@@ -167,29 +172,29 @@ def parse_judge_response(
     Returns:
         JudgeScore with extracted or default scores
     """
-    # Try to extract JSON from the response
-    json_str = _extract_json(response_text)
-    if json_str is None:
-        return _default_score(test_id, condition, f"No JSON found in response: {response_text[:200]}")
+    found = _find_score_objects(response_text)
+    if not found:
+        return _default_score(test_id, condition, f"No JSON scores found in response: {response_text[:200]}")
 
-    try:
-        data = json.loads(json_str)
-    except (json.JSONDecodeError, TypeError):
-        return _default_score(test_id, condition, f"Invalid JSON: {json_str[:200]}")
-
-    if not isinstance(data, dict):
-        return _default_score(test_id, condition, f"Expected JSON object, got {type(data).__name__}")
+    data = found[0]
+    if any(other.get(dim) != data.get(dim) for other in found[1:] for dim in _DIMENSIONS):
+        return _default_score(test_id, condition, f"Response has more than one set of scores: {response_text[:200]}")
 
     # Extract and validate scores
     scores = {}
+    invalid = []
     for dim in _DIMENSIONS:
         val = data.get(dim)
-        if isinstance(val, (int, float)) and 1 <= val <= 5:
+        # bool is an int in Python, and NaN fails the range check
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and 1 <= val <= 5:
             scores[dim] = int(val)
         else:
             scores[dim] = 3  # default for missing/invalid dimension
+            invalid.append(dim)
 
     rationale = str(data.get("rationale", ""))
+    if invalid:
+        rationale = f"[parse error] No valid score for {', '.join(invalid)}. {rationale}".strip()
 
     return JudgeScore(
         test_id=test_id,
@@ -199,24 +204,33 @@ def parse_judge_response(
         conciseness=scores["conciseness"],
         efficiency=scores["efficiency"],
         rationale=rationale,
+        readable=not invalid,
     )
 
 
-def _extract_json(text: str) -> Optional[str]:
-    """Extract JSON string from text, handling markdown code blocks."""
-    text = text.strip()
+def _find_score_objects(text: str) -> List[Dict[str, Any]]:
+    """Return every JSON object in text that has at least one score dimension.
 
-    # Try markdown code block: ```json ... ``` or ``` ... ```
-    md_match = re.search(r"```(?:json)?\s*\n?(.*?)\n?\s*```", text, re.DOTALL)
-    if md_match:
-        return md_match.group(1).strip()
-
-    # Try raw JSON object
-    brace_match = re.search(r"\{[^{}]*\}", text, re.DOTALL)
-    if brace_match:
-        return brace_match.group(0)
-
-    return None
+    Decodes from each opening brace, so nested objects and braces inside strings
+    are handled by the JSON parser. An object without scores is searched inside.
+    """
+    decoder = json.JSONDecoder()
+    found = []
+    start = text.find("{")
+    while start != -1:
+        end = start + 1
+        try:
+            data, stop = decoder.raw_decode(text, start)
+        except ValueError:
+            pass
+        except RecursionError:
+            break  # nested too deep to be a judge reply
+        else:
+            if any(dim in data for dim in _DIMENSIONS):
+                found.append(data)
+                end = stop
+        start = text.find("{", end)
+    return found
 
 
 def _default_score(test_id: str, condition: str, error_msg: str) -> JudgeScore:
@@ -229,6 +243,7 @@ def _default_score(test_id: str, condition: str, error_msg: str) -> JudgeScore:
         conciseness=3,
         efficiency=3,
         rationale=f"[parse error] {error_msg}",
+        readable=False,
     )
 
 
@@ -243,6 +258,10 @@ def build_judge_comparison(
 ) -> JudgeComparison:
     """Build an A/B comparison from judge scores.
 
+    A test with an unreadable reply on either side is listed in unreadable_tests
+    and left out of the deltas: its default scores are not the judge's opinion.
+    If that leaves no test, mean_deltas is empty and the winner is "inconclusive".
+
     Args:
         with_scores: test_id -> JudgeScore for with-skills condition
         without_scores: test_id -> JudgeScore for without-skills condition
@@ -251,12 +270,25 @@ def build_judge_comparison(
         JudgeComparison with per-test deltas, mean deltas, and winner
     """
     common_ids = sorted(set(with_scores.keys()) & set(without_scores.keys()))
+    unreadable_tests = [
+        test_id for test_id in common_ids
+        if not (with_scores[test_id].readable and without_scores[test_id].readable)
+    ]
+    compared_ids = [test_id for test_id in common_ids if test_id not in unreadable_tests]
+
+    if unreadable_tests and not compared_ids:
+        return JudgeComparison(
+            with_skills=with_scores,
+            without_skills=without_scores,
+            winner="inconclusive",
+            unreadable_tests=unreadable_tests,
+        )
 
     per_test_deltas: Dict[str, Dict[str, float]] = {}
     dim_sums: Dict[str, float] = {dim: 0.0 for dim in _DIMENSIONS}
     overall_sum = 0.0
 
-    for test_id in common_ids:
+    for test_id in compared_ids:
         ws = with_scores[test_id]
         wos = without_scores[test_id]
         deltas: Dict[str, float] = {}
@@ -268,7 +300,7 @@ def build_judge_comparison(
         overall_sum += deltas["overall"]
         per_test_deltas[test_id] = deltas
 
-    n = len(common_ids) if common_ids else 1
+    n = len(compared_ids) if compared_ids else 1
     mean_deltas = {dim: round(dim_sums[dim] / n, 3) for dim in _DIMENSIONS}
     mean_deltas["overall"] = round(overall_sum / n, 3)
 
@@ -285,6 +317,7 @@ def build_judge_comparison(
         per_test_deltas=per_test_deltas,
         mean_deltas=mean_deltas,
         winner=winner,
+        unreadable_tests=unreadable_tests,
     )
 
 
@@ -313,9 +346,16 @@ def format_judge_report(comparison: JudgeComparison) -> str:
     for test_id in common_ids:
         ws = comparison.with_skills[test_id]
         wos = comparison.without_skills[test_id]
-        deltas = comparison.per_test_deltas.get(test_id, {})
 
         lines.append(f"\n{test_id}:")
+        if test_id in comparison.unreadable_tests:
+            lines.append("  LEFT OUT: unreadable judge reply")
+            for score in (wos, ws):
+                if not score.readable:
+                    lines.append(f"  {score.condition}: {score.rationale}")
+            continue
+
+        deltas = comparison.per_test_deltas.get(test_id, {})
         lines.append(f"  {'':20s} {'Without':>10s}  {'With':>10s}  {'Delta':>8s}")
         lines.append(f"  {'':20s} {'-------':>10s}  {'----':>10s}  {'-----':>8s}")
 
@@ -330,6 +370,15 @@ def format_judge_report(comparison: JudgeComparison) -> str:
         delta_overall = deltas.get("overall", 0)
         sign = "+" if delta_overall > 0 else ""
         lines.append(f"  {'overall':20s} {wos.overall:>10.3f}  {ws.overall:>10.3f}  {sign}{delta_overall:>7.3f}")
+
+    if comparison.unreadable_tests:
+        compared = len(common_ids) - len(comparison.unreadable_tests)
+        lines.append(f"\nCompared {compared} of {len(common_ids)} tests. Left out: {', '.join(comparison.unreadable_tests)}")
+
+    if comparison.winner == "inconclusive":
+        lines.append("\nWinner: INCONCLUSIVE (no test has two readable judge replies)")
+        lines.append("=" * 60)
+        return "\n".join(lines)
 
     # Mean deltas
     lines.append(f"\n{'Mean Deltas':}")

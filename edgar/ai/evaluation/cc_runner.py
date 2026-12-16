@@ -260,7 +260,7 @@ class ClaudeCodeRunner:
             print_report: Whether to print the formatted report
 
         Returns:
-            JudgeComparison with deltas and winner
+            JudgeComparison with deltas, winner and any tests left out as unreadable
         """
         comparison = build_judge_comparison(with_scores, without_scores)
         if print_report:
