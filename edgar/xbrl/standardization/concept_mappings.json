@@ -149,9 +149,9 @@
     "us-gaap_WeightedAverageNumberOfDilutedSharesOutstanding"
   ],
   "Cash and Cash Equivalents": [
+    "us-gaap_CashAndCashEquivalentsAtCarryingValue",
     "us-gaap_CashEquivalentsAtCarryingValue",
     "us-gaap_Cash",
-    "us-gaap_CashAndCashEquivalentsAtCarryingValue",
     "us-gaap_CashCashEquivalentsAndShortTermInvestments"
   ],
   "Accounts Receivable": [
