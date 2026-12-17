@@ -709,10 +709,47 @@ def _label_to_concept(label: str) -> str:
     if element is not None:
         return f'us-gaap:{element}'
 
-    # Fallback: normalize to PascalCase
-    # "Net sales" → "NetSales", "Adj. EBITDA" → "AdjEbitda"
+    return _pascal_case_name(label)
+
+
+def _pascal_case_name(label: str) -> str:
+    """A label's PascalCase form, with no prefix: "Net sales" → "NetSales", "Adj. EBITDA" → "AdjEbitda"."""
     words = re.sub(r'[^a-zA-Z0-9\s]', '', label).split()
     return ''.join(w.capitalize() for w in words) if words else label
+
+
+# The heading over a cash flow statement's working-capital lines: "Changes in operating assets
+# and liabilities:", "(Increase) decrease in:"
+_CHANGES_HEADING = re.compile(r'\bchanges?\b|\bincrease\b|\bdecrease\b', re.IGNORECASE)
+
+
+def _row_concept(label: str, statement_type: 'StatementType', heading: str = '') -> str:
+    """The concept for a row of a table of the given statement type, under the given heading.
+
+    A cash flow statement repeats balance-sheet captions ("Accounts receivable") under a
+    "Changes in operating assets and liabilities" heading, for the change in that balance over
+    the period, but the caption's element is an instant balance (``us-gaap:AccountsReceivableNet``).
+    Such a row keeps its PascalCase name with no prefix instead (GH #2145). Rows under other
+    headings keep their element, such as a supplemental or highlights table's "Total assets",
+    and so do the opening and closing cash, which are balances even when the closing row
+    inherits the changes heading after the subtotals. The duration elements for the changes
+    (``IncreaseDecreaseInAccountsReceivable``) are not put in place: their sign follows the
+    change in the balance, which for an asset line is the opposite of the cash-flow figure.
+    """
+    concept = _label_to_concept(label)
+    if (statement_type == StatementType.CASH_FLOW and _CHANGES_HEADING.search(heading or '')
+            and _is_instant_element(concept) and not concept.startswith('us-gaap:Cash')):
+        return _pascal_case_name(label)
+    return concept
+
+
+def _is_instant_element(concept: str) -> bool:
+    """Whether the standard us-gaap taxonomy declares this concept an instant (a balance)."""
+    if not concept.startswith('us-gaap:'):
+        return False
+    from edgar.xbrl.parsers.concepts import get_standard_declaration
+    declaration = get_standard_declaration(concept)
+    return declaration is not None and declaration.get('period_type') == 'instant'
 
 
 # ── Unit mapping from RowType ─────────────────────────────────────────────
@@ -1150,6 +1187,8 @@ class FinancialTable:
         fiscal_year_end = _validate_fiscal_year_end(fiscal_year_end)
         records = []
         df = self.dataframe
+        # The label-only row each row sits under ("Changes in operating assets and liabilities:")
+        headings = df.attrs.get('_row_parent_contexts', [])
 
         # Columns are read by position: two periods may share a label ("September 30,")
         for col_pos, col in enumerate(df.columns):
@@ -1185,7 +1224,8 @@ class FinancialTable:
                     numeric_val = numeric_val * self.scale.value
 
                 records.append({
-                    'concept': _label_to_concept(label),
+                    'concept': _row_concept(label, self.statement_type,
+                                            headings[pos] if pos < len(headings) else ''),
                     'label': label,
                     'value': str(raw_val),
                     'numeric_value': numeric_val,
