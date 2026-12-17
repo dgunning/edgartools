@@ -7,6 +7,7 @@ while maintaining professional output quality and readability.
 Performance target: ~32x faster than Rich rendering (0.2ms vs 6.5ms per table)
 """
 
+import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import List, Optional
@@ -95,6 +96,19 @@ _AFFIX_CHARS = frozenset({'$', '%', ')', '('})
 
 # Affixes that follow their figure, and so merge into the column on their LEFT.
 _SUFFIX_AFFIXES = frozenset({'%', ')'})
+
+
+def _cell(row: List[str], idx: int) -> str:
+    """The stripped text of ``row[idx]``, or '' past the row's end."""
+    return str(row[idx]).strip() if idx < len(row) else ''
+
+
+# A cell that is one figure: "14.1", "(0.9)", "$1,234", "(6)%", or a dash for nil.
+_FIGURE = re.compile(r'[$(\-]*\d[\d,.]*\)?%?|[—–-]+%?')
+
+
+def _is_figure(cell: str) -> bool:
+    return bool(cell) and _FIGURE.fullmatch(cell.replace(' ', '')) is not None
 
 
 class FastTableRenderer:
@@ -399,11 +413,20 @@ class FastTableRenderer:
         merge_pairs = []
         max_cols = max(len(row) for row in [headers] + rows if row) if rows else len(headers) if headers else 0
 
+        # Merges chain: (6, 7) then (7, 8) folds columns 6, 7 and 8 into one cell.
+        # Track, per row, the text the group being built already holds, so the
+        # empty-left rule can refuse a merge that would run two figures together
+        # even though each sat alone in its own pair (GH #2140).
+        group_text = [_cell(row, 0) for row in rows]
         for col_idx in range(max_cols - 1):
             # Check if this column and the next should be merged
-            should_merge = self._should_merge_columns(headers, rows, col_idx, col_idx + 1)
+            should_merge = self._should_merge_columns(headers, rows, col_idx, col_idx + 1, group_text)
             if should_merge:
                 merge_pairs.append((col_idx, col_idx + 1))
+                group_text = [f"{text}{_cell(row, col_idx + 1)}"
+                              for text, row in zip(group_text, rows, strict=True)]
+            else:
+                group_text = [_cell(row, col_idx + 1) for row in rows]
 
         # Apply merges (from right to left to avoid index shifting)
         merged_headers = headers[:] if headers else []
@@ -442,9 +465,14 @@ class FastTableRenderer:
 
         return merged_headers, merged_rows
 
-    def _should_merge_columns(self, headers: List[str], rows: List[List[str]], left_idx: int, right_idx: int) -> bool:
+    def _should_merge_columns(self, headers: List[str], rows: List[List[str]], left_idx: int, right_idx: int,
+                              group_text: Optional[List[str]] = None) -> bool:
         """
         Determine if two adjacent columns should be merged.
+
+        Args:
+            group_text: per row, the text of the merge group ending at
+                ``left_idx``. Defaults to the left column alone.
 
         Returns:
             True if columns should be merged
@@ -506,16 +534,23 @@ class FastTableRenderer:
 
         # Check for other merge patterns (e.g., empty left column with content right column)
         empty_left_count = 0
-        for row in rows:
+        joins_figures = False
+        for i, row in enumerate(rows):
             if left_idx < len(row) and right_idx < len(row):
                 left_cell = str(row[left_idx]).strip()
                 right_cell = str(row[right_idx]).strip()
 
                 if not left_cell and right_cell:
                     empty_left_count += 1
+                left_text = group_text[i] if group_text is not None else left_cell
+                if _is_figure(left_text) and _is_figure(right_cell):
+                    joins_figures = True
 
-        # If left column is mostly empty, consider merging
-        if total_count > 0 and empty_left_count / total_count >= 0.7:
+        # If left column is mostly empty, consider merging -- unless some row would
+        # put a figure beside a figure. This rule joins with a space, so such a row
+        # runs separate values together ("14.1 11.6 0.17", GH #2140). Text still
+        # joins: a contents row's "Item 1." and its title belong in one cell.
+        if total_count > 0 and not joins_figures and empty_left_count / total_count >= 0.7:
             return True
 
         return False
