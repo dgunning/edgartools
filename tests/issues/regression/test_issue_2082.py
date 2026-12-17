@@ -33,7 +33,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from edgar.earnings import EarningsRelease, _extract_clean_dataframe, _parse_period_header, parse_html
+from edgar.earnings import EarningsRelease, _dated_phrase, _extract_clean_dataframe, _parse_period_header, parse_html
 
 pytestmark = pytest.mark.fast
 
@@ -317,3 +317,87 @@ def test_fy_labels_parse_as_fiscal_years(header, fiscal_year):
 ])
 def test_other_fy_like_headers_stay_unparsed(header):
     assert _parse_period_header(header)["period_type"] is None
+
+
+# --- from review ----------------------------------------------------------------------------
+
+def test_a_data_row_of_years_under_fiscal_labels_stays():
+    """The date-only-row filter is for a header read from a row of dates. Under fiscal labels
+    (no date or year) a row whose cells all hold years is data and must not be dropped."""
+    figures = "".join(f"<tr><td>Line {i}</td><td>1,{i}00</td><td>1,{i}10</td><td>1,{i}20</td></tr>"
+                      for i in range(1, 9))
+    columns, rows = _table(f"""<table>
+    <tr><td>Acme Corp</td><td></td><td></td><td></td></tr>
+    <tr><td></td><td>FY24</td><td>FY25</td><td>FY26</td></tr>
+    {figures}
+    <tr><td>Notes due 2030</td><td>2030</td><td>2030</td><td>2030</td></tr>
+    </table>""")
+    assert columns == ["FY24", "FY25", "FY26"]
+    assert len(rows) == 9  # was 8: the last row was dropped
+    assert rows[-1] == [2030.0, 2030.0, 2030.0]
+
+
+def test_a_banner_over_the_table_does_not_stop_the_phrase_labelling_the_years():
+    columns, rows = _table("""<table><thead>
+    <tr><td colspan="4">(Unaudited)</td></tr>
+    <tr><td>Quarters Ended December 31,</td><td>2024</td><td>2023</td><td>Inc/ (Dec)</td></tr></thead>
+    <tr><td>Revenues</td><td>6,388</td><td>6,406</td><td>(1)</td></tr>
+    <tr><td>Operating income</td><td>2,868</td><td>2,802</td><td>2</td></tr></table>""")
+    assert rows[0] == [6388.0, 6406.0, -1.0]
+    period = _parse_period_header(columns[0])
+    assert (period["period_end"], period["duration_months"]) == (date(2024, 12, 31), 3)
+    assert _parse_period_header(columns[1])["period_end"] == date(2023, 12, 31)
+
+
+@pytest.mark.parametrize("phrase", ["200000 Weeks Ended December 31,", "99999999 Months Ended December 31,"])
+def test_an_absurd_span_is_ignored_without_raising(phrase):
+    assert _dated_phrase(phrase) is None
+    columns, _ = _table(f"""<table>
+    <thead><tr><td>{phrase}</td><td>2024</td><td>2023</td></tr></thead>
+    <tr><td>Sales</td><td>22</td><td>33</td></tr>
+    <tr><td>Cost</td><td>2</td><td>3</td></tr></table>""")
+    assert columns == ["2024", "2023"]
+
+
+@pytest.mark.parametrize("upper, lower, fiscal_period, period_end", [
+    # A heading the parser reads once a year follows it keeps the years below it
+    ("Q4", "December 31,", "Q4", None),
+    ("Full Year", "Quarters Ended December 31,", "FY", None),  # not the quarter beside the years
+    ("Three Months Ended Jun. 30,", "Quarters Ended December 31,", "Q2", date(2024, 6, 30)),
+    # A period split over two rows above: "For the Six Months Ended" over "Jun. 30,"
+    ("For the Six Months Ended</td></tr><tr><td></td><td colspan=\"2\">Jun. 30,",
+     "Quarters Ended December 31,", "H1", date(2024, 6, 30)),
+])
+def test_a_period_heading_above_keeps_its_years(upper, lower, fiscal_period, period_end):
+    columns, _ = _table(f"""<table><thead>
+    <tr><td></td><td colspan="2">{upper}</td></tr>
+    <tr><td>{lower}</td><td>2024</td><td>2023</td></tr></thead>
+    <tr><td>Sales</td><td>22</td><td>33</td></tr>
+    <tr><td>Cost</td><td>2</td><td>3</td></tr></table>""")
+    period = _parse_period_header(columns[0])
+    assert (period["fiscal_period"], period["period_end"]) == (fiscal_period, period_end)
+
+
+@pytest.mark.parametrize("header", [
+    "200000 Weeks Ended December 31, 2024", "999999999999 Months Ended December 31, 2024",
+    "0 Months Ended December 31, 2024", "9" * 5000 + " Weeks Ended December 31, 2024",
+])
+def test_a_full_header_with_an_absurd_count_has_no_period(header):
+    assert _parse_period_header(header)["period_type"] is None
+
+
+def test_a_long_but_computable_count_still_parses():
+    period = _parse_period_header("1000 Months Ended December 31, 2024")
+    assert (period["period_start"], period["duration_months"]) == (date(1941, 9, 1), 1000)
+
+
+@pytest.mark.parametrize("upper", ["Jun. 30,", "As of December 31,", "Dec. 31, 2024"])
+def test_a_date_above_the_years_is_not_overridden_by_the_phrase_beside_them(upper):
+    """A month and day above the years names their period, even where the parser cannot read
+    it, so the phrase in the label column does not label them instead."""
+    columns, _ = _table(f"""<table><thead>
+    <tr><td></td><td colspan="2">{upper}</td></tr>
+    <tr><td>Quarters Ended December 31,</td><td>2024</td><td>2023</td></tr></thead>
+    <tr><td>Sales</td><td>22</td><td>33</td></tr>
+    <tr><td>Cost</td><td>2</td><td>3</td></tr></table>""")
+    assert not any("Quarters Ended" in c for c in columns)
