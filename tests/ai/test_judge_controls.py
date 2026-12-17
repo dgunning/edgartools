@@ -8,6 +8,7 @@ import pytest
 from edgar.ai.evaluation.evaluators import evaluate_pattern_compliance
 from edgar.ai.evaluation.judge_controls import build_judge_control_prompts, check_judge_controls, unrelated_code
 from edgar.ai.evaluation.test_cases import SEC_TEST_SUITE, get_test_by_id
+from edgar.exceptions import ValidationError
 
 pytestmark = pytest.mark.fast
 
@@ -77,12 +78,12 @@ def test_a_missing_reply_is_a_failure():
 
 
 def test_nothing_to_check_is_an_error():
-    with pytest.raises(ValueError, match="No control prompts"):
+    with pytest.raises(ValidationError, match="No control prompts"):
         check_judge_controls([], {})
 
 
 def test_unknown_test_is_an_error():
-    with pytest.raises(ValueError, match="TCXXX"):
+    with pytest.raises(ValidationError, match="TCXXX"):
         build_judge_control_prompts(["TCXXX"])
 
 

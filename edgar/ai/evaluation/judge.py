@@ -29,7 +29,7 @@ Example:
 
 import json
 from dataclasses import dataclass, field
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from edgar.ai.evaluation.test_cases import SECAnalysisTestCase
 
@@ -162,7 +162,9 @@ def parse_judge_response(
 
     Handles raw JSON, markdown-wrapped JSON (```json ... ```), and JSON inside
     prose. A dimension that is missing or is not a number from 1 to 5 gets the
-    default score 3, and the result is marked readable=False.
+    default score 3, and the result is marked readable=False. So is a reply with
+    two complete sets of scores that differ; a fragment beside a complete set is
+    ignored.
 
     Args:
         response_text: Raw text from the judge LLM
@@ -176,21 +178,15 @@ def parse_judge_response(
     if not found:
         return _default_score(test_id, condition, f"No JSON scores found in response: {response_text[:200]}")
 
-    data = found[0]
-    if any(other.get(dim) != data.get(dim) for other in found[1:] for dim in _DIMENSIONS):
+    # A fragment, such as an example of a weaker answer, is not a second opinion
+    complete = [data for data in found if all(dim in data for dim in _DIMENSIONS)]
+    data = complete[0] if complete else found[0]
+    stored = _stored_scores(data)
+    if any(_stored_scores(other) != stored for other in complete[1:]):
         return _default_score(test_id, condition, f"Response has more than one set of scores: {response_text[:200]}")
 
-    # Extract and validate scores
-    scores = {}
-    invalid = []
-    for dim in _DIMENSIONS:
-        val = data.get(dim)
-        # bool is an int in Python, and NaN fails the range check
-        if isinstance(val, (int, float)) and not isinstance(val, bool) and 1 <= val <= 5:
-            scores[dim] = int(val)
-        else:
-            scores[dim] = 3  # default for missing/invalid dimension
-            invalid.append(dim)
+    invalid = [dim for dim in _DIMENSIONS if stored[dim] is None]
+    scores = {dim: 3 if val is None else val for dim, val in stored.items()}
 
     rationale = str(data.get("rationale", ""))
     if invalid:
@@ -208,11 +204,25 @@ def parse_judge_response(
     )
 
 
+def _stored_scores(data: Dict[str, Any]) -> Dict[str, Optional[int]]:
+    """Return each dimension as JudgeScore stores it, None if missing or not from 1 to 5."""
+    stored: Dict[str, Optional[int]] = {}
+    for dim in _DIMENSIONS:
+        val = data.get(dim)
+        # bool is an int in Python, and NaN fails the range check
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and 1 <= val <= 5:
+            stored[dim] = int(val)
+        else:
+            stored[dim] = None
+    return stored
+
+
 def _find_score_objects(text: str) -> List[Dict[str, Any]]:
     """Return every JSON object in text that has at least one score dimension.
 
     Decodes from each opening brace, so nested objects and braces inside strings
-    are handled by the JSON parser. An object without scores is searched inside.
+    are handled by the JSON parser. An object without scores is searched inside,
+    and its rationale goes to the scores in it that have none.
     """
     decoder = json.JSONDecoder()
     found = []
@@ -220,17 +230,26 @@ def _find_score_objects(text: str) -> List[Dict[str, Any]]:
     while start != -1:
         end = start + 1
         try:
-            data, stop = decoder.raw_decode(text, start)
+            data, end = decoder.raw_decode(text, start)
+            found.extend(_score_objects_in(data))
         except ValueError:
             pass
         except RecursionError:
             break  # nested too deep to be a judge reply
-        else:
-            if any(dim in data for dim in _DIMENSIONS):
-                found.append(data)
-                end = stop
         start = text.find("{", end)
     return found
+
+
+def _score_objects_in(value: Any, rationale: Any = "") -> List[Dict[str, Any]]:
+    """Return the score objects in a decoded JSON value, with the rationale around them."""
+    if isinstance(value, list):
+        return [data for item in value for data in _score_objects_in(item, rationale)]
+    if not isinstance(value, dict):
+        return []
+    rationale = value.get("rationale") or rationale
+    if any(dim in value for dim in _DIMENSIONS):
+        return [{**value, "rationale": rationale}]
+    return [data for item in value.values() for data in _score_objects_in(item, rationale)]
 
 
 def _default_score(test_id: str, condition: str, error_msg: str) -> JudgeScore:

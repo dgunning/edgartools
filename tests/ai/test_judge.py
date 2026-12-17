@@ -205,6 +205,37 @@ class TestReadableReplies:
         assert score.overall == 1.0
         assert score.readable
 
+    @pytest.mark.parametrize("reply", [
+        '{%s} ... a weaker answer would be {"correctness": 2}' % ALL_FIVES,
+        'A weaker answer would be {"correctness": 2}. Mine: {%s}' % ALL_FIVES,
+        '{%s} Nearly: {"correctness": 1, "api_usage": 1, "conciseness": 1}' % ALL_FIVES,
+    ])
+    def test_a_fragment_does_not_conflict_with_the_scores(self, reply):
+        score = parse_judge_response(reply, "TC001", "with_skills")
+        assert score.overall == 1.0
+        assert score.readable
+
+    def test_copies_that_are_stored_the_same_do_not_conflict(self):
+        reply = (
+            '{"correctness": 4.5, "api_usage": 4, "conciseness": 4, "efficiency": 4}'
+            ' Rounded: {"correctness": 4, "api_usage": 4.0, "conciseness": 4, "efficiency": 4}'
+        )
+        score = parse_judge_response(reply, "TC001", "with_skills")
+        assert (score.correctness, score.api_usage, score.conciseness, score.efficiency) == (4, 4, 4, 4)
+        assert score.readable
+
+    @pytest.mark.parametrize("reply, rationale", [
+        ('{"scores": {%s}, "rationale": "outside"}', "outside"),
+        ('{"rationale": "outside", "scores": {%s}}', "outside"),
+        ('{"rationale": "outside", "result": [{"scores": {%s}}]}', "outside"),
+        ('{"scores": {%s, "rationale": "inside"}, "rationale": "outside"}', "inside"),
+        ('{"scores": {%s}}', ""),
+    ])
+    def test_keeps_the_rationale_around_wrapped_scores(self, reply, rationale):
+        score = parse_judge_response(reply % ALL_FIVES, "TC001", "with_skills")
+        assert score.readable
+        assert score.rationale == rationale
+
     def test_keeps_the_rationale_of_a_reply_with_nested_json(self):
         reply = 'Here: {%s, "notes": {"a": 1}, "rationale": "clean"}' % ALL_FIVES
         assert parse_judge_response(reply, "TC001", "with_skills").rationale == "clean"
@@ -224,7 +255,10 @@ class TestReadableReplies:
         '{%s, "rationale": "cut off he' % ALL_FIVES,
         '{"status": "refused", "details": {"code": 1}}',
         '{%s} On reflection: {"correctness": 1, "api_usage": 1, "conciseness": 1, "efficiency": 1}' % ALL_FIVES,
+        '{%s} Or: {"correctness": 9, "api_usage": 5, "conciseness": 5, "efficiency": 5}' % ALL_FIVES,
+        '{"correctness": 5, "api_usage": 5} {"conciseness": 5, "efficiency": 5}',
         '{"a":' * 100_000,
+        '{"a":' * 2_000 + '1' + '}' * 2_000,
     ])
     def test_an_incomplete_or_ambiguous_reply_is_unreadable(self, reply):
         score = parse_judge_response(reply, "TC001", "with_skills")

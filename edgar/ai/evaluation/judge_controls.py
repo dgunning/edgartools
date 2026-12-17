@@ -31,6 +31,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from edgar.ai.evaluation.evaluators import evaluate_pattern_compliance
 from edgar.ai.evaluation.judge import JudgeScore, build_judge_prompt, parse_judge_response
 from edgar.ai.evaluation.test_cases import SEC_TEST_SUITE, SECAnalysisTestCase, get_test_by_id
+from edgar.exceptions import ValidationError
 
 # One test from each of five categories: 15 prompts
 DEFAULT_CONTROL_TESTS = ("TC001", "TC004", "TC006", "TC007", "TC008")
@@ -57,7 +58,7 @@ def unrelated_code(test_case: SECAnalysisTestCase) -> str:
             result = evaluate_pattern_compliance(other.reference_code, test_case)
             if not any(found for _, found in result.expected_matches):
                 return other.reference_code
-    raise ValueError(f"No unrelated reference code found for test case '{test_case.id}'")
+    raise ValidationError(f"No unrelated reference code found for test case '{test_case.id}'", parameter="test_case", invalid_value=test_case.id)
 
 
 def build_judge_control_prompts(test_ids: Optional[Sequence[str]] = None) -> List[dict]:
@@ -71,13 +72,18 @@ def build_judge_control_prompts(test_ids: Optional[Sequence[str]] = None) -> Lis
         "empty") and prompt keys
 
     Raises:
-        ValueError: If a test is unknown or has no reference code
+        ValidationError: If a test is unknown or has no reference code
     """
     prompts = []
     for test_id in DEFAULT_CONTROL_TESTS if test_ids is None else test_ids:
         test_case = get_test_by_id(test_id)
         if not test_case or not test_case.reference_code:
-            raise ValueError(f"Test case '{test_id}' not found or has no reference code")
+            raise ValidationError(
+                f"Test case '{test_id}' not found or has no reference code",
+                parameter="test_ids",
+                invalid_value=test_id,
+                suggestions=["Use the id of a test in SEC_TEST_SUITE that has reference_code"],
+            )
 
         samples = {
             "reference": test_case.reference_code,
@@ -112,10 +118,10 @@ def check_judge_controls(
         JudgeControlReport with the scores and one line per failure
 
     Raises:
-        ValueError: If prompts is empty, since nothing would be checked
+        ValidationError: If prompts is empty, since nothing would be checked
     """
     if not prompts:
-        raise ValueError("No control prompts to check")
+        raise ValidationError("No control prompts to check", parameter="prompts", suggestions=["Pass the list returned by build_judge_control_prompts()"])
 
     report = JudgeControlReport()
     for item in prompts:
