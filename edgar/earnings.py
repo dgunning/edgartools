@@ -573,7 +573,12 @@ _LABEL_CONCEPTS: Dict[str, str] = {
     # caption has more than one sound element, the choice is the one most filers use for
     # it (company_count in xbrl/standardization/gaap_mappings.json). An element missing
     # from that file has no count, so its absence is not evidence it is rare
-    # (CommonStockValue is the usual "Common stock" element). A caption with no
+    # (CommonStockValue is the usual "Common stock" element). Two rules come before the
+    # count. A caption that names one component maps to that component's element, not
+    # to a total that contains it ("Selling expense" is SellingExpense, not
+    # SellingAndMarketingExpense), so two rows of one release never overlap. And
+    # "Deferred revenue", which releases show under both current and non current
+    # liabilities, maps to ContractWithCustomerLiability, which covers both. A caption with no
     # sound single element is left out and falls back to its PascalCase form with no
     # prefix: "Operating expenses" (NoninterestExpense fits banks only), "Cost of sales"
     # (filers split between CostOfRevenue and CostOfGoodsAndServicesSold), "Product
@@ -601,7 +606,7 @@ _LABEL_CONCEPTS: Dict[str, str] = {
     'research and development expense': 'ResearchAndDevelopmentExpense',
     'selling, general and administrative expense': 'SellingGeneralAndAdministrativeExpense',
     'general and administrative expense': 'GeneralAndAdministrativeExpense',
-    'selling expense': 'SellingAndMarketingExpense',
+    'selling expense': 'SellingExpense',
     'marketing expense': 'MarketingExpense',
     'operating income': 'OperatingIncomeLoss',
     'nonoperating income/expense': 'NonoperatingIncomeExpense',
@@ -613,8 +618,7 @@ _LABEL_CONCEPTS: Dict[str, str] = {
         'IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest',
     'income tax expense': 'IncomeTaxExpenseBenefit',
     'net income': 'NetIncomeLoss',
-    'net income from continuing operations':
-        'IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest',
+    'net income from continuing operations': 'IncomeLossFromContinuingOperations',
     'profit or loss': 'ProfitLoss',
     'net income attributable to noncontrolling interest': 'NetIncomeLossAttributableToNoncontrollingInterest',
     'basic net income available to common shareholders': 'NetIncomeLossAvailableToCommonStockholdersBasic',
@@ -629,8 +633,8 @@ _LABEL_CONCEPTS: Dict[str, str] = {
     'cash and cash equivalents': 'CashAndCashEquivalentsAtCarryingValue',
     'accounts receivable': 'AccountsReceivableNetCurrent',
     'inventory': 'InventoryNet',
-    'prepaid expenses': 'PrepaidExpenseAndOtherAssetsCurrent',
-    'current marketable securities': 'AvailableForSaleSecuritiesDebtSecuritiesCurrent',
+    'prepaid expenses': 'PrepaidExpenseCurrent',
+    'current marketable securities': 'MarketableSecuritiesCurrent',
     'non current marketable securities': 'MarketableSecuritiesNoncurrent',
     'other current assets': 'OtherAssetsCurrent',
     'total current assets': 'AssetsCurrent',
@@ -645,13 +649,13 @@ _LABEL_CONCEPTS: Dict[str, str] = {
     'total assets': 'Assets',
     'accounts payable': 'AccountsPayableCurrent',
     'accrued liabilities': 'AccruedLiabilitiesCurrent',
-    'short term debt': 'DebtCurrent',
+    'short term debt': 'ShortTermBorrowings',
     'notes payable, current': 'NotesPayableCurrent',
-    'deferred revenue': 'ContractWithCustomerLiabilityCurrent',
+    'deferred revenue': 'ContractWithCustomerLiability',
     'other current liabilities': 'OtherLiabilitiesCurrent',
     'total current liabilities': 'LiabilitiesCurrent',
     'long term debt': 'LongTermDebtNoncurrent',
-    'notes payable, non current': 'LongTermNotesAndLoans',
+    'notes payable, non current': 'LongTermNotesPayable',
     'other liabilities': 'OtherLiabilities',
     'other non current liabilities': 'OtherLiabilitiesNoncurrent',
     'total non current liabilities': 'LiabilitiesNoncurrent',
