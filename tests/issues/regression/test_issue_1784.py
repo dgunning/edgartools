@@ -194,7 +194,7 @@ def test_main_street_reports_no_breakdown():
 def test_fsk_has_holding_industries_and_a_separate_breakdown():
     """FS KKR 10-K for 2025-12-31, accession 0001628280-26-011734.
 
-    617 of 654 holdings carry an industry, and the filing also reports 24
+    618 of 654 holdings carry an industry, and the filing also reports 24
     industry subtotals. The breakdown is the filer's, not a regrouping of
     rows, and a filtered subset does not inherit it.
     """
@@ -202,7 +202,10 @@ def test_fsk_has_holding_industries_and_a_separate_breakdown():
                     filing_date='2026-02-25', accession_no='0001628280-26-011734')
     portfolio = PortfolioInvestments.from_xbrl(filing.xbrl())
     assert len(portfolio) == 654
-    assert 'Industry known for 617 of 654 positions' in portfolio.to_context(detail='minimal')
+    assert 'Industry known for 618 of 654 positions' in portfolio.to_context(detail='minimal')
+    constellis = next(i for i in portfolio if i.identifier == 'Constellis Holdings LLC, Private Equity')
+    assert (constellis.company_name, constellis.investment_type, constellis.industry, constellis.industry_source) == (
+        'Constellis Holdings LLC', 'Private Equity', 'Capital Goods', 'peer')
 
     df = portfolio.reported_industry_breakdown()
     assert len(df) == 24
