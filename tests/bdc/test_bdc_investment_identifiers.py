@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from edgar.bdc.investments import PortfolioInvestments, parse_investment_identifier
+from edgar.bdc.investments import PortfolioInvestment, PortfolioInvestments, _exclude_restated_rows, parse_investment_identifier
 
 pytestmark = pytest.mark.fast
 
@@ -573,14 +573,146 @@ def test_sar_quarterly_industry_totals_with_and_without_issuer_prefix():
     }
 
 
-def test_category_subtotal_requires_matching_amounts():
+@pytest.mark.parametrize('total, reason', [
+    (51236068, 'schedule subtotal'),
+    (51236568, 'schedule subtotal'),
+    (60000000, 'schedule subtotal does not reconcile to itemized holdings'),
+])
+def test_category_subtotal_is_excluded_with_rounding_or_discrepancy(total, reason):
     period = '2025-12-31'
     category = 'Cash Equivalents'
     holding = 'Cash Equivalents - First American Government Obligations Fund'
     cash = _fact('InvestmentOwnedAtFairValue', period, 51236068, holding)
-    for total, expected_count in [(51236068, 1), (60000000, 2)]:
-        portfolio = PortfolioInvestments.from_xbrl(_xbrl([
-            cash, _fact('InvestmentOwnedAtFairValue', period, total, category),
-        ], period))
-        assert len(portfolio) == expected_count
-        assert bool(portfolio.excluded) == (expected_count == 1)
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl([
+        cash, _fact('InvestmentOwnedAtFairValue', period, total, category),
+    ], period))
+    assert len(portfolio) == 1
+    assert portfolio.total_fair_value == Decimal('51236068')
+    assert [(row.investment.identifier, row.reason) for row in portfolio.excluded] == [(category, reason)]
+
+
+@pytest.mark.parametrize('identifier, fair_value, principal, rate', [
+    pytest.param('Fidelity Treasury', None, None, 0.0352, id='MAIN-10-Q-0001396440-26-000159'),
+    pytest.param('Dreyfus Government Cash Management', None, None, 0.0363, id='MAIN-government-cash'),
+    pytest.param('Fidelity Government Fund', None, None, 0.0348, id='MAIN-government-fund'),
+    pytest.param('State Street Institutional U.S. Government Money Market Fund - Investor Class | Non-Affiliated Issuer',
+                 18285000, None, 0.0372, id='BXSL-10-Q-0001736035-26-000020'),
+    pytest.param('Goldman Sachs US Treasury Liquid Reserves Fund [Member]', 24133000, 24133000, None,
+                 id='BCSF-10-Q-0001193125-26-453699'),
+    pytest.param('Goldman Sachs Financial Square Government Fund Institutional Share Class [Member]', 5747000, 5747000, None,
+                 id='BCSF-government-fund'),
+])
+def test_cash_positions_with_yield_or_principal_stay_unclassified(identifier, fair_value, principal, rate):
+    period = '2026-09-30'
+    facts = [_fact(concept, period, amount, identifier) for concept, amount in (
+        ('InvestmentOwnedAtFairValue', fair_value),
+        ('InvestmentOwnedBalancePrincipalAmount', principal),
+        ('InvestmentInterestRate', rate),
+    ) if amount is not None]
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl(facts, period), period=period)
+    assert len(portfolio) == 1
+    position = portfolio[0]
+    assert position.investment_type == 'Unclassified'
+    assert position.fair_value == fair_value
+    assert position.principal_amount == principal
+    assert position.interest_rate == rate
+    assert not position.is_debt
+    assert not position.is_equity
+
+
+def test_interest_rate_alone_does_not_assign_a_generic_debt_type():
+    period = '2026-09-30'
+    identifier = 'Example Borrower, LLC'
+    rate = _fact('InvestmentInterestRate', period, 0.08, identifier)
+    value = _fact('InvestmentOwnedAtFairValue', period, 1000000, identifier)
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl([rate, value], period))
+    assert portfolio[0].investment_type == 'Unclassified'
+    assert not portfolio[0].is_debt
+    assert portfolio[0].fair_value == Decimal('1000000')
+    principal = _fact('InvestmentOwnedBalancePrincipalAmount', period, 1000000, identifier)
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl([rate, value, principal], period))
+    assert portfolio[0].investment_type == 'Debt'
+    assert portfolio[0].is_debt
+
+
+def test_bxsl_preferred_interest_with_yield_is_equity():
+    """BXSL 10-Q, 0001736035-26-000020, the Cambium equity interest pays a yield."""
+    period = '2026-09-30'
+    identifier = 'Cambium Holdings, LLC - Senior Preferred Interest | Non-Affiliated Issuer'
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl([
+        _fact('InvestmentOwnedAtFairValue', period, 13933000, identifier),
+        _fact('InvestmentOwnedBalanceShares', period, 12511857, identifier),
+        _fact('InvestmentInterestRate', period, 0.115, identifier),
+    ], period))
+    assert portfolio[0].company_name == 'Cambium Holdings, LLC'
+    assert portfolio[0].investment_type == 'Senior Preferred Interest'
+    assert portfolio[0].fair_value == Decimal('13933000')
+    assert portfolio[0].is_equity
+    assert not portfolio[0].is_debt
+
+
+@pytest.mark.parametrize('identifier, company, value', [
+    ('Inv in NCNA Prtfl Comp FLSD Issuer Name AKW Holdings Limited Acquisition 03/07/2018 Maturity 03/15/2027 '
+     'Industry Healthcare, Education and Childcare Current Coupon 11.05% Basis Point Spread Above Index 3M SOFR+700',
+     'AKW Holdings Limited', 48488000),
+    ('Inv in NCNA Prtfl Comp FLSD Issuer Name Route 66 Development Acquisition 01/28/2025 Maturity 01/24/2031 '
+     'Industry Hotels, Restaurants & Leisure Current Coupon 12.90% Basis Point Spread Above Index 3M SOFR+900',
+     'Route 66 Development', 17955000),
+])
+def test_abbreviated_issuer_name_marker_is_removed(identifier, company, value):
+    """PNNT 10-K, accession 0001193125-26-472328."""
+    period = '2026-09-30'
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl([
+        _fact('InvestmentOwnedAtFairValue', period, value, identifier),
+    ], period))
+    assert len(portfolio) == 1
+    assert portfolio[0].company_name == company
+    assert portfolio[0].fair_value == Decimal(value)
+
+
+def test_consolidated_schedule_detection_uses_fields_without_company_name():
+    direct = PortfolioInvestment(
+        identifier='Inv in NCNA Prtfl Comp FLSD Example Loan Fund LLC Acquisition 8/10/2020 Industry Financial Services',
+        company_name=None, investment_type='First Lien Secured Debt', fair_value=Decimal('1000000'),
+    )
+    separate = PortfolioInvestment(
+        identifier='First Lien Secured Debt Issuer Name Example Borrower, LLC Acquisition 10/9/2024 Industry Software',
+        company_name='Example Borrower, LLC', investment_type='First Lien Secured Debt', fair_value=Decimal('500000'),
+    )
+    kept, excluded = _exclude_restated_rows([direct, separate], reported_total=direct.fair_value)
+    assert kept == [direct]
+    assert [row.investment for row in excluded] == [separate]
+
+
+def test_converted_note_caption_requires_an_itemized_industry():
+    """OXSQ 10-Q, 0001213900-26-115688, discloses a convertible note and two subtotals."""
+    period = '2026-06-30'
+    holding = 'Artificial Intelligence - Invisible Technologies, Inc. - Unsecured convertible promissory note'
+    captions = ['Artificial Intelligence - Convertible Notes', 'Artificial Intelligence - Unsecured convertible promissory note']
+    facts = [_fact(concept, period, 3290263, identifier)
+             for identifier in [holding] + captions
+             for concept in ('InvestmentOwnedAtFairValue', 'InvestmentOwnedAtCost')]
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl(facts, period))
+    assert len(portfolio) == 1
+    assert portfolio[0].company_name == 'Invisible Technologies, Inc.'
+    assert portfolio.total_fair_value == Decimal('3290263')
+    assert {row.investment.identifier for row in portfolio.excluded} == set(captions)
+
+    standalone = PortfolioInvestments.from_xbrl(_xbrl([
+        _fact('InvestmentOwnedAtFairValue', period, 3290263, captions[1]),
+    ], period))
+    assert len(standalone) == 1
+    assert standalone.total_fair_value == Decimal('3290263')
+    assert not standalone.excluded
+
+
+def test_company_total_with_security_matches_the_real_issuer():
+    period = '2026-09-30'
+    subtotal = 'Total Acme Holdings, LLC - First Lien'
+    holding = 'Acme Holdings, LLC | First Lien Term Loan'
+    facts = [_fact('InvestmentOwnedAtFairValue', period, 1000000, identifier) for identifier in (subtotal, holding)]
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl(facts, period))
+    assert len(portfolio) == 1
+    assert portfolio[0].company_name == 'Acme Holdings, LLC'
+    assert portfolio.total_fair_value == Decimal('1000000')
+    assert [row.investment.identifier for row in portfolio.excluded] == [subtotal]

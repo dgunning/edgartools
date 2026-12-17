@@ -120,6 +120,7 @@ INVESTMENT_TYPES = [
     'Series E units',
     'Senior preferred units',
     'Senior preferred stock',
+    'Senior preferred interest',
     'Junior preferred stock',
     'Preferred equity interest',
     'Preferred shares',
@@ -513,7 +514,7 @@ def _portfolio_company_fields(
         re.IGNORECASE,
     )
     if issuer_path:
-        company_and_fields = issuer_path.group('fields').strip()
+        company_and_fields = re.sub(r'^(?:Issuer(?: Name)?\s+)+', '', issuer_path.group('fields').strip(), flags=re.IGNORECASE)
         type_path = issuer_path.group('type_path')
         if type_path:
             investment_type = f'{investment_type}{type_path.strip()}'
@@ -1393,12 +1394,8 @@ def _delimited_position(identifier: str, member_candidates: tuple[str, ...]) -> 
             for position in range(1, len(parts)):
                 investment_type = _position_type(parts[position])
                 if investment_type:
-                    # Preserve the typed-member counter convention of GBDC's
-                    # "One stop 1" and NMFC's position labels, but do not append
-                    # a counter to the type of Main Street's separate tranches.
-                    if len(parts) == 2 or position == 2:
-                        investment_type = re.sub(r'\s+\d+$', '', investment_type)
-                    return parts[0], investment_type
+                    # The original identifier retains the tranche counter.
+                    return parts[0], re.sub(r'\s+\d+(?:\.\d+)*$', '', investment_type)
         return None
 
     # FSK repeats some securities without the industry pipe, for example in
@@ -1525,6 +1522,7 @@ def _abbreviated_position(identifier: str) -> Optional[tuple[str, str]]:
     )
     if pp:
         company, _, detail = pp.group('company').partition(' - ')
+        company = re.sub(r'^(?:Issuer(?: Name)?\s+)+', '', company, flags=re.IGNORECASE)
         investment_type = {'FLSD': 'First Lien Secured Debt', 'PE': 'Preferred Equity',
                            'SD': 'Subordinated Debt', 'Common Equity/Warrants': 'Common Equity/Warrants',
                            None: 'Unclassified'}[pp.group('type')]
@@ -1601,8 +1599,7 @@ def _is_explicit_schedule_total(identifier: str) -> bool:
         r'(?:CRFHJointVenture)?(?:Shortterm(?:Unrestricted|Restricted)|Debt|Warrant)Investments'
         r'(?:LifeScience|Healthcare|Technology|Sustainability)?Member|'
         r'Investments in Securities(?: and Cash Equivalents)?|Total Investments in Securities|Total Preferred Stock|'
-        r'Total Investments\s*[-–—]\s*\d+(?:\.\d+)?%+|'
-        r'Artificial Intelligence - (?:Convertible Notes|Unsecured convertible promissory note))',
+        r'Total Investments\s*[-–—]\s*\d+(?:\.\d+)?%+)',
         identifier, re.IGNORECASE,
     ):
         return True
@@ -1677,8 +1674,8 @@ def _parse_additional_identifier(identifier: str, member_candidates: tuple[str, 
         company = ' - '.join(parts)
         company = re.sub(r'^(?:IT Consulting|IT Software)\s+', '', company)
         return company, investment_type
-    convertible = re.match(r'^Artificial Intelligence\s+-\s+(?P<company>.+?)\s+-\s+'
-                           r'(?P<type>Unsecured convertible promissory note)$', identifier, re.IGNORECASE)
+    convertible = re.fullmatch(r'[^-]+\s+-\s+(?P<company>.+?)\s+-\s+'
+                               r'(?P<type>Unsecured convertible promissory note)', identifier, re.IGNORECASE)
     if convertible:
         return convertible.group('company'), convertible.group('type')
     # ICMB uses comma-delimited relationship, security category and industry.
@@ -2009,7 +2006,7 @@ def _parse_known_identifier(
             )
             if right_is_instrument:
                 company_name = pipe_parts[0]
-                investment_type = right_side
+                investment_type = re.sub(r'\s+\d+(?:\.\d+)*$', '', right_side)
                 return identifier, company_name, investment_type
             else:
                 # Right side is an industry category (FSK pattern).
@@ -2148,6 +2145,18 @@ _CASH_LINE_RE = re.compile(
     r'Forward|Derivative)\b',
     re.IGNORECASE,
 )
+
+
+# Cash-equivalent securities can carry a yield, a share balance or a tagged
+# principal amount. The fund's name distinguishes them from loans.
+_CASH_POSITION_RE = re.compile(
+    r'\b(?:money market|liquidity)\b.*\b(?:funds?|portfolio|account|savings)\b|'
+    r'\b(?:government|treasury)(?:\s+(?:obligations|institutional|liquid reserves|securities))*\s+(?:fund|portfolio)\b|'
+    r'\bcash management fund\b|\b(?:cash equivalents?|cash collateral|cash management|money market|treasury)'
+    r'(?:\s*\[Member\])?\s*$|^cash$',
+    re.IGNORECASE,
+)
+
 
 # DERA cuts identifiers at this length; a span that runs to the end of one is
 # a fragment ("Healthcare, Education and Childcare Cur"), not a label.
@@ -2691,22 +2700,26 @@ class PortfolioInvestment:
         return None
 
     @property
+    def _is_cash(self) -> bool:
+        return bool(_CASH_POSITION_RE.search(self.company_name or self.identifier)
+                    or _CASH_POSITION_RE.search(self.investment_type))
+
+    @property
     def is_debt(self) -> bool:
         """Check if this is a debt investment.
 
         Uses a two-tier approach: first checks the investment type label for
-        debt keywords, then falls back to XBRL data signals (principal amount
-        or interest rate implies debt).
+        debt keywords, then falls back to a tagged principal amount. Cash
+        equivalents and money market funds can also carry a tagged yield.
         """
         type_lower = self.investment_type.lower()
         debt_keywords = ['loan', 'debt', 'mezzanine', 'note', 'one stop',
                          'revolver', 'revolving', 'senior secured', 'lien']
         if any(kw in type_lower for kw in debt_keywords):
             return True
-        # Data-driven fallback: if we have principal or interest rate, it's debt
-        if self.principal_amount is not None or self.interest_rate is not None:
-            return True
-        return False
+        if self._is_cash:
+            return False
+        return self.principal_amount is not None
 
     @property
     def is_equity(self) -> bool:
@@ -2716,6 +2729,8 @@ class PortfolioInvestment:
         equity keywords, then falls back to XBRL data signals (shares count
         without principal implies equity).
         """
+        if self._is_cash:
+            return False
         type_lower = self.investment_type.lower()
         equity_keywords = ['equity', 'stock', 'shares', 'warrant', 'units',
                            'membership', 'interest', 'certificate', 'lp ']
@@ -3014,19 +3029,24 @@ def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Opti
     for inv in list(kept):
         if _is_explicit_schedule_total(inv.identifier):
             # Category captions may be the only disclosure of a holding.
-            # Require the itemized amounts to account for the category before
-            # excluding it. OXSQ groups SAFE investments separately from stock.
+            # If itemized holdings exist, report the category as excluded even
+            # when it does not reconcile. SAFE investments form a separate group.
             if re.match(r'^(?:Cash Equivalents|Common Stock|Preferred Stock|Warrants|Senior Secured Notes|'
                         r'Collateralized Loan Obligation - Equity Investments)(?:$| - )', inv.identifier, re.IGNORECASE):
                 prefix = inv.identifier.replace(' - Total ', ' - ')
                 parts = [row for row in rows if row is not inv and row.identifier.startswith(prefix + ' ')
                          and not _is_explicit_schedule_total(row.identifier)
                          and not (prefix.startswith('Common Stock') and row.investment_type == 'SAFE Investment')]
-                matching_value = sum(map(fv, parts)) == fv(inv)
-                matching_cost = inv.cost is None or sum(row.cost or Decimal(0) for row in parts) == inv.cost
-                if not matching_value or not matching_cost:
+                if not parts and (inv.fair_value or inv.cost):
                     kept[kept.index(inv)] = replace(inv, investment_type='Unclassified')
                     continue
+                if parts:
+                    matching_value = abs(sum(map(fv, parts)) - fv(inv)) <= tolerance(len(parts))
+                    matching_cost = (inv.cost is None or abs(sum(row.cost or Decimal(0) for row in parts)
+                                                             - inv.cost) <= tolerance(len(parts)))
+                    if not matching_value or not matching_cost:
+                        drop(inv, 'schedule subtotal does not reconcile to itemized holdings')
+                        continue
             drop(inv, 'schedule subtotal')
         elif inv.cost is None and inv.principal_amount is None and inv.shares is None and inv.interest_rate is None:
             commitment = re.fullmatch(r'(?P<company>.+?)(?:,|\|)\s*(?:Total\s+)?Commitment(?:\s*[,|]\s*Funded)?', inv.identifier)
@@ -3037,6 +3057,25 @@ def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Opti
                     for row in rows
                 ):
                     drop(inv, 'commitment subtotal')
+
+    # A two-field industry/security caption is a subtotal when the schedule
+    # also names issuers under that industry and security family. For example,
+    # a convertible-notes total can omit the issuer and the specific note type.
+    for inv in list(kept):
+        caption = re.fullmatch(r'(?P<industry>[^-]+) - (?:Convertible Notes?|Unsecured convertible promissory note)',
+                               inv.identifier, re.IGNORECASE)
+        if not caption:
+            continue
+        industry = caption.group('industry')
+        parts = [row for row in kept if row is not inv and row.identifier.startswith(industry + ' - ')
+                 and row.identifier.count(' - ') >= 2 and row.industry
+                 and _industry_key(row.industry) == _industry_key(industry)
+                 and re.search(r'\bconvertible\b.*\bnotes?\b', row.investment_type, re.IGNORECASE)]
+        if parts:
+            matching_value = abs(sum(map(fv, parts)) - fv(inv)) <= tolerance(len(parts))
+            matching_cost = inv.cost is None or abs(sum(row.cost or Decimal(0) for row in parts) - inv.cost) <= tolerance(len(parts))
+            drop(inv, 'schedule subtotal' if matching_value and matching_cost
+                 else 'schedule subtotal does not reconcile to itemized holdings')
 
     # SAR's annual schedule labels its industry subtotals without "Total":
     # the industry is the only segment after the relationship percentage.
@@ -3100,6 +3139,14 @@ def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Opti
         heading = inv.identifier[:match.start()]
         parts = [o for o in kept if o is not inv and o.identifier.startswith(heading)
                  and name in o.identifier and not _COMPANY_TOTAL_RE.search(o.identifier)]
+        if match.start() == 0 and inv.company_name and inv.company_name.startswith('Total '):
+            # A caption can append a security type to the total of an issuer.
+            # Preserve companies whose actual name starts with Total unless the
+            # corresponding issuer and security rows account for the amount.
+            company = issuer_key(inv.company_name.removeprefix('Total '))
+            if company:
+                parts = [o for o in kept if o is not inv and issuer_key(o.company_name) == company
+                         and o.investment_type.casefold().startswith(inv.investment_type.casefold())] or parts
         if parts and abs(sum(map(fv, parts)) - fv(inv)) <= tolerance(len(parts)):
             drop(inv, f"company total of {len(parts)} holding(s)")
 
@@ -3242,19 +3289,24 @@ def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Opti
                             drop(part, f"no cost, one of {end - start + 1} rows that add up to a costed row")
                     break
 
-    # PennantPark's unconsolidated loan fund uses the same identifier axis.
-    # Its relationship-labelled direct schedule must reconcile to the reported
-    # portfolio, within the rounding of the disclosed thousand-dollar rows.
-    if reported_total and any('PennantPark Senior ' in inv.company_name and 'Loan Fund' in inv.company_name for inv in kept):
+    # Some filings tag a loan fund's own schedule on the same identifier axis.
+    # Distinguish the relationship-labelled direct portfolio from the second
+    # schedule's issuer/acquisition fields, and require the direct rows to
+    # reconcile to the reported portfolio within the rounding of the rows.
+    if reported_total:
         direct = [inv for inv in kept if re.match(
             r'^(?:Inv in NCNA Prtfl Comp|Investments in .+? Portfolio Companies)\s+',
             inv.identifier, re.IGNORECASE,
         )]
-        rounding = Decimal(500) * (len(direct) + 1) if direct and all(fv(inv) % 1000 == 0 for inv in direct) else Decimal(0)
-        if direct and abs(sum(map(fv, direct)) - reported_total) <= rounding:
-            direct_identifiers = {inv.identifier for inv in direct}
-            for inv in list(kept):
-                if inv.identifier not in direct_identifiers:
+        direct_identifiers = {inv.identifier for inv in direct}
+        separate = [inv for inv in kept if inv.identifier not in direct_identifiers]
+        issuer_fields = re.compile(r'\bIssuer Name\s+\S', re.IGNORECASE)
+        if (direct and any(issuer_fields.search(inv.identifier) for inv in separate)
+                and all(issuer_fields.search(inv.identifier) or inv.cost is None and _names_only_a_company(inv)
+                        for inv in separate)):
+            rounding = Decimal(500) * (len(direct) + 1) if all(fv(inv) % 1000 == 0 for inv in direct) else Decimal(0)
+            if abs(sum(map(fv, direct)) - reported_total) <= rounding:
+                for inv in separate:
                     drop(inv, 'separate schedule outside the consolidated portfolio')
 
     return kept, excluded
@@ -4062,11 +4114,12 @@ class PortfolioInvestments:
         portfolio = [_type_coupon_suffixed(inv, member_candidates) for inv in portfolio]
         portfolio, excluded = _exclude_restated_rows(portfolio, reported_total=reported_total)
         # BXSL and FSK omit the security type from many identifier labels.
-        # Their tagged principal/rate or share balance still establishes the
+        # Their tagged principal or share balance still establishes the
         # broad asset class without guessing a lien or a specific equity class.
         portfolio = [
-            replace(inv, investment_type='Debt' if inv.is_debt else 'Equity')
-            if inv.investment_type == 'Unclassified' and (inv.is_debt or inv.is_equity)
+            replace(inv, investment_type='Debt' if inv.principal_amount is not None else 'Equity')
+            if (inv.investment_type == 'Unclassified' and not inv._is_cash
+                and (inv.principal_amount is not None or inv.is_equity))
             else inv
             for inv in portfolio
         ]
