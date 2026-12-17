@@ -576,11 +576,13 @@ _LABEL_CONCEPTS: Dict[str, str] = {
     # (CommonStockValue is the usual "Common stock" element). Two rules come before the
     # count. A caption that names one component maps to that component's element, not
     # to a total that contains it ("Selling expense" is SellingExpense, not
-    # SellingAndMarketingExpense), so two rows of one release never overlap. And
-    # "Deferred revenue", which releases show under both current and non current
-    # liabilities, maps to ContractWithCustomerLiability, which covers both. A caption with no
-    # sound single element is left out and falls back to its PascalCase form with no
-    # prefix: "Operating expenses" (NoninterestExpense fits banks only), "Cost of sales"
+    # SellingAndMarketingExpense), so two rows of one release never overlap. And a bare
+    # "Revenue" is the total, Revenues, though the contract-revenue component (its own
+    # "Contract revenue" caption) has more filers. A caption with no sound single element
+    # is left out and falls back to its PascalCase form with no prefix: "Deferred revenue"
+    # (releases show it under both current and non current liabilities, and one element
+    # for both would give the two rows the same concept and date), "Operating expenses"
+    # (NoninterestExpense fits banks only), "Cost of sales"
     # (filers split between CostOfRevenue and CostOfGoodsAndServicesSold), "Product
     # revenue", "Earnings per share" (basic or diluted) and "Shares outstanding"
     # (basic, diluted or period end).
@@ -651,7 +653,6 @@ _LABEL_CONCEPTS: Dict[str, str] = {
     'accrued liabilities': 'AccruedLiabilitiesCurrent',
     'short term debt': 'ShortTermBorrowings',
     'notes payable, current': 'NotesPayableCurrent',
-    'deferred revenue': 'ContractWithCustomerLiability',
     'other current liabilities': 'OtherLiabilitiesCurrent',
     'total current liabilities': 'LiabilitiesCurrent',
     'long term debt': 'LongTermDebtNoncurrent',
