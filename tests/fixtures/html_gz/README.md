@@ -58,3 +58,17 @@ holds the exhibit's bytes exactly as SEC serves them at
 | `orcl-ex99_1.htm.gz` | 0000950170-24-134537 | 2024-12-09 | 1,482,351 bytes | `8710f5189fef2c8aa8cbe7ae189b09efe620c3512b72fbf19d3f35763a1bffd2` |
 
 Read by `tests/issues/regression/test_issue_2074.py`.
+
+## de, cat, pfe/8k_2025: three earnings 8-Ks, saved 2026-12-17
+
+The earnings press release exhibit of each 8-K (EX-99.1 for Deere and Caterpillar, EX-99 for
+Pfizer), not a primary document. Each file holds the exhibit's bytes exactly as SEC serves them at
+`https://www.sec.gov/Archives/edgar/data/<CIK>/<accession without dashes>/<file name>`.
+
+| File | Company (CIK) | Accession | Filed | Raw size | SHA-256 (decompressed) |
+|---|---|---|---|---|---|
+| `de/8k_2025/de-20250213xex99d1.htm.gz` | Deere & Company (315189) | 0001558370-25-000892 | 2025-02-13 | 1,645,758 bytes | `0d739767c83cdc79ec5fd57128a977feedc80720ef234d075dcf38da3165d4e3` |
+| `cat/8k_2025/cat_exx991x4qx2024xearning.htm.gz` | Caterpillar Inc. (18230) | 0000018230-25-000004 | 2025-01-30 | 1,231,256 bytes | `4918d99148183eea7ed5d9ce014e16455c131418dba2afd0b611317a2038a701` |
+| `pfe/8k_2025/pfe-12312024xex99.htm.gz` | Pfizer Inc. (78003) | 0000078003-25-000017 | 2025-02-04 | 961,153 bytes | `da24a7345b2d0dabc1b74a601e7f32d47321bf97c7fe57046fd31b20b7be2c90` |
+
+Read by `tests/issues/regression/test_issue_2082_caption_periods.py`.
