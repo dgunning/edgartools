@@ -78,6 +78,7 @@ INVESTMENT_TYPES = [
     'Senior secured revolving loan',
     'Senior secured term loan',
     'Senior secured loan',
+    'Senior subordinated revolving loan',
     'Senior subordinated loan',
     'Junior secured loan',
     'Subordinated certificate',
@@ -1340,42 +1341,22 @@ _POSITION_TYPE_RE = re.compile(
 def _position_type(segment: str) -> Optional[str]:
     """Recognize an instrument in an explicitly delimited schedule field."""
     segment = segment.strip()
+    if ('|' in segment or segment.casefold().startswith('equity real estate investment trusts')
+            or _industry_key(re.sub(r'\s+\d+$', '', segment)) in _sector_vocabulary()):
+        return None
     if _POSITION_TYPE_RE.match(segment) or _starts_with_instrument(segment):
         return segment
     return None
 
 
-def _delimited_position(identifier: str, member_candidates: tuple[str, ...]) -> Optional[tuple[str, str]]:
-    # OCSL and PSEC put an industry between the issuer and its instrument.
-    # ARCC, BBDC and NMFC also use pipes for an instrument and/or affiliation.
-    if '|' in identifier and not _STRUCTURED_FIELD_RE.search(identifier):
-        parts = [part.strip() for part in identifier.split('|')]
-        if len(parts) >= 2 and not _is_schedule_heading(parts[0]):
-            for position in range(1, len(parts)):
-                investment_type = _position_type(parts[position])
-                if investment_type:
-                    # Preserve the typed-member counter convention of GBDC's
-                    # "One stop 1" and NMFC's position labels, but do not append
-                    # a counter to the type of Main Street's separate tranches.
-                    if len(parts) == 2:
-                        investment_type = re.sub(r'\s+\d+$', '', investment_type)
-                    return parts[0], investment_type
-            # FSK uses "<issuer>, <security> | <industry>".
-            if ', ' in parts[0]:
-                company, detail = parts[0].rsplit(', ', 1)
-                investment_type = _position_type(detail)
-                if investment_type:
-                    return company, investment_type
-            # BXSL labels equity securities on the issuer side of its
-            # affiliation delimiter. Most debt labels omit the security type.
-            if len(parts) == 2 and re.search(r'\bAffiliated Issuer$', parts[-1], re.IGNORECASE):
-                if re.fullmatch(r'(?:Other )?Cash and Cash Equivalents', parts[0], re.IGNORECASE):
-                    return parts[0], 'Cash and Cash Equivalents'
-                company, separator, detail = parts[0].rpartition(' - ')
-                if separator and _position_type(detail):
-                    return company, detail
-                return parts[0], 'Unclassified'
-
+def _industry_delimited_position(identifier: str, member_candidates: tuple[str, ...]) -> Optional[tuple[str, str]]:
+    """An explicit industry field between the issuer and its security."""
+    parts = [part.strip() for part in identifier.split('|')]
+    if len(parts) == 3 and (_industry_key(parts[1]) in _sector_vocabulary()
+                            or _normalize_member_text(parts[1]) in member_candidates and _looks_like_industry(parts[1])):
+        investment_type = _position_type(parts[2])
+        if investment_type:
+            return parts[0], re.sub(r'\s+\d+$', '', investment_type)
     before_type, separator, detail = identifier.rpartition(', ')
     if separator and _position_type(detail):
         # Industry names may themselves contain commas ("Hotels, Resorts &
@@ -1384,7 +1365,42 @@ def _delimited_position(identifier: str, member_candidates: tuple[str, ...]) -> 
             industry = before_type[delimiter.end():]
             if (_industry_key(industry) in _sector_vocabulary()
                     or _normalize_member_text(industry) in member_candidates and _looks_like_industry(industry)):
-                return before_type[:delimiter.start()], detail
+                return before_type[:delimiter.start()], re.sub(r'\s+\d+$', '', detail)
+    return None
+
+
+def _delimited_position(identifier: str, member_candidates: tuple[str, ...]) -> Optional[tuple[str, str]]:
+    # OCSL and PSEC put an industry between the issuer and its instrument.
+    # ARCC, BBDC and NMFC also use pipes for an instrument and/or affiliation.
+    if '|' in identifier:
+        parts = [part.strip() for part in identifier.split('|') if part.strip()]
+        # BXSL's annual and quarterly affiliation fields sometimes have an
+        # empty pipe segment. Company names may include the word Acquisition.
+        if len(parts) == 2 and re.search(r'\bAffiliated Issuer$', parts[-1], re.IGNORECASE):
+            if re.fullmatch(r'(?:Other )?Cash and Cash Equivalents', parts[0], re.IGNORECASE):
+                return parts[0], 'Cash and Cash Equivalents'
+            company, separator, detail = parts[0].rpartition(' - ')
+            if separator and _position_type(detail):
+                return company, detail
+            return parts[0], 'Unclassified'
+        if _STRUCTURED_FIELD_RE.search(identifier):
+            return None
+        if len(parts) >= 2 and not _is_schedule_heading(parts[0]):
+            # FSK puts the security before the industry pipe.
+            company, separator, detail = parts[0].rpartition(', ')
+            if separator and _position_type(detail):
+                return company, detail
+            for position in range(1, len(parts)):
+                investment_type = _position_type(parts[position])
+                if investment_type:
+                    # Preserve the typed-member counter convention of GBDC's
+                    # "One stop 1" and NMFC's position labels, but do not append
+                    # a counter to the type of Main Street's separate tranches.
+                    if len(parts) == 2 or position == 2:
+                        investment_type = re.sub(r'\s+\d+$', '', investment_type)
+                    return parts[0], investment_type
+        return None
+
     # FSK repeats some securities without the industry pipe, for example in
     # its affiliate roll-forward. Parse the same issuer in both schedules.
     company, separator, detail = identifier.rpartition(', ')
@@ -1548,7 +1564,7 @@ def _compact_member_position(identifier: str) -> Optional[tuple[str, str]]:
     """Horizon files compact typed members with a sector, company and instrument."""
     match = re.fullmatch(
         r'(?:Nonaffiliate|NoncontrolledAffiliate|ControlledAffiliate|CRFHJointVenture)'
-        r'(?:DebtInvestments|WarrantInvestments|Warrants|OtherInvestments|Equity)'
+        r'(?P<category>DebtInvestments|WarrantInvestments|Warrants|OtherInvestments|Equity)'
         r'(?:LifeScience|Healthcare|Technology|Sustainability)?'
         r'(?P<company>.+?)(?:Software|MedicalDevices?|Biotechnology|'
         r'Consumer[Rr]elatedTechnolog(?:ies|y)|OtherHealthcare(?:Services)?|OtherSustainability|'
@@ -1560,7 +1576,8 @@ def _compact_member_position(identifier: str) -> Optional[tuple[str, str]]:
         identifier, re.IGNORECASE,
     )
     if match:
-        return _compact_member_words(match.group('company')), _compact_member_words(match.group('type') or 'Equity')
+        return (_compact_member_words(match.group('company')),
+                _compact_member_words(match.group('type') or re.sub(r'Investments$', '', match.group('category'), flags=re.IGNORECASE)))
     cash = re.fullmatch(r'(?:CRFHJointVenture)?Shortterm(?:Unrestricted|Restricted)Investments'
                         r'(?P<company>.+?)MoneyMarketDepositAccount(?:One|Two)?(?:Member)?', identifier, re.IGNORECASE)
     if cash:
@@ -1568,14 +1585,16 @@ def _compact_member_position(identifier: str) -> Optional[tuple[str, str]]:
     company = re.fullmatch(r'(?:NoncontrolledAffiliate|ControlledAffiliate)(?P<company>.+?(?:Inc|LLC|Corp))Member',
                            identifier, re.IGNORECASE)
     if company:
-        return _compact_member_words(company.group('company')), 'Unknown'
+        return _compact_member_words(company.group('company')), 'Unclassified'
     return None
 
 
 def _is_explicit_schedule_total(identifier: str) -> bool:
     """Recognize filed subtotal captions which contain no individual position."""
     if re.fullmatch(
-        r'(?:Sub\s*Total\s+.+|Investments|Non-Controlled/Non-Affiliated Investments|'
+        r'(?:Sub\s*Total\s+(?:Non-control/Non-affiliate|Affiliate|Affiliated|Control|Controlled) investments|'
+        r'Total (?:non-controlled/(?:non-)?affiliated|controlled/affiliated) - (?:debt|equity) commitments'
+        r'(?:\s*\|\s*Non[- ]Affiliated Issuer)?|Investments|Non-Controlled/Non-Affiliated Investments|'
         r'Non-Controlled/Affiliated Investments|Controlled Investments|Affiliated Investments|'
         r'Investment in non-controlled, Affiliated Investment|'
         r'Non Controlled Affiliated(?: and Controlled)? Investments \[Member\]|'
@@ -1587,17 +1606,21 @@ def _is_explicit_schedule_total(identifier: str) -> bool:
         identifier, re.IGNORECASE,
     ):
         return True
-    if re.search(r'\s[-–—]\s+Total\s+', identifier, re.IGNORECASE) and re.search(r'\d+%+', identifier):
-        return True
+    path = _RELATIONSHIP_PERCENT_PATH_RE.fullmatch(identifier)
+    if path:
+        parts = re.split(r'\s*[-–—]\s+', path.group('body'))
+        if len(parts) >= 2 and parts[-1].casefold() == f'total {parts[-2].casefold()}':
+            return True
     group = re.fullmatch(
         r'(?:Senior Secured Notes|Collateralized Loan Obligation - Equity Investments|'
         r'Equity and Other Investments|Common Stock|Preferred Stock|Cash Equivalents|Warrants)'
         r'(?:\s+-\s+(?:United States|Canada))?(?:\s+-\s+(?P<industry>[^-]+))?',
         identifier, re.IGNORECASE,
     )
-    return bool(group and (not group.group('industry') or group.group('industry').startswith('Total ')
-                           or group.group('industry') in ('IT Consulting', 'IT Software')
-                           or _industry_key(group.group('industry')) in _sector_vocabulary()))
+    if not group:
+        return False
+    industry = (group.group('industry') or '').removeprefix('Total ')
+    return not industry or industry in ('IT Consulting', 'IT Software') or _industry_key(industry) in _sector_vocabulary()
 
 
 def _parse_additional_identifier(identifier: str, member_candidates: tuple[str, ...]) -> Optional[tuple[str, str]]:
@@ -1612,13 +1635,9 @@ def _parse_additional_identifier(identifier: str, member_candidates: tuple[str, 
     affiliate = re.match(r'^Non-Controlled Affiliates\s+(?P<company>.+)$', identifier)
     if affiliate:
         return affiliate.group('company'), 'Unclassified'
-    commitment = re.fullmatch(r'(?P<company>.+?)(?:,\s*|\s*\|\s*)(?:Total\s+)?Commitment'
-                              r'(?:,\s*Funded|\s*\|\s*Funded)?', identifier, re.IGNORECASE)
-    if commitment:
-        return commitment.group('company').strip(), 'Unknown'
     relationship = _RELATIONSHIP_LED_RE.match(identifier)
-    if relationship and ' - ' not in relationship.group('body'):
-        return relationship.group('body'), 'Unknown'
+    if relationship and not re.search(r'\s*[-–—]\s+', relationship.group('body')):
+        return relationship.group('body'), 'Unclassified'
     # KBDC and OXSQ explicitly delimit each schedule level.
     dash_path = re.match(
         r'^(?:Debt Investments|Equity Investments|Senior Secured Notes(?:\s+-\s+(?:United States|Canada))?|'
@@ -1666,13 +1685,16 @@ def _parse_additional_identifier(identifier: str, member_candidates: tuple[str, 
     icmb = re.match(
         r'^Non-Controlled/(?:Non-)?Affiliated Investments, '
         r'(?:Senior Secured First Lien Debt Investments|Equity, Warrants and Other Investments), '
-        r'.+?, (?P<company>.+?)\s*(?:\s+-\s+|\s+)(?P<type>Term Loan[^,]*|'
+        r'(?P<body>.+?)\s*(?:\s+-\s+|\s+)(?P<type>Term Loan[^,]*|'
         r'Class [A-Z0-9-]+ Units|Preferred Units|Common Stock|Preferred Stock|'
         r'Equity Interest|Series [A-Z] Preferred|Warrants?)(?=,|\s+Initial Acquisition Date|$)',
         identifier, re.IGNORECASE,
     )
     if icmb:
-        return icmb.group('company'), icmb.group('type')
+        body = icmb.group('body')
+        company = _industry_prefixed_company(body, member_candidates) or body.partition(', ')[2]
+        if company:
+            return company, icmb.group('type')
     return (
         _abbreviated_position(identifier)
         or _compact_member_position(identifier)
@@ -1733,12 +1755,13 @@ def _recover_relationship_issuers(investments: dict, all_facts, period: str) -> 
         names = comparative_issuers.get(key, set())
         if len(names) == 1:
             investment['company_name'] = next(iter(names))
+            investment['company_name_inferred'] = True
             if not investment.get('industry'):
                 investment['industry'] = parts[0]
                 investment['industry_source'] = 'identifier'
 
 
-def _parse_investment_identifier(
+def _parse_known_identifier(
     dimension_label: str,
     member_candidates: tuple[str, ...] = (),
 ) -> tuple[str, str, str]:
@@ -1791,10 +1814,6 @@ def _parse_investment_identifier(
         re.IGNORECASE,
     ):
         return identifier, identifier, "Unknown"
-
-    additional = _parse_additional_identifier(identifier, member_candidates)
-    if additional:
-        return identifier, *additional
 
     percent_headed = _percent_headed_fields(identifier, member_candidates)
     if percent_headed:
@@ -1953,6 +1972,11 @@ def _parse_investment_identifier(
             )
             return identifier, company_name, trailing_type.group('type').strip()
 
+    if identifier.count('|') == 1 and ' | ' in identifier:
+        company, separator, detail = identifier.split(' | ', 1)[0].rpartition(', ')
+        if separator and _position_type(detail):
+            return identifier, company, detail
+
     structured_result = _parse_structured_identifier(identifier, member_candidates)
     if structured_result:
         company_name, investment_type = structured_result
@@ -2025,6 +2049,41 @@ def _parse_investment_identifier(
     if investment_type == "Unknown":
         investment_type = "Unclassified"
 
+    return identifier, company_name, investment_type
+
+
+def _parse_investment_identifier(
+    dimension_label: str,
+    member_candidates: tuple[str, ...] = (),
+) -> tuple[str, str, str]:
+    identifier, company_name, investment_type = _parse_known_identifier(dimension_label, member_candidates)
+
+    # These layouts explicitly delimit an industry between the issuer and the
+    # security, or lead with schedule categories that the general parser can
+    # mistake for part of the issuer. Give their fields precedence.
+    specific = _industry_delimited_position(identifier, member_candidates)
+    if not specific and re.match(
+        r'^(?:Debt Investments|Equity Investments|Senior Secured Notes|Collateralized Loan Obligation|'
+        r'Common Stock|Preferred Stock|Warrants|Cash Equivalents)\s*-\s+', identifier, re.IGNORECASE,
+    ):
+        specific = _parse_additional_identifier(identifier, member_candidates)
+    if not specific and re.match(r'^Debt Investments .+ (?:Ref|Interest Term)\b', identifier):
+        specific = _industry_led_position(identifier, member_candidates)
+    if not specific and company_name.startswith('Investments,') and identifier.startswith('Non-Controlled/'):
+        specific = _parse_additional_identifier(identifier, member_candidates)
+    if not specific and identifier.startswith('Total ') and re.search(r'\b(?:LLC|Inc\.?|Corp\.?)\s*[-–—]\s+', identifier):
+        specific = _delimited_position(identifier, member_candidates)
+    if specific:
+        return identifier, *specific
+
+    if investment_type in ('Unknown', 'Unclassified'):
+        additional = _parse_additional_identifier(identifier, member_candidates)
+        if additional:
+            # A new fallback must not turn a previously retained position into
+            # an unknown roll-up. Subtotals are separately recorded in excluded.
+            if additional[1] == 'Unknown' and investment_type == 'Unclassified':
+                return identifier, additional[0], investment_type
+            return identifier, *additional
     return identifier, company_name, investment_type
 
 
@@ -2599,6 +2658,7 @@ class PortfolioInvestment:
     percent_of_net_assets: Optional[float] = None
     industry: Optional[str] = None  # As filed; None when the filing gives none
     industry_source: Optional[str] = None  # 'axis', 'enumeration', 'identifier', 'peer' or None
+    company_name_inferred: bool = False  # Recovered from the comparative schedule
 
     def __post_init__(self):
         if self.industry is not None and not str(self.industry).strip():
@@ -2874,6 +2934,12 @@ def _names_only_a_company(inv: PortfolioInvestment) -> bool:
     """The row's identifier is a company name with no instrument: "New PLI Holdings, LLC (dba PLI)"."""
     if inv.investment_type in (None, '', 'Unknown'):
         return True
+    if inv.investment_type == 'Unclassified':
+        relationship = _RELATIONSHIP_LED_RE.match(inv.identifier)
+        if relationship and relationship.group('body') == inv.company_name:
+            return True
+        if inv.identifier.endswith('Member') and _compact_member_position(inv.identifier) == (inv.company_name, 'Unclassified'):
+            return True
     return _strip_footnote_marks(inv.identifier).strip() == _strip_footnote_marks(inv.company_name or '').strip()
 
 
@@ -2946,12 +3012,31 @@ def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Opti
         excluded.append(ExcludedInvestment(inv, reason))
 
     for inv in list(kept):
-        if inv.investment_type == 'Unknown' and _is_explicit_schedule_total(inv.identifier):
+        if _is_explicit_schedule_total(inv.identifier):
+            # Category captions may be the only disclosure of a holding.
+            # Require the itemized amounts to account for the category before
+            # excluding it. OXSQ groups SAFE investments separately from stock.
+            if re.match(r'^(?:Cash Equivalents|Common Stock|Preferred Stock|Warrants|Senior Secured Notes|'
+                        r'Collateralized Loan Obligation - Equity Investments)(?:$| - )', inv.identifier, re.IGNORECASE):
+                prefix = inv.identifier.replace(' - Total ', ' - ')
+                parts = [row for row in rows if row is not inv and row.identifier.startswith(prefix + ' ')
+                         and not _is_explicit_schedule_total(row.identifier)
+                         and not (prefix.startswith('Common Stock') and row.investment_type == 'SAFE Investment')]
+                matching_value = sum(map(fv, parts)) == fv(inv)
+                matching_cost = inv.cost is None or sum(row.cost or Decimal(0) for row in parts) == inv.cost
+                if not matching_value or not matching_cost:
+                    kept[kept.index(inv)] = replace(inv, investment_type='Unclassified')
+                    continue
             drop(inv, 'schedule subtotal')
-        elif (inv.investment_type == 'Unknown' and inv.cost is None
-              and inv.principal_amount is None and inv.shares is None
-              and re.search(r'(?:,|\|)\s*(?:Total\s+)?Commitment(?:\s*[,|]\s*Funded)?$', inv.identifier)):
-            drop(inv, 'commitment subtotal')
+        elif inv.cost is None and inv.principal_amount is None and inv.shares is None and inv.interest_rate is None:
+            commitment = re.fullmatch(r'(?P<company>.+?)(?:,|\|)\s*(?:Total\s+)?Commitment(?:\s*[,|]\s*Funded)?', inv.identifier)
+            if commitment:
+                company = commitment.group('company').strip()
+                if '|' not in inv.identifier or any(
+                    re.fullmatch(re.escape(company) + r'\s*\|\s*Total Commitment\s*\|\s*Funded', row.identifier)
+                    for row in rows
+                ):
+                    drop(inv, 'commitment subtotal')
 
     # SAR's annual schedule labels its industry subtotals without "Total":
     # the industry is the only segment after the relationship percentage.
@@ -2963,7 +3048,7 @@ def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Opti
     for inv in kept:
         path = _RELATIONSHIP_PERCENT_PATH_RE.fullmatch(inv.identifier)
         if path:
-            heading = path.group('heading').casefold()
+            heading = path.group('heading').casefold().rstrip('%')
             parts = re.split(r'\s*[-–—]\s+', path.group('body'))
             paths[inv.identifier] = (heading, parts)
             if len(parts) >= 3 and parts[0] == inv.company_name:
@@ -2972,7 +3057,8 @@ def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Opti
         if inv.identifier not in paths:
             continue
         heading, parts = paths[inv.identifier]
-        if (heading, parts[0]) not in industries or inv.principal_amount is not None or inv.shares is not None:
+        industry = parts[0].removeprefix('Total ') if len(parts) == 1 else parts[0]
+        if (heading, industry) not in industries or inv.principal_amount is not None or inv.shares is not None:
             continue
         if len(parts) == 1:
             drop(inv, 'industry subtotal')
@@ -3115,8 +3201,8 @@ def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Opti
             # NMFC also files combined issuer totals, e.g. New Benevis Topco
             # and New Benevis Holdco. Require the exact sum of their positions.
             combined_keys = {issuer_key(name) for name in inv.company_name.split(' / ')}
-            parts = [o for o in kept if o is not inv and not _names_only_a_company(o)
-                     and issuer_key(o.company_name) in combined_keys]
+            parts = [o for o in kept if o is not inv and (keys & _company_keys(o)
+                     or not _names_only_a_company(o) and issuer_key(o.company_name) in combined_keys)]
         if parts and abs(sum(map(fv, parts)) - fv(inv)) <= tolerance(len(parts)):
             drop(inv, f"no cost, total of {len(parts)} row(s) for the same company")
 
@@ -3156,16 +3242,16 @@ def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Opti
                             drop(part, f"no cost, one of {end - start + 1} rows that add up to a costed row")
                     break
 
-    # PFLT tags a second schedule (its unconsolidated loan fund's holdings) on
-    # the same identifier axis. The relationship-labelled positions in its
-    # own schedule account for the entire consolidated fair value in both
-    # the annual and quarterly reports.
-    if reported_total and any(inv.identifier.startswith('Inv in NCNA Prtfl Comp ') for inv in kept):
+    # PennantPark's unconsolidated loan fund uses the same identifier axis.
+    # Its relationship-labelled direct schedule must reconcile to the reported
+    # portfolio, within the rounding of the disclosed thousand-dollar rows.
+    if reported_total and any('PennantPark Senior ' in inv.company_name and 'Loan Fund' in inv.company_name for inv in kept):
         direct = [inv for inv in kept if re.match(
             r'^(?:Inv in NCNA Prtfl Comp|Investments in .+? Portfolio Companies)\s+',
             inv.identifier, re.IGNORECASE,
         )]
-        if sum(map(fv, direct)) == reported_total:
+        rounding = Decimal(500) * (len(direct) + 1) if direct and all(fv(inv) % 1000 == 0 for inv in direct) else Decimal(0)
+        if direct and abs(sum(map(fv, direct)) - reported_total) <= rounding:
             direct_identifiers = {inv.identifier for inv in direct}
             for inv in list(kept):
                 if inv.identifier not in direct_identifiers:
@@ -3680,6 +3766,7 @@ class PortfolioInvestments:
                 'industry': inv.industry,
                 'sector': inv.sector,
                 'industry_source': inv.industry_source,
+                'company_name_inferred': inv.company_name_inferred,
             }
             for inv in self._investments
         ])

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from edgar.bdc.investments import PortfolioInvestments
+from edgar.bdc.investments import PortfolioInvestments, parse_investment_identifier
 
 pytestmark = pytest.mark.fast
 
@@ -293,6 +293,8 @@ def test_saratoga_quarterly_issuer_from_comparative_schedule():
     assert len(portfolio) == 2
     assert {investment.company_name for investment in portfolio} == {'Innergy, Inc.'}
     assert {investment.industry for investment in portfolio} == {'Custom Millwork Software'}
+    assert all(investment.company_name_inferred for investment in portfolio)
+    assert portfolio.to_dataframe()['company_name_inferred'].all()
     assert portfolio.total_fair_value == Decimal('22238291')
     assert {investment.identifier for investment in portfolio} == {current_term, current_draw}
 
@@ -345,6 +347,12 @@ def test_pflt_separate_schedule_requires_reconciliation(period, primary, equity,
     assert len(reconciled) == 2
     assert reconciled.total_fair_value == Decimal(subtotal)
     assert [row.investment.identifier for row in reconciled.excluded] == [separate[0]]
+
+    rounded = PortfolioInvestments.from_xbrl(_xbrl(
+        facts + [_fact('InvestmentOwnedAtFairValue', period, subtotal + 500)], period,
+    ), include_untyped=True)
+    assert rounded.total_fair_value == Decimal(subtotal)
+    assert [row.investment.identifier for row in rounded.excluded] == [separate[0]]
 
     unreconciled = PortfolioInvestments.from_xbrl(_xbrl(
         facts + [_fact('InvestmentOwnedAtFairValue', period, subtotal + separate[1])], period,
@@ -419,3 +427,160 @@ def test_pfx_annual_subtotal_names_the_last_company():
     assert portfolio.total_cost == Decimal('12572211')
     assert {investment.company_name for investment in portfolio} == {advocates, fairlong}
     assert [row.investment.identifier for row in portfolio.excluded] == [heading + fairlong]
+
+
+@pytest.mark.parametrize('period, identifier, company, investment_type, amount, member_labels', [
+    pytest.param('2026-09-30',
+                 'Inv in NCNA Prtfl Comp FLSD Issuer Name Watchtower Buyer, LLC. - Funded Revolver Acquisition '
+                 '11/29/2023 Maturity 12/03/2029 Industry Commercial Services & Supplies Current Coupon 10.32% '
+                 'Basis Point Spread Above Index 3M SOFR+625',
+                 'Watchtower Buyer, LLC.', 'Funded Revolver', 3741000, (), id='PNNT-10-K-0001193125-26-472328'),
+    pytest.param('2025-12-31', 'Equity Securities Media Khoros, LLC (Lithium) Preferred Units',
+                 'Khoros, LLC (Lithium)', 'Preferred Units', 368774, (), id='TCPC-10-K-0001193125-26-079299'),
+    pytest.param('2026-09-30', 'Equity Securities Media Khoros, LLC (Lithium) Preferred Units',
+                 'Khoros, LLC (Lithium)', 'Preferred Units', 1, (), id='TCPC-10-Q-0001193125-26-448640'),
+    pytest.param('2026-03-31', 'LDG ACQUISITION COMPANY, LLC | First Lien - Term Loan A',
+                 'LDG ACQUISITION COMPANY, LLC', 'Term Loan', 8266000, ('LDG ACQUISITION COMPANY, LLC',), id='CSWC-10-K-0000017313-26-000035'),
+    pytest.param('2025-12-31', 'Sunrun Luna Holdco 2021, LLC, Senior subordinated revolving loan',
+                 'Sunrun Luna Holdco 2021, LLC', 'Senior subordinated revolving loan', 141000000, (), id='ARCC-10-K-0001287750-26-000006'),
+    pytest.param('2026-09-30',
+                 'Non-Controlled/Non-Affiliated Investments, Equity, Warrants and Other Investments, '
+                 'Electronic Equipment, Instruments & Components, 4L Technologies, Inc. - Preferred Stock, '
+                 'Initial Acquisition Date 7/2/2025',
+                 '4L Technologies, Inc.', 'Preferred Stock', 185056, (), id='ICMB-10-Q-0001193125-26-456667'),
+    pytest.param('2025-12-31', 'EIS Acquisition Holdings, LP - Class A Common Units | | Non - Affiliated Issuer',
+                 'EIS Acquisition Holdings, LP', 'Class A Common Units', 7796000, (), id='BXSL-10-K-0001736035-26-000004'),
+    pytest.param('2026-06-30', 'Total Access Elevator, LLC – Common Stock',
+                 'Total Access Elevator, LLC', 'Common Stock', 1988000, (), id='GLAD-10-Q-0001143513-26-000012'),
+])
+def test_filed_company_and_security(period, identifier, company, investment_type, amount, member_labels):
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl([
+        _fact('InvestmentOwnedAtFairValue', period, amount, identifier),
+    ], period, member_labels))
+    assert len(portfolio) == 1
+    assert portfolio[0].company_name == company
+    assert portfolio[0].investment_type == investment_type
+    assert portfolio[0].fair_value == Decimal(amount)
+
+
+def test_fsk_reit_industry_does_not_type_loans_as_equity():
+    """FSK 10-K, 0001628280-26-011734, Avenue One PropCo term loan."""
+    period = '2025-12-31'
+    identifier = 'Avenue One PropCo, Term Loan | Equity Real Estate Investment Trusts (REITs)'
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl([
+        _fact('InvestmentOwnedAtFairValue', period, 34700000, identifier),
+        _fact('InvestmentOwnedBalancePrincipalAmount', period, 34700000, identifier),
+    ], period))
+    assert portfolio[0].company_name == 'Avenue One PropCo'
+    assert portfolio[0].investment_type == 'Term Loan'
+    assert portfolio[0].is_debt
+    assert not portfolio[0].is_equity
+    assert portfolio[0].fair_value == Decimal('34700000')
+    assert parse_investment_identifier(
+        'Aggregator 40 Act (My Community Homes PropCo 2) | Equity Real Estate Investment Trusts (REITs)'
+    ).investment_type == 'Unclassified'
+
+
+@pytest.mark.parametrize('period, rows', [
+    pytest.param('2025-12-31', [
+        ('Total non-controlled/affiliated - debt commitments', -354000),
+        ('Total non-controlled/non-affiliated - debt commitments', -3839000),
+    ], id='OTF-10-K-0001747777-26-000012'),
+    pytest.param('2026-09-30', [
+        ('Total non-controlled/affiliated - debt commitments |  Non-Affiliated Issuer', -3231000),
+        ('Total non-controlled/non-affiliated - debt commitments', -8094000),
+    ], id='OTF-10-Q-0001747777-26-000036'),
+])
+def test_otf_commitment_totals_are_reported_as_exclusions(period, rows):
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl([
+        _fact('InvestmentOwnedAtFairValue', period, amount, identifier) for identifier, amount in rows
+    ], period))
+    assert len(portfolio) == 0
+    assert {row.investment.identifier: row.investment.fair_value for row in portfolio.excluded} == dict(rows)
+
+
+def test_glad_zero_value_stock_is_retained():
+    """GLAD 10-K, 0001143513-26-000014, tags two million shares."""
+    period = '2026-09-30'
+    identifier = 'Control Investment - Technical Resource Management, LLC – Common Stock'
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl([
+        _fact('InvestmentOwnedAtFairValue', period, 0, identifier),
+        _fact('InvestmentOwnedBalanceShares', period, 2000000, identifier),
+    ], period))
+    assert len(portfolio) == 1
+    assert portfolio[0].company_name == 'Technical Resource Management, LLC'
+    assert portfolio[0].investment_type == 'Common Stock'
+    assert portfolio[0].shares == 2000000
+    assert portfolio[0].fair_value == 0
+    assert not portfolio.excluded
+
+
+@pytest.mark.parametrize('category, investment_type', [('DebtInvestments', 'Debt'), ('WarrantInvestments', 'Warrant')])
+def test_compact_member_category_when_instrument_is_omitted(category, investment_type):
+    identifier = f'NoncontrolledAffiliate{category}HoundLabsIILLCDiagnosticsMember'
+    parsed = parse_investment_identifier(identifier)
+    assert parsed.company_name == 'Hound Labs II LLC'
+    assert parsed.investment_type == investment_type
+
+
+def test_commitment_label_alone_does_not_exclude_a_holding():
+    """A position tagged only at fair value must survive an ambiguous label."""
+    period = '2026-09-30'
+    identifier = 'Example Borrower, LLC | Commitment'
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl([
+        _fact('InvestmentOwnedAtFairValue', period, 5000, identifier),
+    ], period))
+    assert len(portfolio) == 1
+    assert portfolio[0].fair_value == Decimal('5000')
+    assert not portfolio.excluded
+
+
+def test_unitemized_cash_equivalents_are_retained():
+    period = '2026-09-30'
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl([
+        _fact('InvestmentOwnedAtFairValue', period, 1000000, 'Cash Equivalents'),
+    ], period))
+    assert len(portfolio) == 1
+    assert portfolio[0].fair_value == Decimal('1000000')
+    assert not portfolio.excluded
+
+
+def test_sar_quarterly_industry_totals_with_and_without_issuer_prefix():
+    """SAR 10-Q, 0001213900-26-107187, tags industry totals in both forms."""
+    period = '2026-08-31'
+    heading = 'Non-control/Non-affiliate investments - 299.4% - '
+    rows = [
+        ('Non-control/Non-affiliate investments - 299.4%% - Artemis Wax Corp.- Consumer Services - Delayed Draw Term Loan - '
+         '(1M USD TERM SOFR+6.75%), 10.46% Cash, 5/20/2029', 65000000),
+        ('Artemis Wax Corp. - Consumer Services - Series D Preferred Stock', 1712357),
+        ('Total Consumer Services', 66712357),
+        ('Wellspring Worldwide Inc. - Research Software - Delayed Draw Term Loan '
+         '(3M USD TERM SOFR+8.42%), 12.22% Cash, 2/28/2029', 24601320),
+        ('Wellspring Worldwide Inc. - Research Software - First Lien Term Loan '
+         '(3M USD TERM SOFR+8.42%), 12.22% Cash, 2/28/2029', 9109584),
+        ('Archimedes Parent LLC - Research Software - Class A Common Units', 781972),
+        ('Wellspring Worldwide Inc. - Research Software - Total Research Software', 34492876),
+    ]
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl([
+        _fact('InvestmentOwnedAtFairValue', period, amount,
+              identifier if identifier.startswith('Non-control/') else heading + identifier)
+        for identifier, amount in rows
+    ], period))
+    assert len(portfolio) == 5
+    assert portfolio.total_fair_value == Decimal('101205233')
+    assert {row.investment.identifier for row in portfolio.excluded} == {
+        heading + 'Total Consumer Services', heading + 'Wellspring Worldwide Inc. - Research Software - Total Research Software',
+    }
+
+
+def test_category_subtotal_requires_matching_amounts():
+    period = '2025-12-31'
+    category = 'Cash Equivalents'
+    holding = 'Cash Equivalents - First American Government Obligations Fund'
+    cash = _fact('InvestmentOwnedAtFairValue', period, 51236068, holding)
+    for total, expected_count in [(51236068, 1), (60000000, 2)]:
+        portfolio = PortfolioInvestments.from_xbrl(_xbrl([
+            cash, _fact('InvestmentOwnedAtFairValue', period, total, category),
+        ], period))
+        assert len(portfolio) == expected_count
+        assert bool(portfolio.excluded) == (expected_count == 1)
