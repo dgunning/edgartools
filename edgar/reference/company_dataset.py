@@ -6,7 +6,7 @@ Builds high-performance company datasets from SEC submissions data with two outp
 2. DuckDB (287 MB) - Optional SQL interface for power users
 
 Performance:
-- Build time: ~30 seconds (optimized with orjson + company filtering)
+- Build time: ~30 seconds (optimized with company filtering)
 - Records: ~562,413 companies (40% individual filers filtered)
 - Query speed: <1ms (DuckDB) or <100ms (Parquet)
 
@@ -22,6 +22,7 @@ Example:
     >>> print(f"Found {len(pharma)} pharma companies")
 """
 
+import json
 from pathlib import Path
 
 import pyarrow as pa
@@ -31,24 +32,10 @@ from tqdm import tqdm
 from edgar.core import log
 from edgar.settings import get_edgar_data_directory
 
-# Try to import orjson for performance, fall back to stdlib json
-try:
-    import orjson
 
-    def load_json(path: Path) -> dict:
-        """Load JSON file using orjson (1.55x faster)"""
-        return orjson.loads(path.read_bytes())
-
-    JSON_PARSER = "orjson"
-except ImportError:
-    import json
-
-    def load_json(path: Path) -> dict:
-        """Load JSON file using stdlib json"""
-        with open(path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-
-    JSON_PARSER = "json (stdlib)"
+def load_json(path: Path) -> dict:
+    """Load a JSON file with the standard library parser."""
+    return json.loads(path.read_bytes())
 
 
 # Company dataset schema
@@ -134,7 +121,7 @@ def build_company_dataset_parquet(
     filters out individual filers (optional), and creates a compressed Parquet file.
 
     Performance:
-        - ~30 seconds for 562,413 companies (with orjson + filtering)
+        - ~30 seconds for 562,413 companies (with filtering)
         - Output size: ~5-20 MB (zstd compressed)
         - Memory usage: ~100-200 MB during build
 
@@ -174,7 +161,6 @@ def build_company_dataset_parquet(
         )
 
     log.info(f"Building company dataset from {len(json_files):,} submission files")
-    log.info(f"Using JSON parser: {JSON_PARSER}")
 
     companies = []
     errors = 0
@@ -264,7 +250,7 @@ def build_company_dataset_duckdb(
     optional indexes on key columns for fast querying.
 
     Performance:
-        - ~30 seconds for 562,413 companies (with orjson + filtering)
+        - ~30 seconds for 562,413 companies (with filtering)
         - Output size: ~287 MB
         - Query speed: <1ms with indexes
 
@@ -315,7 +301,6 @@ def build_company_dataset_duckdb(
         )
 
     log.info(f"Building DuckDB database from {len(json_files):,} submission files")
-    log.info(f"Using JSON parser: {JSON_PARSER}")
 
     companies = []
     errors = 0

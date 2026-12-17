@@ -2,7 +2,6 @@ from functools import lru_cache
 from pathlib import Path
 import pytest
 import humanize
-import orjson as json
 import pyarrow.compute as pc
 from rich import print
 

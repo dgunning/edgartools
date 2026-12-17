@@ -42,10 +42,10 @@ EFTS_ERROR_BODY = {
 
 def _efts_response(payload):
     """Minimal stand-in for the object get_with_retry returns."""
-    import orjson
+    import json
 
     class _Response:
-        content = orjson.dumps(payload)
+        content = json.dumps(payload).encode()
 
     return _Response()
 

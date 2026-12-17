@@ -56,7 +56,6 @@ dependencies = [
   "rich>=13.8.0",
   "humanize>=4.0.0",
   "stamina>=24.2.0",
-  "orjson>=3.11.6",
   "rank_bm25>=0.2.1",
   "rapidfuzz>=3.5.0",
   # anyascii (ISC) replaced unidecode (GPL) for transliterating names in search.

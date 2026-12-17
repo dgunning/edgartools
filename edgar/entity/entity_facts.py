@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 from typing import Union
 
 import httpx2
-import orjson as json
+import json
 import pandas as pd
 from rich.box import SIMPLE, SIMPLE_HEAVY
 from rich.columns import Columns

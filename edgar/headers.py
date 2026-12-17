@@ -1,8 +1,8 @@
+import json
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 import lxml.html
-import orjson as json
 import pandas as pd
 from lxml.etree import ParserError
 from pydantic import BaseModel
