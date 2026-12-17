@@ -13,8 +13,10 @@ from typing import List, Optional, Tuple
 import pandas as pd
 
 from edgar.exceptions import ValidationError
+from edgar.xbrl.segments.axes import AXIS_ALIASES, SUPPORTED_ALIASES, dim_column
 
-__all__ = ["REVENUE_FAMILY", "resolve_concept", "segment_role", "normalize_qname", "element_id"]
+__all__ = ["REVENUE_FAMILY", "resolve_concept", "segment_role", "normalize_qname", "element_id",
+           "suggest_views"]
 
 REVENUE_FAMILY = (
     "us-gaap:Revenues",
@@ -114,6 +116,39 @@ def resolve_concept(facts: pd.DataFrame, concept: str, segment_col: str, ndims: 
             f"Concept {name!r} is ambiguous or unknown; pass a QName such as 'us-gaap:{name}'.",
             parameter="concept", invalid_value=concept, suggestions=matches[:5] or ["Revenue"])
     return qname, None
+
+
+def suggest_views(xbrl, facts: pd.DataFrame, concept: str, failed_axis: str,
+                  call: Optional[str] = None) -> List[str]:
+    """What to try when `concept` cannot be broken down by `failed_axis`, for an error.
+
+    Names only views that `by=` answers for this filing. A filing tags facts on many axes a
+    breakdown does not cover, and can tag revenue on one that is covered without a
+    consolidated total to check it against (UNH by product); suggesting either would lead
+    straight to another error.
+
+    `call` names the method that takes `by=` when the failing call does not, so the
+    suggestion reads as code to run: ``call="Financials.breakdown"`` gives
+    "Financials.breakdown('Revenue', by='geography')".
+    """
+    if facts.empty:
+        return []
+    dims = [c for c in facts.columns if c.startswith("dim_")]
+    ndims = facts[dims].notna().sum(axis=1) if dims else pd.Series(0, index=facts.index)
+    found = []
+    for alias in SUPPORTED_ALIASES:
+        axis, column = AXIS_ALIASES[alias], dim_column(AXIS_ALIASES[alias])
+        if axis == failed_axis or column not in facts:
+            continue
+        qname, _ = resolve_concept(facts, concept, column, ndims, xbrl=xbrl, axis=axis)
+        rows = (facts.concept == qname) & facts.numeric_value.notna() & facts[column].notna()
+        if qname is not None and rows.any():
+            found.append(f"by={alias!r}")
+    if not found:
+        return []
+    if call:
+        return [f"{call}({concept!r}, {view})" for view in found]
+    return [f"{concept} facts exist for {' and '.join(found)}"]
 
 
 def _revenue_like_in_roles(xbrl, axis: Optional[str]) -> List[str]:
