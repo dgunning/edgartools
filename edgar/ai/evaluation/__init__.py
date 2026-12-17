@@ -75,6 +75,11 @@ from edgar.ai.evaluation.judge import (
     format_judge_report,
     parse_judge_response,
 )
+from edgar.ai.evaluation.judge_controls import (
+    JudgeControlReport,
+    build_judge_control_prompts,
+    check_judge_controls,
+)
 from edgar.ai.evaluation.cc_runner import ClaudeCodeRunner
 
 __all__ = [
@@ -119,6 +124,10 @@ __all__ = [
     "parse_judge_response",
     "build_judge_comparison",
     "format_judge_report",
+    # LLM Judge controls
+    "JudgeControlReport",
+    "build_judge_control_prompts",
+    "check_judge_controls",
     # Claude Code runner
     "ClaudeCodeRunner",
 ]

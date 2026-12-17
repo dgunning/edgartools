@@ -325,8 +325,8 @@ _BARE_DATE = re.compile(
 _FOOTNOTE_MARKER = re.compile(r'\s*\(\d{1,2}\)')
 
 # Headers that name a fiscal quarter or year without a date: "Q4 - 2024", "4Q24", "Q4 FY25",
-# "Fourth-Quarter - 2024", "Full Year - 2024", "Fiscal 2025 - Q2" (GH #2076). The whole header
-# must match, so "4Q23 - O/(U) %" or "Q4 - % Change" stays unparsed.
+# "Fourth-Quarter - 2024", "Full Year - 2024", "Fiscal 2025 - Q2" (GH #2076), "FY24" (GH #2082).
+# The whole header must match, so "4Q23 - O/(U) %" or "Q4 - % Change" stays unparsed.
 _ORDINAL_QUARTERS = {'first': 1, 'second': 2, 'third': 3, 'fourth': 4,
                      '1st': 1, '2nd': 2, '3rd': 3, '4th': 4}
 _FISCAL_LABELS = [
@@ -336,6 +336,7 @@ _FISCAL_LABELS = [
                r'(?:Fiscal\s+|FY\s*)?(?P<y>\d{4}|\d{2})$', re.IGNORECASE),
     re.compile(r'^Fiscal\s+(?P<y>\d{4})\s*-\s*Q(?P<q>[1-4])$', re.IGNORECASE),
     re.compile(r'^(?:Full[\s-]+Year|Fiscal\s+Year)\s*-?\s*(?P<y>\d{4})$', re.IGNORECASE),
+    re.compile(r'^FY\s*-?\s*(?P<y>\d{4}|\d{2})$', re.IGNORECASE),
 ]
 
 _MONTH_NUMBERS = {
@@ -438,6 +439,11 @@ def _parse_period_header(header: str) -> Dict[str, object]:
         word = (m.group('word') or '').lower()
         qy = (m.group('qy') or '').lower()
         n_str = m.group('n')
+        # A count of 0, or one too long to be a period, is not read ("0 Months Ended", or
+        # "200000 Weeks Ended", which would overflow the date arithmetic below)
+        count = n_str or m.group('weeks')
+        if count is not None and (len(count) > 6 or int(count) == 0):
+            return empty
         weeks = int(m.group('weeks')) if m.group('weeks') else None
         if word in _WORD_TO_MONTHS:
             duration_months = _WORD_TO_MONTHS[word]
@@ -452,17 +458,16 @@ def _parse_period_header(header: str) -> Dict[str, object]:
         else:
             duration_months = 3  # default
 
-        if weeks:
-            # A week count is exact: 12 weeks ended February 16, 2025 began November 25, 2024
-            period_start = period_end - timedelta(days=7 * weeks - 1)
-        else:
-            # Go back duration_months, day 1: 3 months ended June 30 → start April 1
-            start_month = month_num - duration_months + 1
-            start_year = year
-            while start_month <= 0:
-                start_month += 12
-                start_year -= 1
-            period_start = date(start_year, start_month, 1)
+        try:
+            if weeks:
+                # A week count is exact: 12 weeks ended February 16, 2025 began November 25, 2024
+                period_start = period_end - timedelta(days=7 * weeks - 1)
+            else:
+                # Go back duration_months, day 1: 3 months ended June 30 → start April 1
+                start_year, start_month = divmod(year * 12 + month_num - duration_months, 12)
+                period_start = date(start_year, start_month + 1, 1)
+        except (ValueError, OverflowError):
+            return empty  # a start before year 1
 
         fiscal_year = period_end.year
         fiscal_period = _duration_to_fiscal_period(duration_months, month_num)
@@ -2089,7 +2094,7 @@ def _extract_date_headers_from_rows(table_node) -> List[str]:
     return _find_date_header_rows(table_node)[0]
 
 
-def _find_date_header_rows(table_node) -> Tuple[List[str], List[int]]:
+def _find_date_header_rows(table_node, fiscal_rows: bool = True) -> Tuple[List[str], List[int]]:
     """
     Extract date column headers from early data rows.
 
@@ -2103,60 +2108,76 @@ def _find_date_header_rows(table_node) -> Tuple[List[str], List[int]]:
 
     Returns the headers and the indices of the rows they came from.
     """
-    # Month pattern for detecting partial dates (month + day, no year)
-    month_pattern = re.compile(
-        r'^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+',
-        re.IGNORECASE
-    )
-
     rows = table_node.rows[:10]  # Scan first 10 rows
+    # A row of fiscal labels with no date, used only when no row of dates is found (GH #2082)
+    fiscal = None
+    seen_figures = False  # a header row comes before the data: after a row of figures, none is taken
 
     for i, row in enumerate(rows):
-        cells = row.cells
-        non_empty = [c.content.strip() for c in cells if c.content.strip()]
-
+        non_empty = [c.content.strip() for c in row.cells if c.content.strip()]
         if not non_empty:
             continue
 
-        # Check if this row contains dates but no numeric values
-        dates_found = []
-        partial_dates = []
-        has_numeric = False
-
-        for content in non_empty:
-            # Skip scale descriptions
-            if _is_scale_caption(content):
-                continue
-
-            # Check for complete date pattern (contains year)
-            if _YEAR_PATTERN.search(content):
-                dates_found.append(content)
-            # Check for partial date pattern (month + day, no year)
-            elif month_pattern.match(content):
-                partial_dates.append(content)
-            # Check for numeric values (actual data, not headers)
-            elif _is_numeric_or_currency(content) and content not in ('$', '—', '-', '–'):
-                has_numeric = True
-                break
+        dates_found, partial_dates, has_numeric = _scan_date_row(non_empty)
 
         # If we found complete dates without numeric data, use them
         if dates_found and not has_numeric:
             return dates_found, [i]
 
+        # A row of fiscal labels with no date is a header row like a row of dates (GH #2082):
+        # Coca-Cola's "1Q24 | 2Q24 | 3Q24 | 4Q24 | FY24" and NVIDIA's "Q4 FY25 | Q3 FY25 |
+        # Q4 FY24 | Q/Q | Y/Y" below a row the HTML parser did not take as a header. A row of
+        # dates further down still wins: it says more than the fiscal labels do.
+        if not (dates_found or partial_dates or has_numeric):
+            if fiscal_rows and fiscal is None and not seen_figures:
+                fiscal_headers = _fiscal_label_headers(non_empty)
+                if fiscal_headers:
+                    fiscal = (fiscal_headers, [i])
+            continue
+        seen_figures = seen_figures or has_numeric
+
         # If we found partial dates, check if next row has years to combine
         if partial_dates and not has_numeric and i + 1 < len(rows):
-            next_row = rows[i + 1]
-            next_non_empty = [c.content.strip() for c in next_row.cells if c.content.strip()]
-
-            # Check if next row contains only years (4-digit numbers starting with 19 or 20)
-            years = [c for c in next_non_empty if re.match(r'^(19|20)\d{2}$', c)]
-
-            if years and len(years) == len(partial_dates):
-                # Combine partial dates with years
-                combined = [f"{date} {year}" for date, year in zip(partial_dates, years)]
+            combined = _combine_split_dates(partial_dates, rows[i + 1])
+            if combined:
                 return combined, [i, i + 1]
 
-    return [], []
+    return fiscal or ([], [])
+
+
+# A cell that starts with a month and day but has no year: "October 26,"
+_PARTIAL_DATE = re.compile(
+    r'^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+',
+    re.IGNORECASE
+)
+
+
+def _scan_date_row(texts: List[str]) -> Tuple[List[str], List[str], bool]:
+    """A row's cells with a year, its month-and-day cells without one, and whether it holds
+    a figure (actual data, not a header). Scale captions are skipped."""
+    dates_found = []
+    partial_dates = []
+    for content in texts:
+        if _is_scale_caption(content):
+            continue
+        if _YEAR_PATTERN.search(content):
+            dates_found.append(content)
+        elif _PARTIAL_DATE.match(content):
+            partial_dates.append(content)
+        elif _is_numeric_or_currency(content) and content not in ('$', '—', '-', '–'):
+            return dates_found, partial_dates, True
+    return dates_found, partial_dates, False
+
+
+def _combine_split_dates(partial_dates: List[str], next_row) -> List[str]:
+    """Month-and-day cells joined with the years in the next row (Nvidia's "October 26," over
+    "2025"), or [] when that row's years do not pair up with them one for one."""
+    next_non_empty = [c.content.strip() for c in next_row.cells if c.content.strip()]
+    # 4-digit numbers starting with 19 or 20
+    years = [c for c in next_non_empty if re.match(r'^(19|20)\d{2}$', c)]
+    if years and len(years) == len(partial_dates):
+        return [f"{date} {year}" for date, year in zip(partial_dates, years, strict=True)]
+    return []
 
 
 # A scale caption such as "In millions, except per share amounts", "(IN THOUSANDS, ...)" or
@@ -2212,7 +2233,8 @@ def _align_by_position(header_rows, value_rows, label_end: int):
     Returns (column labels, rows of joined cell text), or None when the value cells do not
     line up with the headers; the caller then keeps the left-to-right layout.
     """
-    cells, leaves = _leaf_header_cells(header_rows, label_end)
+    occupied = frozenset(s for row in value_rows for (s, _e, text) in row if text)
+    cells, leaves = _leaf_header_cells(header_rows, label_end, occupied)
     if not leaves:
         return None
 
@@ -2232,12 +2254,29 @@ def _align_by_position(header_rows, value_rows, label_end: int):
     return labels, [[_joined_value(row.get(k)) for k in keep] for row in rows]
 
 
-def _leaf_header_cells(header_rows, label_end: int):
+def _leaf_header_cells(header_rows, label_end: int, occupied: frozenset = frozenset()):
     """Non-empty, non-caption header cells as (row, start, end, text), and the leaves among them:
-    cells with no header cell below them, starting after the row-label column, sorted by start."""
+    cells with no header cell below them, starting after the row-label column, sorted by start.
+
+    A dated phrase followed in its own row by bare years ("Quarters Ended December 31, | 2024 |
+    2023", McDonald's) names their period: each year becomes "Quarters Ended December 31, - 2024"
+    and the phrase is not a column of its own, unless a value cell starts under it (``occupied``
+    holds the grid columns where one does). A dash that is the only cell under a year in the
+    next row ("—" in a section row read as a header row) labels nothing (GH #2082)."""
     placed = _place_header_cells(header_rows)
-    cells = [(r, s, e, text) for r, row in enumerate(placed) for (s, e, text) in row
-             if text and not _is_scale_caption(text)]
+    cells = []
+
+    def covered(start: int) -> bool:
+        # A year under header cells of the rows above that name a period is labelled by them
+        # (stacked headers), "For the Six Months Ended" over "Jun. 30," included. A banner such
+        # as "(Unaudited)" over the whole table is not, nor is one naming two periods ("Three
+        # and Twelve Months Ended"): it cannot say which one the column is.
+        above = [c[3] for c in cells if c[1] <= start < c[2]]
+        return _stack_names_period(above) and not _names_two_spans(' '.join(above))
+
+    for r, row in enumerate(placed):
+        cells.extend((r, s, e, text) for (s, e, text) in _with_dated_phrases(row, occupied, covered))
+    cells = [c for c in cells if not _is_dash_under_year(c, cells)]
     leaves = [c for c in cells
               if c[1] >= label_end
               and not any(o[0] > c[0] and o[1] < c[2] and o[2] > c[1] for o in cells)]
@@ -2309,14 +2348,194 @@ _SPAN_PHRASE = re.compile(
 )
 
 
-def _is_span_row(cells) -> bool:
-    """A header row of period-length cells ("Three Months Ended"), with change columns beside them."""
+# A header cell that names a period's end but not its year: "Quarters Ended December 31,",
+# "Years ended December 31,", "For the Three Months Ended November 30," or, over a balance
+# sheet, "December 31,". The year is in the column beside or below it (GH #2082).
+_DATED_PHRASE = re.compile(
+    r'^(?:for\s+the\s+)?'
+    r'(?:(?:(?:three|six|nine|twelve|thirteen|\d{1,3})\s+(?:months|weeks)|quarters?|(?:fiscal\s+)?years?)'
+    r'\s+ended\s+)?'
+    r'(?:January|February|March|April|May|June|July|August|September|October|November|December)'
+    r'\s+\d{1,2}\s*,?\s*:?$',
+    re.IGNORECASE,
+)
+_BARE_YEAR = re.compile(r'^(?:19|20)\d{2}$')
+
+
+def _dated_phrase(text: str) -> Optional[str]:
+    """The header text of a cell that names a period's end but not its year, else None."""
+    text = re.sub(r'\s+', ' ', _FOOTNOTE_MARKER.sub('', text)).strip().rstrip(':').strip()
+    if not _DATED_PHRASE.match(text):
+        return None
+    # Read through the header parser with a leap year, so "February 30," is rejected, and
+    # "0 Months Ended" too: it has no period. The count has at most three digits.
+    try:
+        period_end = _parse_period_header(f'{text} - 2024')['period_end']
+    except (ValueError, OverflowError):
+        return None
+    return text if period_end is not None else None
+
+
+_MONTH_DAY = re.compile(
+    r'^(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d',
+    re.IGNORECASE,
+)
+
+
+# A month and day anywhere in a cell, the month written out or cut short: "Jun. 30,",
+# "As of December 31,", "Sept. 30, 2024"
+_ANY_MONTH_DAY = re.compile(
+    r'\b(?:January|February|March|April|May|June|July|August|September|October|November|December'
+    r'|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.?\s+\d{1,2}\b', re.IGNORECASE)
+
+
+def _names_period(text: str) -> bool:
+    """Whether a header cell names a period: a span ("Three Months Ended"), a year, a month and
+    day ("Jun. 30,", "As of December 31,"), or any cell the header parser reads as a period,
+    alone or with a year after it ("Three Months Ended Jun. 30,", "Q4", "Full Year"). A banner
+    ("(Unaudited)", "GAAP", "2024 Outlook") does not (GH #2082)."""
+    text = re.sub(r'\s+', ' ', _FOOTNOTE_MARKER.sub('', text)).strip()
+    if _SPAN_PHRASE.match(text) or _is_bare_year(text) or _ANY_MONTH_DAY.search(text):
+        return True
+    for header in (text, f'{text} - 2024'):
+        try:
+            period = _parse_period_header(header)
+        except (ValueError, OverflowError):
+            continue
+        if period['period_end'] or period['fiscal_period'] or period['duration_months']:
+            return True
+    return False
+
+
+def _stack_names_period(texts: List[str]) -> bool:
+    """Whether any run of the stacked header cells over a column, joined top to bottom, names
+    a period: "For the Six Months Ended" over "Jun. 30," does as a pair."""
+    return any(_names_period(' - '.join(texts[i:j]))
+               for i in range(len(texts)) for j in range(i + 1, len(texts) + 1))
+
+
+# The length of a period: "Three", "Twelve", "13", "Quarter", "Year", "Fiscal Year"
+_SPAN_WORD = re.compile(
+    r'\b(?:three|six|nine|twelve|thirteen|fifty-two|fifty-three|\d{1,3}|quarters?|years?)\b'
+    r'(?=[^.;]*\bended\b)', re.IGNORECASE)
+
+
+def _names_two_spans(text: str) -> bool:
+    """Whether header text names more than one period length before an "ended": "Three and
+    Twelve Months Ended", "Quarter and Year Ended" (GH #2082)."""
+    words = {w.lower().rstrip('s') for w in _SPAN_WORD.findall(text)}
+    return len(words) > 1
+
+
+def _is_bare_year(text: str) -> bool:
+    """A year on its own, such as "2024", or "2024(1)" with a footnote marker."""
+    return bool(_BARE_YEAR.match(_FOOTNOTE_MARKER.sub('', text).strip()))
+
+
+def _with_dated_phrases(row, occupied: frozenset = frozenset(), covered=lambda start: False):
+    """A header row's non-empty, non-caption cells as (start, end, text), with each run of bare
+    years that directly follows a dated phrase labelled with it: "Quarters Ended December 31, |
+    2024 | 2023" gives "Quarters Ended December 31, - 2024" and "... - 2023". Any other cell
+    ends the run. A phrase with no year after it in its row stays a cell of its own, so it
+    still heads the columns below it, and so does a phrase with a value cell under it (a grid
+    column in ``occupied``, even a "-" placeholder): that one is a column, not the years' period.
+    A year under header cells of earlier rows that name a period (``covered(start)``) is left
+    to them, as they already name its period ("Three Months Ended June 30," over "December 31, | 2024")."""
+    out = []
+    pending = None  # the dated phrase cell (start, end, text) the bare years after it take
+    phrase = None  # its text, cleaned
+    used = False
+    for (s, e, text) in row:
+        if not text or _is_scale_caption(text):
+            continue
+        if pending and _is_bare_year(text) and not covered(s):
+            out.append((s, e, f'{phrase} - {text}'))
+            used = True
+            continue
+        if pending and not used:
+            out.append(pending)
+        pending, phrase, used = None, None, False
+        dated = _period_phrase(text, s, e, occupied)
+        if dated:
+            pending, phrase = (s, e, text), dated
+        else:
+            out.append((s, e, text))
+    if pending and not used:
+        out.append(pending)
+    return out
+
+
+def _is_dash(text: str) -> bool:
+    return bool(text) and all(ch in '—–-' for ch in text.strip())
+
+
+def _value_columns(rows) -> frozenset:
+    """Grid columns where a value cell starts in the given rows: any non-empty cell after the
+    row's label, a "-" or "N/A" placeholder included. The label is found as
+    _extract_clean_dataframe finds it, the first cell that is not a number or currency mark."""
+    starts = set()
+    for row in rows:
+        col = 0
+        label_seen = False
+        for cell in row.cells:
+            content = cell.content.strip()
+            start, col = col, col + max(cell.colspan or 1, 1)
+            if not content:
+                continue
+            if not label_seen and not _is_numeric_or_currency(content):
+                label_seen = True
+                continue
+            starts.add(start)
+    return frozenset(starts)
+
+
+# A comparison column beside fiscal labels: "Q/Q", "Y/Y", "QoQ", "% Change" (GH #2082). Narrower
+# than _is_change_column, which a row label such as "Next rate change" also matches.
+_COMPARISON_HEADING = re.compile(r'^(?:[QY]\s*/\s*[QY]|QoQ|YoY|%.*)$', re.IGNORECASE)
+
+
+def _is_fiscal_label(text: str) -> bool:
+    return _parse_fiscal_label(re.sub(r'\s+', ' ', _FOOTNOTE_MARKER.sub('', text)).strip()) is not None
+
+
+def _fiscal_label_headers(texts: List[str]) -> List[str]:
+    """The column headers of a row of fiscal labels with no date ("1Q24 | 2Q24 | FY24",
+    "Q4 FY25 | Q3 FY25 | Q/Q | Y/Y"), else []. At least two cells are fiscal labels and the
+    others are comparison columns. A row with a label of its own ("Maturity | FY27 | FY29")
+    is a data row (GH #2082)."""
+    headers = [t for t in texts if not _is_scale_caption(t)]
+    if sum(_is_fiscal_label(t) for t in headers) < 2:
+        return []
+    if not all(_is_fiscal_label(t) or _COMPARISON_HEADING.match(t) for t in headers):
+        return []
+    return headers
+
+
+def _is_dash_under_year(cell, cells) -> bool:
+    """A dash that is the only cell under a year in the row below it: McDonald's balance sheet
+    reads its "Current assets | — | —" section row as a header row (GH #2082). With other cells
+    beside it under the year ("- | Adjusted"), the dash is a column of its own and stays."""
+    r, s, _, text = cell
+    if not _is_dash(text):
+        return False
+    for (r2, s2, e2, t2) in cells:
+        if r2 == r - 1 and s2 <= s < e2 and _YEAR_PATTERN.search(t2):
+            # Removing it must leave the year a leaf over the same columns: it is alone under it
+            return sum(1 for c in cells if c[0] == r and c[1] < e2 and c[2] > s2) == 1
+    return False
+
+
+def _is_span_row(cells, dated: bool = False) -> bool:
+    """A header row of period-length cells ("Three Months Ended"), with change columns beside them.
+    With ``dated`` (the date row below holds bare years) a phrase that names the end as well,
+    "Quarters Ended December 31,", counts too (GH #2082). Over full dates it would turn
+    "June 30, 2024" into an unreadable "December 31, - June 30, 2024"."""
     texts = [re.sub(r'\s+', ' ', c.content).strip() for c in cells if c.content.strip()]
-    spans = [t for t in texts if _SPAN_PHRASE.match(t)]
+    spans = [t for t in texts if _SPAN_PHRASE.match(t) or (dated and _dated_phrase(t))]
     return bool(spans) and all(t in spans or _is_change_column(t) for t in texts)
 
 
-def _span_rows_above(table_node, date_header_rows: List[int]) -> List[int]:
+def _span_rows_above(table_node, date_header_rows: List[int], dated: bool = False) -> List[int]:
     """Indices of the span rows directly above the first date row found among the data rows."""
     if not date_header_rows:
         return []
@@ -2325,13 +2544,13 @@ def _span_rows_above(table_node, date_header_rows: List[int]) -> List[int]:
         cells = table_node.rows[i].cells
         if not any(c.content.strip() for c in cells):
             continue
-        if not _is_span_row(cells):
+        if not _is_span_row(cells, dated):
             break
         found.append(i)
     return sorted(found)
 
 
-def _extract_clean_dataframe(table_node) -> pd.DataFrame:
+def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFrame:
     """
     Extract a clean DataFrame from a TableNode using Cell metadata.
 
@@ -2340,6 +2559,8 @@ def _extract_clean_dataframe(table_node) -> pd.DataFrame:
     - Merging $ symbols with adjacent numbers
     - Building proper column headers from multi-row headers
     - Detecting date headers from early data rows (no <thead>)
+
+    ``fiscal_rows=False`` does not look for a row of fiscal labels among the data rows.
     """
     header_cols = _extract_header_columns(table_node)
 
@@ -2347,9 +2568,11 @@ def _extract_clean_dataframe(table_node) -> pd.DataFrame:
     date_headers_from_rows = []
     date_header_rows = []
     span_header_rows = []
+    bare_years = False  # the date row holds years alone, so a dated phrase above it names them (GH #2082)
     if not header_cols:
-        date_headers_from_rows, date_header_rows = _find_date_header_rows(table_node)
-        span_header_rows = _span_rows_above(table_node, date_header_rows)
+        date_headers_from_rows, date_header_rows = _find_date_header_rows(table_node, fiscal_rows)
+        bare_years = bool(date_headers_from_rows) and all(_is_bare_year(h) for h in date_headers_from_rows)
+        span_header_rows = _span_rows_above(table_node, date_header_rows, dated=bare_years)
 
     row_labels = []
     row_data = []
@@ -2358,8 +2581,10 @@ def _extract_clean_dataframe(table_node) -> pd.DataFrame:
     label_ends = []  # Grid column where each data row's label cell ends
     current_parent_context = ''  # Tracks the most recent label-only row
 
-    # Track if we should skip date-header rows from data
-    skip_date_rows = bool(date_headers_from_rows)
+    # Skip later rows that hold only dates, once the header was read from such a row. A header
+    # of fiscal labels ("1Q24 | 2Q24 | FY24") holds no date or year, so a data row whose
+    # values look like years (a target or maturity row) stays (GH #2082).
+    skip_date_rows = any(_YEAR_PATTERN.search(h) or _MONTH_DAY.match(h) for h in date_headers_from_rows)
 
     for row_idx, row in enumerate(table_node.rows):
         cells = row.cells
@@ -2438,7 +2663,7 @@ def _extract_clean_dataframe(table_node) -> pd.DataFrame:
     # period, so it stays part of the column label (GH #2076).
     header_rows = table_node.headers or [table_node.rows[i].cells for i in date_header_rows]
     if date_header_rows:
-        spans = [row for row in table_node.headers if _is_span_row(row)]
+        spans = [row for row in table_node.headers if _is_span_row(row, dated=bare_years)]
         header_rows = spans + [table_node.rows[i].cells for i in span_header_rows + date_header_rows]
     if header_rows:
         label_end = max(set(label_ends), key=label_ends.count)
@@ -2447,6 +2672,13 @@ def _extract_clean_dataframe(table_node) -> pd.DataFrame:
         columns, padded_data = aligned
         df = pd.DataFrame(padded_data, columns=columns)
         return _finish_dataframe(df, row_labels, row_parent_contexts)
+
+    # A row of fiscal labels (they carry no four-digit year) is a header only when its labels
+    # line up with the values under them. The left-to-right fallback below would zip "FY24 |
+    # FY25" spanning "Low | High | Low | High" onto the first two values, so such a table is
+    # read with no fiscal-label header, as before (GH #2082).
+    if date_headers_from_rows and not any(_YEAR_PATTERN.search(h) for h in date_headers_from_rows):
+        return _extract_clean_dataframe(table_node, fiscal_rows=False)
 
     num_cols = len(header_cols) if header_cols else max(len(r) for r in row_data)
 
@@ -2513,14 +2745,7 @@ def _extract_header_columns(table_node) -> List[_CleanColumn]:
 
     # For single header row, extract date columns directly
     if len(table_node.headers) == 1:
-        for cell in table_node.headers[0]:
-            content = cell.content.strip()
-            # Skip scale/unit descriptions and empty cells
-            if content and not content.startswith("(In ") and not content.startswith("(Dollars"):
-                # Check if it looks like a date (contains year pattern)
-                if _YEAR_PATTERN.search(content):
-                    columns.append(_CleanColumn(header=content))
-        return columns
+        return _single_row_date_columns(table_node)
 
     # For multi-row headers, use parent/child logic
     parent_headers = {}
@@ -2542,6 +2767,38 @@ def _extract_header_columns(table_node) -> List[_CleanColumn]:
             col_pos += cell.colspan
 
     return columns
+
+
+def _single_row_date_columns(table_node) -> List[_CleanColumn]:
+    """The date columns of a table with one header row: the cells with a year in them.
+
+    "Quarters Ended December 31," names the period of the bare years after it, unless a value
+    cell sits under it and it is a column itself (GH #2082).
+    """
+    columns = []
+    occupied = _value_columns(table_node.rows)
+    phrase = None
+    col = 0
+    for cell in table_node.headers[0]:
+        start, col = col, col + max(cell.colspan or 1, 1)
+        content = cell.content.strip()
+        # Skip scale/unit descriptions and empty cells
+        if not content or content.startswith("(In ") or content.startswith("(Dollars"):
+            continue
+        if not _YEAR_PATTERN.search(content):
+            phrase = _period_phrase(content, start, col, occupied)
+            continue
+        labelled = bool(phrase) and _is_bare_year(content)
+        columns.append(_CleanColumn(header=f'{phrase} - {content}' if labelled else content))
+        phrase = phrase if labelled else None
+    return columns
+
+
+def _period_phrase(text: str, start: int, end: int, occupied) -> Optional[str]:
+    """The dated phrase in a header cell over grid columns start..end, unless a value cell
+    starts under it (then the cell is a column of its own), else None."""
+    phrase = _dated_phrase(text)
+    return phrase if phrase and not any(start <= v < end for v in occupied) else None
 
 
 def _is_numeric_or_currency(s: str) -> bool:

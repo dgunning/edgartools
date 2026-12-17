@@ -1263,7 +1263,14 @@ def _dash_led_fields(rest: str, instruments: list[str]) -> Optional[tuple[str, s
         # PFLT: "Common Equity/Warrants - 15.1% Magnolia Topco LP - Class B"
         return (parts[0], heading_type) if heading_type else None
     # "Revolving Credit Facility (1M USD TERM SOFR+6.25%), 10.06% Cash, ..."
-    return parts[0], heading_type or re.split(r'\s*[(,]', parts[2])[0]
+    investment_type = heading_type or re.split(r'\s*[(,]', parts[2])[0]
+    if not investment_type:
+        # No issuer: "Custom Millwork Software - First Lien Term Loan - (3M USD TERM SOFR+7.29%), ..."
+        # puts the instrument second and only its rate third.
+        instrument_matches = _known_investment_type_matches(parts[1])
+        investment_type = (min(instrument_matches, key=lambda m: m.start()).group().strip()
+                           if instrument_matches else 'Unclassified')
+    return parts[0], investment_type
 
 
 def _percent_headed_fields(
