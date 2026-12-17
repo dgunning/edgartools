@@ -62,7 +62,8 @@ GROUND_TRUTH = {
     ("unp",  "10-K"): {"1": 27521, "1A": 32791, "7": 57241, "8": 97003},
     ("aapl", "10-Q"): {"1": 25807, "2": 20053},
     ("nvda", "10-Q"): {"1": 53892, "2": 32956},
-    ("ko",   "10-Q"): {"1": 103213, "2": 77610},
+    # KO 10-Q Item 1 103,213 -> 103,212 for GH #1485, as in test_xhmd_size_bands_by_part.
+    ("ko",   "10-Q"): {"1": 103212, "2": 77610},
 }
 
 # Filings whose detected sections size-anomalously today (oversize >300k, or an

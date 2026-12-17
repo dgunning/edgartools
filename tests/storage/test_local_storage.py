@@ -41,23 +41,31 @@ def test_get_html_from_local_storage(monkeypatch):
     assert header.accession_number == '0001275187-25-000005'
     assert header
 
+def _tar_feed_files(data):
+    # Since 2026-12-11 SEC lists a .zip beside every daily .nc.tar.gz, 2024 included;
+    # the download paths keep only the .nc.tar.gz files, so count those.
+    return data[data.Name.str.endswith('.nc.tar.gz')].reset_index(drop=True)
+
+
 def test_list_bulk_filing_files():
     data = list_filing_feed_files("https://www.sec.gov/Archives/edgar/Feed/2024/QTR1/")
-    assert len(data) == 62
-    assert data.iloc[0].File == 'https://www.sec.gov/Archives/edgar/Feed/2024/QTR1/20240102.nc.tar.gz'
-    assert data.iloc[0].Name == '20240102.nc.tar.gz'
+    tar = _tar_feed_files(data)
+    assert len(tar) == 62
+    assert set(data.Name) - set(tar.Name) == {name.replace('.nc.tar.gz', '.zip') for name in tar.Name}
+    assert tar.iloc[0].File == 'https://www.sec.gov/Archives/edgar/Feed/2024/QTR1/20240102.nc.tar.gz'
+    assert tar.iloc[0].Name == '20240102.nc.tar.gz'
 
-    assert data.iloc[1].File == 'https://www.sec.gov/Archives/edgar/Feed/2024/QTR1/20240103.nc.tar.gz'
-    assert data.iloc[1].Name == '20240103.nc.tar.gz'
+    assert tar.iloc[1].File == 'https://www.sec.gov/Archives/edgar/Feed/2024/QTR1/20240103.nc.tar.gz'
+    assert tar.iloc[1].Name == '20240103.nc.tar.gz'
 
-    assert data.iloc[2].File == 'https://www.sec.gov/Archives/edgar/Feed/2024/QTR1/20240104.nc.tar.gz'
-    assert data.iloc[2].Name == '20240104.nc.tar.gz'
+    assert tar.iloc[2].File == 'https://www.sec.gov/Archives/edgar/Feed/2024/QTR1/20240104.nc.tar.gz'
+    assert tar.iloc[2].Name == '20240104.nc.tar.gz'
 
 def test_list_feed_files_for_quarter():
     data = list_filing_feed_files_for_quarter(2024, 1)
-    print(data.File.tolist())
-    assert data.iloc[0].File == 'https://www.sec.gov/Archives/edgar/Feed/2024/QTR1/20240102.nc.tar.gz'
-    assert len(data) == 62
+    tar = _tar_feed_files(data)
+    assert tar.iloc[0].File == 'https://www.sec.gov/Archives/edgar/Feed/2024/QTR1/20240102.nc.tar.gz'
+    assert len(tar) == 62
 
 
 def test_list_bulk_filing_not_found():
