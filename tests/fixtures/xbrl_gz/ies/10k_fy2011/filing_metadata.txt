@@ -1,0 +1,6 @@
+ticker=IESC
+accession=0001193125-11-346104
+form=10-K
+filing_date=2011-12-20
+cik=1048268
+company=INTEGRATED ELECTRICAL SERVICES INC
