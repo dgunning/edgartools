@@ -3,7 +3,7 @@ The MCP server's Streamable HTTP transport and the dependency floors a security 
 
 mcp-marketplace.io scored 5.61.0 at 4.2/10. Its 13 dependency findings were the floors in
 pyproject.toml, not what installs: pip-audit finds nothing in a fresh `edgartools[ai]`
-resolve, but pyarrow 17.0.0, lxml 4.4, orjson 3.6.0, pydantic 2.0.0, jinja2 3.1.0 and
+resolve, but pyarrow 17.0.0, lxml 4.4, pydantic 2.0.0, jinja2 3.1.0 and
 tqdm 4.62.0 all carry advisories, as do the [ai] extra's starlette 0.36.0 and mcp 1.12.3.
 
 The HTTP transport defaulted to 0.0.0.0 with no Host/Origin check, so any machine on the
@@ -79,7 +79,6 @@ def test_network_bound_server_accepts_any_host_and_says_it_is_unauthenticated(ht
 PATCHED_FLOORS = {
     "pyarrow": "23.0.1",
     "lxml": "6.1.0",
-    "orjson": "3.11.6",
     "pydantic": "2.4.0",
     "jinja2": "3.1.6",
     "tqdm": "4.66.3",

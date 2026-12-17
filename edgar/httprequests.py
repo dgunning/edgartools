@@ -2,6 +2,7 @@ import asyncio
 import errno
 import gzip
 import inspect
+import json
 import logging
 import os
 import posixpath
@@ -21,7 +22,6 @@ from pathlib import Path
 from typing import Iterator, Optional, Union, cast
 
 import httpcore2
-import orjson as json
 from httpx2 import URL, AsyncClient, ConnectError, HTTPError, ReadTimeout, RequestError, Response, Timeout, TimeoutException
 from stamina import retry
 from tqdm import tqdm

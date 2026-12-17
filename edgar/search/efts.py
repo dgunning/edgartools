@@ -451,14 +451,14 @@ class EFTSSearch:
 def _fetch_page(params: dict, offset: int = 0, limit: int = 100):
     """Fetch a single page from EFTS. Returns (results, total, aggregations)."""
     from edgar.httprequests import get_with_retry
-    import orjson
+    import json
 
     request_params = dict(params)
     if offset > 0:
         request_params["from"] = offset
 
     response = get_with_retry(EFTS_BASE_URL, params=request_params)
-    data = _efts_payload(orjson.loads(response.content), request_params)
+    data = _efts_payload(json.loads(response.content), request_params)
 
     hits = data["hits"]
     total = hits.get("total", {}).get("value", 0)
@@ -789,7 +789,7 @@ def resolve_accession(accession_number: str) -> Optional[dict]:
     ``related_entities``. EDGAR serves the documents under every filer's CIK, so
     any of them fetches; the order can differ from the quarterly index's.
     """
-    import orjson
+    import json
 
     from edgar.httprequests import TRANSPORT_ERRORS, get_with_retry
 
@@ -798,7 +798,7 @@ def resolve_accession(accession_number: str) -> Optional[dict]:
     try:
         params = {"q": f'"{accession_number}"'}
         response = get_with_retry(EFTS_BASE_URL, params=params)
-        hits = _efts_payload(orjson.loads(response.content), params)["hits"].get("hits", [])
+        hits = _efts_payload(json.loads(response.content), params)["hits"].get("hits", [])
     except TRANSPORT_ERRORS:
         # Let the caller see the outage (bead edgartools-07lk.10, closing the
         # tg7y follow-up). The `return None` below means "EFTS has no filing at
