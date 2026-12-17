@@ -88,7 +88,7 @@ def resolve_axis(by) -> Tuple[str, str]:
             "by='segment' or by='geography'.",
             parameter="by", invalid_value=by, suggestions=["by='segment'", "by='geography'"])
     if not isinstance(by, str) or not by.strip():
-        raise ValidationError(f"by= must be an axis alias: {_CHOICES}.",
+        raise ValidationError(f"by must be an axis alias: {_CHOICES}.",
                               parameter="by", invalid_value=by, suggestions=["by='segment'"])
     name = by.strip()
     alias: Optional[str] = None

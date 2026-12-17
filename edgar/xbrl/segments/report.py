@@ -44,7 +44,7 @@ def segments(xbrl, *, filing: Optional[str] = None) -> "SegmentReport":
     views = _views(frame, revenue)
     if frame.empty or seg_col not in frame or not frame[seg_col].notna().any():
         raise SegmentDataNotFoundError(filing=filing_name, views=views,
-                                       suggestions=suggest_views(xbrl, frame, "Revenue", SEGMENT_AXIS),
+                                       suggestions=suggest_views(xbrl, frame, "Revenue", SEGMENT_AXIS, call="Financials.breakdown"),
                                        reason=f"no fact is tagged on the segment axis ({SEGMENT_AXIS})")
     labels = _Labels(xbrl, frame)
     measures = profit_measures(xbrl, frame, seg_col, SEGMENT_AXIS, labels.concept)
@@ -52,7 +52,7 @@ def segments(xbrl, *, filing: Optional[str] = None) -> "SegmentReport":
         tagged = sorted(set(frame.loc[frame[seg_col].notna(), "concept"]))
         raise SegmentDataNotFoundError(
             filing=filing_name, views=views,
-            suggestions=suggest_views(xbrl, frame, "Revenue", SEGMENT_AXIS),
+            suggestions=suggest_views(xbrl, frame, "Revenue", SEGMENT_AXIS, call="Financials.breakdown"),
             reason=f"no revenue or profit measure is tagged on the segment axis ({SEGMENT_AXIS}); "
                    f"it carries only {', '.join(tagged[:5])}{' ...' if len(tagged) > 5 else ''}")
     return SegmentReport(xbrl, filing_name, measures, views=views, has_assets=_on_axis(frame, ASSETS, seg_col))

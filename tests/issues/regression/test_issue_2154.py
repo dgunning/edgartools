@@ -72,3 +72,24 @@ def test_unknown_axis_names_what_is_accepted(acn):
 
 def test_views_name_the_industry_axis(acn):
     assert "industry" in acn.segments().views
+
+
+def test_segments_suggestions_name_the_call_that_takes_by(acn):
+    """`segments()` takes no `by=`, so its errors suggest the `breakdown` call to run."""
+    from edgar.xbrl.segments.axes import SEGMENT_AXIS
+    from edgar.xbrl.segments.discovery import suggest_views
+
+    xbrl = acn.xb
+    frame = xbrl.facts.query().with_dimensions().to_dataframe()
+    suggestions = suggest_views(xbrl, frame, "Revenue", SEGMENT_AXIS, call="Financials.breakdown")
+    assert suggestions == ["Financials.breakdown('Revenue', by='product')",
+                           "Financials.breakdown('Revenue', by='industry')"]
+    for suggestion in suggestions:
+        by = re.search(r"by='(\w+)'", suggestion).group(1)
+        assert acn.breakdown("Revenue", by=by).total("FY2026") == 74_183_445_000
+
+
+def test_empty_by_names_the_choices_once(acn):
+    with pytest.raises(ValidationError) as err:
+        acn.breakdown("Revenue", by="")
+    assert err.value.args[0] == "by must be an axis alias: by='segment', 'geography', 'product' or 'industry'."

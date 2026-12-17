@@ -118,13 +118,18 @@ def resolve_concept(facts: pd.DataFrame, concept: str, segment_col: str, ndims: 
     return qname, None
 
 
-def suggest_views(xbrl, facts: pd.DataFrame, concept: str, failed_axis: str) -> List[str]:
+def suggest_views(xbrl, facts: pd.DataFrame, concept: str, failed_axis: str,
+                  call: Optional[str] = None) -> List[str]:
     """What to try when `concept` cannot be broken down by `failed_axis`, for an error.
 
     Names only views that `by=` answers for this filing. A filing tags facts on many axes a
     breakdown does not cover, and can tag revenue on one that is covered without a
     consolidated total to check it against (UNH by product); suggesting either would lead
     straight to another error.
+
+    `call` names the method that takes `by=` when the failing call does not, so the
+    suggestion reads as code to run: ``call="Financials.breakdown"`` gives
+    "Financials.breakdown('Revenue', by='geography')".
     """
     if facts.empty:
         return []
@@ -139,7 +144,11 @@ def suggest_views(xbrl, facts: pd.DataFrame, concept: str, failed_axis: str) -> 
         rows = (facts.concept == qname) & facts.numeric_value.notna() & facts[column].notna()
         if qname is not None and rows.any():
             found.append(f"by={alias!r}")
-    return [f"{concept} facts exist for {' and '.join(found)}"] if found else []
+    if not found:
+        return []
+    if call:
+        return [f"{call}({concept!r}, {view})" for view in found]
+    return [f"{concept} facts exist for {' and '.join(found)}"]
 
 
 def _revenue_like_in_roles(xbrl, axis: Optional[str]) -> List[str]:
