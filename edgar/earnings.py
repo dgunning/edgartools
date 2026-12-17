@@ -2269,8 +2269,10 @@ def _leaf_header_cells(header_rows, label_end: int, occupied: frozenset = frozen
     def covered(start: int) -> bool:
         # A year under header cells of the rows above that name a period is labelled by them
         # (stacked headers), "For the Six Months Ended" over "Jun. 30," included. A banner such
-        # as "(Unaudited)" over the whole table is not.
-        return _stack_names_period([c[3] for c in cells if c[1] <= start < c[2]])
+        # as "(Unaudited)" over the whole table is not, nor is one naming two periods ("Three
+        # and Twelve Months Ended"): it cannot say which one the column is.
+        above = [c[3] for c in cells if c[1] <= start < c[2]]
+        return _stack_names_period(above) and not _names_two_spans(' '.join(above))
 
     for r, row in enumerate(placed):
         cells.extend((r, s, e, text) for (s, e, text) in _with_dated_phrases(row, occupied, covered))
@@ -2410,6 +2412,19 @@ def _stack_names_period(texts: List[str]) -> bool:
     a period: "For the Six Months Ended" over "Jun. 30," does as a pair."""
     return any(_names_period(' - '.join(texts[i:j]))
                for i in range(len(texts)) for j in range(i + 1, len(texts) + 1))
+
+
+# The length of a period: "Three", "Twelve", "13", "Quarter", "Year", "Fiscal Year"
+_SPAN_WORD = re.compile(
+    r'\b(?:three|six|nine|twelve|thirteen|fifty-two|fifty-three|\d{1,3}|quarters?|years?)\b'
+    r'(?=[^.;]*\bended\b)', re.IGNORECASE)
+
+
+def _names_two_spans(text: str) -> bool:
+    """Whether header text names more than one period length before an "ended": "Three and
+    Twelve Months Ended", "Quarter and Year Ended" (GH #2082)."""
+    words = {w.lower().rstrip('s') for w in _SPAN_WORD.findall(text)}
+    return len(words) > 1
 
 
 def _is_bare_year(text: str) -> bool:

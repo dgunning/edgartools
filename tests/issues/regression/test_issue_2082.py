@@ -349,6 +349,23 @@ def test_a_banner_over_the_table_does_not_stop_the_phrase_labelling_the_years():
     assert _parse_period_header(columns[1])["period_end"] == date(2023, 12, 31)
 
 
+@pytest.mark.parametrize("banner", ["Three and Twelve Months Ended December 31,",
+                                    "Quarter and Year Ended December 31,"])
+def test_a_banner_naming_two_periods_leaves_the_years_to_the_phrase(banner):
+    """A Q4 release's banner names both of its periods. It cannot say which one a column is, so
+    the phrase beside the years does; read from the banner the quarter parsed as a full year."""
+    columns, rows = _table(f"""<table><thead>
+    <tr><td colspan="4">{banner}</td></tr>
+    <tr><td>Quarters Ended December 31,</td><td>2024</td><td>2023</td><td>Inc/ (Dec)</td></tr></thead>
+    <tr><td>Revenues</td><td>6,388</td><td>6,406</td><td>(1)</td></tr>
+    <tr><td>Operating income</td><td>2,868</td><td>2,802</td><td>2</td></tr></table>""")
+    assert rows[0] == [6388.0, 6406.0, -1.0]
+    period = _parse_period_header(columns[0])
+    assert (period["period_end"], period["duration_months"]) == (date(2024, 12, 31), 3)
+    assert period["fiscal_period"] != "FY"
+    assert _parse_period_header(columns[1])["period_end"] == date(2023, 12, 31)
+
+
 @pytest.mark.parametrize("phrase", ["200000 Weeks Ended December 31,", "99999999 Months Ended December 31,"])
 def test_an_absurd_span_is_ignored_without_raising(phrase):
     assert _dated_phrase(phrase) is None
