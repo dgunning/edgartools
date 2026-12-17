@@ -193,7 +193,7 @@ def test_gs_10q_resolves_its_part_ii_sections():
     # December" print the title as a caption line (no longer padded to the table
     # width), detect the header below it and print its rule line, and a few re-align
     # their columns under it. The 69,391 words are identical and in the same order.
-    assert len(sections["part_i_item_1"].text()) == 626692
+    assert len(sections["part_i_item_1"].text()) == 627976  # figure columns no longer joined (GH #2140)
     # 398,100 -> 398,861 for GH #1485: 28 tables print their title as a caption and
     # gain their header rule line, a few re-align under it, and the 49,897 words are
     # identical and in order.
@@ -224,7 +224,7 @@ def test_gs_10q_lookups_answer_without_any_legacy_fallback():
     # have started depending on the Part II marker to resolve anything.
     # Count re-pinned for edgartools-kq2q and again for -3cis; see the note in the
     # test above for why this number went up and then back down.
-    assert len(report.get_item_with_part("Part I", "Item 1")) == 626692  # "As of" captions, headers detected (GH #1485)
+    assert len(report.get_item_with_part("Part I", "Item 1")) == 627976  # figure columns no longer joined (GH #2140)
 
 
 def test_signatures_bounds_the_last_item_on_other_filings_too():

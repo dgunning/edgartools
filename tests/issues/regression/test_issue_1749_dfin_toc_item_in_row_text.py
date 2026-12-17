@@ -41,7 +41,7 @@ def test_tesla_10q_2023q2_part_i_items():
     assert item1.startswith("ITEM 1.")
     assert len(tenq["Part I, Item 3"]) == 1682
     assert len(tenq["Part I, Item 4"]) == 1884
-    assert len(tenq["Part I, Item 2"]) == 34592
+    assert len(tenq["Part I, Item 2"]) == 34604  # figure columns no longer joined (GH #2140)
 
 
 def test_thin_row_text_result_does_not_suppress_generic_scan():
@@ -63,7 +63,7 @@ def test_tesla_10q_2023q1_part_i_item_1_is_not_the_contents_page():
     item1 = tenq["Part I, Item 1"]
     assert len(item1) == 59229
     assert item1.startswith("ITEM 1.\tFINANCIAL STATEMENTS")
-    assert len(tenq["Part I, Item 2"]) == 30355
+    assert len(tenq["Part I, Item 2"]) == 30361  # figure columns no longer joined (GH #2140)
     assert len(tenq["Part I, Item 3"]) == 1710
     assert len(tenq["Part I, Item 4"]) == 1886
 
