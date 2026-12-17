@@ -190,9 +190,10 @@ def test_a_column_with_its_own_period_keeps_it():
 
 
 def test_caterpillar_segment_columns_take_no_period_from_the_caption():
-    # The tables under "For the Three Months Ended December 31, 2024" have no header row the
-    # builder reads, so their columns are Col_N and their values shift between columns. A
-    # caption period would label misaligned figures, so they keep none until that is fixed.
+    # The tables under "For the Three Months Ended December 31, 2024" have a segment header row
+    # (Consolidated, Machinery, Energy & Transportation, ...) the builder doesn't read, so their
+    # columns are Col_N, and a fifth column holds footnote markers read as values. The columns
+    # are segments, not years, so the caption gives them nothing.
     facts = _release("cat", "1231").to_facts_dataframe()
     core = facts[facts.source_statement.isin(["income_statement", "cash_flow"])]
     assert (len(core), int(core.period_type.isna().sum())) == (904, 719)
