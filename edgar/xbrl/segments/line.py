@@ -28,12 +28,12 @@ _MAX_RELATED = 3
 def line_breakdown(xbrl, row, by: str = "segment",
                    period: Union[None, str, int, Sequence[Union[str, int]]] = None,
                    period_keys: Optional[Sequence[str]] = None):
-    """Break a rendered statement row down by segment, geography or product.
+    """Break a rendered statement row down by segment, geography, product or industry.
 
     Args:
         xbrl: the statement's XBRL object.
         row: the rendered statement row (`StatementLineItem` passes its own).
-        by: 'segment', 'geography' or 'product', or an axis QName.
+        by: 'segment', 'geography', 'product' or 'industry', or the QName of one of their axes.
         period: None for the statement's periods, in its column order (a 10-Q's quarters
             and year to date together); otherwise as `Financials.breakdown()`.
         period_keys: the statement's columns as period keys. Without them, every period
@@ -73,7 +73,8 @@ def line_breakdown(xbrl, row, by: str = "segment",
         hint = _related_hint(xbrl, qname, meta.get("standard_concept"), keys, by)
         if not hint:
             raise
-        raise SegmentDataNotFoundError(filing=e.filing, views=e.views, reason=f"{e.reason}. {hint}") from None
+        raise SegmentDataNotFoundError(filing=e.filing, views=e.views, suggestions=e.suggestions,
+                                       reason=f"{e.reason}. {hint}") from None
 
 
 def _related_hint(xbrl, qname: str, standard_concept: Optional[str], keys: List[str], by="segment") -> str:

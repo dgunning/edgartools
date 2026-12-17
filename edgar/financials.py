@@ -326,13 +326,15 @@ class Financials:
         return self.xb.statements.cover_page()
 
     def breakdown(self, concept: str = "Revenue", by: str = "segment", period: Optional[str] = None):
-        """Break a concept down by segment, geography or product, reconciled to the consolidated total.
+        """Break a concept down by segment, geography, product or industry, reconciled to the total.
 
         Args:
             concept: 'Revenue' (the first revenue concept the filing tags on the axis) or a
                 QName such as 'us-gaap:Revenues'.
-            by: 'segment' (reportable segments), 'geography' (srt:StatementGeographicalAxis)
-                or 'product' (srt:ProductOrServiceAxis), or an axis QName. A filing often
+            by: 'segment' (reportable segments), 'geography' (srt:StatementGeographicalAxis),
+                'product' (srt:ProductOrServiceAxis) or 'industry' (industry groups, on
+                us-gaap:EquitySecuritiesByIndustryAxis), or the QName of one of those axes. Few
+                filings tag industry; some report industries as their segments. A filing often
                 tags several geographic or product classifications on one axis (MSFT: product
                 versus service, and ten product lines); the rows are the members of one table
                 that add up, named by `Breakdown.classification`.
@@ -361,6 +363,11 @@ class Financials:
             rows = bd.to_dataframe()                       # every row, segments to reconciling
             segments = bd.to_dataframe(roles="segment")    # reportable segments only
             status = bd.reconciliation["2025-12-31"].status   # 'tie_with_reconciling'
+
+        Example (Accenture FY2026 10-K, 0001467373-26-000049):
+            bd = fin.breakdown("Revenue", by="industry")
+            groups = bd.to_dataframe(roles="segment")     # five industry groups
+            largest = groups.loc[groups["2026-08-31"].idxmax(), "label"]   # 'Products'
         """
         from edgar.xbrl.segments import breakdown as _breakdown
         return _breakdown(self._segment_xbrl(), concept, by=by, period=period, filing=self._segment_filing_name())

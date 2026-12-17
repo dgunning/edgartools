@@ -42,7 +42,7 @@ fin.breakdown("Revenue", by="segment")
 fin.breakdown("Revenue", by=["segment", "geography"], period="FY2025")
 ```
 
-`by=` takes an alias or a raw axis QName:
+`by=` takes an alias, or the QName of one of these axes:
 
 | Alias | Axis |
 |---|---|
@@ -50,9 +50,12 @@ fin.breakdown("Revenue", by=["segment", "geography"], period="FY2025")
 | `subsegment` | `us-gaap:SubsegmentsAxis` |
 | `product` | `srt:ProductOrServiceAxis` |
 | `geography` | `srt:StatementGeographicalAxis` |
+| `industry` | `us-gaap:EquitySecuritiesByIndustryAxis` |
 | `customer` | `srt:MajorCustomersAxis` |
 
-`segment`, `geography` and `product` are answered. `customer` raises `ValidationError` saying
+`segment`, `geography`, `product` and `industry` are answered. Few filers tag `industry`: of 23 mostly
+IT services, consulting and electronics 10-Ks, ACN and EPAM do, and both tie. Filer-specific
+end-market axes (TEL, KEYS, ADI) are not covered. Errors suggest only answered views. `customer` raises `ValidationError` saying
 why: major customers are tagged almost only as `ConcentrationRiskPercentage1`, and the few
 amounts tagged never add up to the total. `subsegment` raises too, since subsegments appear under
 their segment in `by="segment"`. Cross-cuts (`by=[...]`) raise until step 5 of section 11.
@@ -119,7 +122,7 @@ presentation trees. Every stage after hierarchy runs once per period.
 
 1. **Resolve axes.** Alias or QName to a `dim_` column. Unknown names raise `ValidationError`
    with close matches. An axis with no facts for the concept raises `SegmentDataNotFoundError`.
-   **Classification** (geography and product only). These axes often carry several
+   **Classification** (geography, product and industry only). These axes often carry several
    classifications at once: MSFT tags product versus service on its income statement and ten
    product lines in a disclosure, each adding up to revenue; BA tags non-U.S. revenue and the
    regions inside it. Each presentation role that shows the axis and the concept is one

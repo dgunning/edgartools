@@ -2468,14 +2468,14 @@ class StatementLineItem:
         return get_notes_for_concept(self.concept, xbrl)
 
     def breakdown(self, by: str = "segment", period=None):
-        """Break this line down by segment, geography or product, reconciled to the line's own value.
+        """Break this line down by segment, geography, product or industry, reconciled to the line's own value.
 
         Uses the line's own concept, never a related one, and checks it against the number on
         the statement: the rows add up to it, or the gap is shown. By default it covers the periods the
         statement shows: a 10-K's fiscal years, or a 10-Q's quarters and year to date.
 
         Args:
-            by: 'segment', 'geography' or 'product' (or an axis QName).
+            by: 'segment', 'geography', 'product' or 'industry' (or the QName of one of their axes).
             period: None for the statement's periods; otherwise as `Financials.breakdown()`.
 
         Returns:

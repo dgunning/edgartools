@@ -1,0 +1,6 @@
+ticker=ACN
+accession=0001467373-26-000049
+form=10-K
+filing_date=2026-10-16
+cik=1467373
+company=Accenture plc
