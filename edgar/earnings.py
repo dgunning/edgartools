@@ -403,6 +403,33 @@ def _parse_fiscal_label(header: str) -> Optional[Dict[str, object]]:
     return None
 
 
+# A week count in the header ("12 Weeks Ended") already gives an exact start
+_WEEK_COUNT = re.compile(r'\b\d+\s+Weeks?\b', re.IGNORECASE)
+
+
+def _align_duration_start(header: str, period_info: Dict[str, object],
+                          instant_dates: Tuple[date, ...]) -> Dict[str, object]:
+    """Correct the start of a 52/53-week period whose header gives no week count.
+
+    "Three Months Ended December 28, 2024" is not a calendar quarter: it began the day after
+    the prior period end, September 28, 2024, not on October 1. The release's own balance-sheet
+    columns carry that prior period end, so the start is the day after the single instant date
+    whose gap to the period end fits the duration. No such date means no start (None), rather
+    than a calendar-month guess.
+    """
+    period_end = period_info['period_end']
+    if (period_info['period_type'] != 'duration' or period_end is None
+            or _WEEK_COUNT.search(header)):
+        return period_info
+    if (period_end + timedelta(days=1)).day == 1:
+        return period_info  # a month-end period: the first-of-month start is exact
+    months = period_info['duration_months']
+    lo, hi = 28 * months, 31 * months + 7
+    prior = {d for d in instant_dates if d < period_end and lo <= (period_end - d).days <= hi}
+    start = (min(prior) + timedelta(days=1)) if len(prior) == 1 else None
+    return {**period_info, 'period_start': start}
+
+
 def _parse_period_header(header: str) -> Dict[str, object]:
     """Parse a column header into period components.
 
@@ -1128,7 +1155,8 @@ class FinancialTable:
     # Facts DataFrame (Use Case 4: Merge with XBRL facts)
     # =========================================================================
 
-    def to_facts_dataframe(self, fiscal_year_end: Optional[str] = None) -> pd.DataFrame:
+    def to_facts_dataframe(self, fiscal_year_end: Optional[str] = None,
+                           instant_dates: Tuple[date, ...] = ()) -> pd.DataFrame:
         """Convert table to a facts DataFrame matching the EntityFacts.to_dataframe() schema.
 
         Each row × column cell becomes one record with columns:
@@ -1143,6 +1171,8 @@ class FinancialTable:
                 Microsoft). fiscal_year and fiscal_period follow that calendar; without
                 it they are None for dated columns (GH #2074).
                 ``EarningsRelease.to_facts_dataframe()`` passes the filer's.
+            instant_dates: Balance-sheet period ends from the same release. A 52/53-week
+                duration column with no week count takes its start from them (GH #2166).
 
         Raises:
             ValidationError: if fiscal_year_end is not a "MMDD" string.
@@ -1157,6 +1187,7 @@ class FinancialTable:
             # A "% Change" column holds percentages, not amounts for a period (GH #1780)
             if _is_change_column(col):
                 continue
+            period_info = _align_duration_start(str(col), period_info, instant_dates)
             if period_info['period_end'] is not None:
                 # The header's calendar month says nothing about the fiscal quarter (GH #2074)
                 fiscal_year, fiscal_period = _fiscal_labels(
@@ -1751,8 +1782,15 @@ class EarningsRelease:
         with an extra ``source_statement`` column for disambiguation.
         """
         frames = []
+        # Balance-sheet period ends anchor 52/53-week starts in every table (GH #2166)
+        instant_dates = tuple(sorted({
+            info['period_end'] for table in self.financial_tables for col in table.dataframe.columns
+            for info in [_parse_period_header(str(col))]
+            if info['period_type'] == 'instant' and info['period_end'] is not None
+        }))
         for table in self.financial_tables:
-            df = table.to_facts_dataframe(fiscal_year_end=self.fiscal_year_end)
+            df = table.to_facts_dataframe(fiscal_year_end=self.fiscal_year_end,
+                                          instant_dates=instant_dates)
             if not df.empty:
                 df['source_statement'] = table.statement_type.value
                 frames.append(df)
