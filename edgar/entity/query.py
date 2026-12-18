@@ -60,6 +60,7 @@ class FactQuery:
         self._sort_field: Optional[str] = None
         self._sort_ascending: bool = True
         self._limit: Optional[int] = None
+        self._latest_filed_per_period: bool = False
 
     # Concept filtering
     def by_concept(self, concept: str, exact: bool = False) -> 'FactQuery':
@@ -325,6 +326,21 @@ class FactQuery:
                 lambda f: f.period_end and f.period_end <= parsed_end
             )
 
+        return self
+
+    def latest_filed_per_period(self) -> 'FactQuery':
+        """
+        Keep one fact per (concept, period, unit, dimensions): the one filed last.
+
+        Opt-in and off by default. After ``as_of()``, a period restated by a later
+        amendment has one row per filing that reported it; this keeps the row from
+        the most recent of them, so the answer is one value per period. Facts with
+        different dimensions are kept apart, and the default behaviour is unchanged.
+
+        Returns:
+            Self for method chaining
+        """
+        self._latest_filed_per_period = True
         return self
 
     def as_of(self, as_of_date: date) -> 'FactQuery':
@@ -1007,7 +1023,24 @@ class FactQuery:
         for filter_func in self._filters:
             results = [f for f in results if filter_func(f)]
 
+        if self._latest_filed_per_period:
+            results = self._collapse_to_latest_filed(results)
+
         return results
+
+    @staticmethod
+    def _collapse_to_latest_filed(facts: List[FinancialFact]) -> List[FinancialFact]:
+        """Keep, for each (concept, period, unit, dimensions), the fact with the latest filing_date."""
+        min_date = date.min
+        best: Dict[tuple, FinancialFact] = {}
+        for fact in facts:
+            dims = tuple(sorted(fact.dimensions.items())) if fact.dimensions else ()
+            key = (fact.concept, fact.period_start, fact.period_end, fact.period_type, fact.unit, dims)
+            current = best.get(key)
+            if current is None or (fact.filing_date or min_date) > (current.filing_date or min_date):
+                best[key] = fact
+        kept = {id(f) for f in best.values()}
+        return [f for f in facts if id(f) in kept]
 
     def count(self) -> int:
         """
