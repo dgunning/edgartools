@@ -18,9 +18,11 @@ A trailing column counts as footnote markers when it is the right-most value col
 cell is over it, every cell holds only markers, and fewer than half of the rows have one. A
 number in parentheses is not a marker, since "(2)" in a value column is a negative amount.
 
-Not covered here: Caterpillar's segment header row (Consolidated, Machinery, Energy &
-Transportation, Financial Products, Consolidating Adjustments) is still not read, so its columns
-stay Col_0 to Col_3. That is the second half of the issue.
+The same marker cell, under no header, is why Caterpillar's segment header row went unused: the
+values could not line up with it by position, so the columns came back as Col_0 to Col_4. With the
+marker column skipped they take the segment names (Consolidated, Machinery, Energy &
+Transportation, Financial Products, Consolidating Adjustments). Labels keep the line breaks of
+their header cells ("Financial\\n\\n\\nProducts"), as every column label does.
 
 Ground truth: Caterpillar's earnings 8-K 0000018230-25-000004 (fourth quarter of 2024) and Deere's
 0001558370-25-000892 (quarter ended January 26, 2025), EX-99.1 committed verbatim under
@@ -33,7 +35,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from edgar.earnings import EarningsRelease
+from edgar.documents import parse_html
+from edgar.earnings import EarningsRelease, _extract_clean_dataframe
 
 pytestmark = pytest.mark.fast
 
@@ -103,3 +106,21 @@ def test_a_negative_amount_in_parentheses_is_not_a_marker():
     assert not _MARKER_CELL.match("(2)")
     assert not _MARKER_CELL.match("2024")
     assert not _MARKER_CELL.match("1.5")
+
+
+def test_caterpillar_columns_take_the_segment_names():
+    path = next((FIXTURES / "cat" / "8k_2025").glob("*.htm.gz"))
+    document = parse_html(gzip.decompress(path.read_bytes()).decode("utf-8"))
+    # "Supplemental Data for Results of Operations, For the Three Months Ended December 31, 2024"
+    # the first table with a segment header row; the earlier ones have period columns
+    table = next(t for t in document.tables
+                 if any("Consolidating" in c.content for h in t.headers or [] for c in h)
+                 and any("Revenues of Financial Products" in c.content for r in t.rows for c in r.cells))
+    df = _extract_clean_dataframe(table)
+    df.columns = [" ".join(c.split()) for c in df.columns]
+    assert list(df.columns) == ["Consolidated", "Machinery, Energy & Transportation",
+                                "Financial Products", "Consolidating Adjustments"]
+    revenues = df.loc["Revenues of Financial Products"]
+    assert revenues["Consolidated"] == 883.0
+    assert revenues["Financial Products"] == 1062.0
+    assert revenues["Consolidating Adjustments"] == -179.0
