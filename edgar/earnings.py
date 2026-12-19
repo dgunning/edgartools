@@ -2562,6 +2562,27 @@ def _is_dash(text: str) -> bool:
     return bool(text) and all(ch in '—–-' for ch in text.strip())
 
 
+def _header_text(text: str) -> str:
+    return re.sub(r'\s+', ' ', text).strip()
+
+
+def _repeats_header_row(label: str, values: List[str], header_texts: List[List[str]]) -> bool:
+    """Whether a body row is one of the table's header rows printed again: its cells after the
+    label are that header row's cells after its first ("2024 | 2023 | % Change | ..."), or the
+    whole row is the header row ("Q4 | Full Year"). A row of years that is not a copy of a
+    header row ("Maturity | 2027 | 2029") is data, and so is a single value that copies a
+    header cell unless it is a change heading."""
+    row = [_header_text(v) for v in values]
+    for header in header_texts:
+        if [_header_text(label)] + row == header:
+            return True
+        if row == header[1:] and (len(row) >= 2 or all(_is_change_column(v) for v in row)):
+            # One cell is enough when it is a change heading: "Full Year | % Change" under
+            # "Q4 | % Change" heads the second block of J&J's sales tables
+            return True
+    return False
+
+
 def _value_columns(rows) -> frozenset:
     """Grid columns where a value cell starts in the given rows: any non-empty cell after the
     row's label, a "-" or "N/A" placeholder included. The label is found as
@@ -2679,6 +2700,9 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     # values look like years (a target or maturity row) stays (GH #2082).
     skip_date_rows = any(_YEAR_PATTERN.search(h) or _MONTH_DAY.match(h) for h in date_headers_from_rows)
 
+    header_texts = [[_header_text(c.content) for c in h if c.content.strip()]
+                    for h in (table_node.headers or [])]
+
     for row_idx, row in enumerate(table_node.rows):
         cells = row.cells
         non_empty = [c for c in cells if c.content.strip()]
@@ -2732,6 +2756,10 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
                 data_cells.append(content)
                 positioned_cells.append((start, col, content))
 
+        if label_cell and data_cells and _repeats_header_row(label_cell, data_cells, header_texts):
+            # The header printed again partway down (J&J's "Q4 | Full Year" and "2024 | 2023 |
+            # % Change" over its non-GAAP block) is not a row of values (GH #2177)
+            continue
         if label_cell and data_cells:
             row_labels.append(label_cell)
             # Track parent context for this row (used for row type classification)
