@@ -2562,6 +2562,33 @@ def _is_dash(text: str) -> bool:
     return bool(text) and all(ch in '—–-' for ch in text.strip())
 
 
+def _header_rows_in_body(table_node, label_end: int) -> list:
+    """Rows of header text that the HTML parser left among the body rows, above the first row
+    with a value (GH #2176). Oracle's tables mark no header row, so the
+    parser takes "2024 GAAP | Adj. | ... | GAAP | Non-GAAP" as the header and leaves the row
+    above it, "Three Months Ended November 30, | % Increase (Decrease) in US $ | ...", in the
+    body. Without it the percent-change columns are labelled "GAAP" and "Non-GAAP", and their
+    9% becomes a revenue fact of $9,000,000.
+
+    A row counts when it has text, none of it in the label column (every cell starts at or
+    after ``label_end``) and none of it a number or currency mark."""
+    rows = []
+    for row in table_node.rows:
+        col = 0
+        cells = []
+        for cell in row.cells:
+            start, col = col, col + max(cell.colspan or 1, 1)
+            if cell.content.strip():
+                cells.append((start, cell.content.strip()))
+        if not cells:
+            continue
+        if any(_is_numeric_or_currency(text) for _, text in cells):
+            break
+        if all(start >= label_end for start, _ in cells):
+            rows.append(row.cells)
+    return rows
+
+
 def _value_columns(rows) -> frozenset:
     """Grid columns where a value cell starts in the given rows: any non-empty cell after the
     row's label, a "-" or "N/A" placeholder included. The label is found as
@@ -2760,6 +2787,10 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
         header_rows = spans + [table_node.rows[i].cells for i in span_header_rows + date_header_rows]
     if header_rows:
         label_end = max(set(label_ends), key=label_ends.count)
+        if table_node.headers and not date_header_rows:
+            # A header row the parser left in the body names the columns too (Oracle's
+            # "% Increase (Decrease) in US $" over its "GAAP | Non-GAAP" columns)
+            header_rows = _header_rows_in_body(table_node, label_end) + list(header_rows)
         aligned = _align_by_position(header_rows, row_positions, label_end)
     if aligned is not None:
         columns, padded_data = aligned
