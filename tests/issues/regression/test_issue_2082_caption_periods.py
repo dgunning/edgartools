@@ -99,8 +99,10 @@ def test_deere_statements_are_dated_and_its_supplemental_ones_are_not(deere):
         if table.statement_type.name in ("INCOME_STATEMENT", "CASH_FLOW") and str(table.dataframe.columns[0]) == "2025":
             repeated = list(table.dataframe.columns).count("2025") > 1
             by_columns.setdefault(repeated, []).append((len(facts), int(facts.period_type.notna().sum())))
-    # Statements of consolidated income and of cash flows, then the supplemental ones
-    assert by_columns == {False: [(46, 46), (68, 68)], True: [(157, 0), (294, 0)]}
+    # Statements of consolidated income and of cash flows, then the supplemental ones. The
+    # supplemental ones had 157 and 294 until GH #2165: a trailing column of footnote markers
+    # was read as values.
+    assert by_columns == {False: [(46, 46), (68, 68)], True: [(139, 0), (285, 0)]}
 
 
 @pytest.mark.parametrize("value, fiscal_year", [(17_763_000_000, 2024), (14_570_000_000, 2023)])
@@ -207,11 +209,11 @@ def test_a_column_with_its_own_period_keeps_it():
 def test_caterpillar_segment_columns_take_no_period_from_the_caption():
     # The tables under "For the Three Months Ended December 31, 2024" have a segment header row
     # (Consolidated, Machinery, Energy & Transportation, ...) the builder doesn't read, so their
-    # columns are Col_N, and a fifth column holds footnote markers read as values. The columns
-    # are segments, not years, so the caption gives them nothing.
+    # columns are Col_N. The columns are segments, not years, so the caption gives them nothing.
+    # A fifth column of footnote markers was read as values until GH #2165 (904 and 719).
     facts = _release("cat", "1231").to_facts_dataframe()
     core = facts[facts.source_statement.isin(["income_statement", "cash_flow"])]
-    assert (len(core), int(core.period_type.isna().sum())) == (904, 719)
+    assert (len(core), int(core.period_type.isna().sum())) == (834, 649)
 
 
 @pytest.mark.parametrize("captions", [
