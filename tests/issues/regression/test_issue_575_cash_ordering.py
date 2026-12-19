@@ -15,7 +15,12 @@ that appear after their calculation parent to appear before it. This ensures
 components appear before their totals even when the presentation linkbase
 has incorrect ordering.
 
-See: https://github.com/dgunning/edgartools/issues/575
+The tests are pinned to the FY2025 10-K (accession 0001048268-25-000174), the
+latest 10-K when the fix landed. Its presentation linkbase still puts Cash after
+Total current assets, so it exercises the reorder. Do not use ``.latest()``: IESC's
+next filing (a cover-only 10-K/A, 2026-12-17) has no balance sheet.
+
+GitHub Issue: https://github.com/dgunning/edgartools/issues/575
 """
 import pytest
 
@@ -25,10 +30,9 @@ class TestIssue575CashOrdering:
 
     @pytest.fixture
     def iesc_10k_xbrl(self):
-        """Get IESC 10-K XBRL for testing."""
-        from edgar import Company
-        company = Company("IESC")
-        filing = company.get_filings(form="10-K").latest()
+        """IES Holdings FY2025 10-K (period 2025-09-30), the filing from issue #575."""
+        from edgar import find
+        filing = find("0001048268-25-000174")
         return filing.xbrl()
 
     @pytest.mark.network
@@ -80,6 +84,10 @@ class TestIssue575CashOrdering:
                 break
 
         assert has_value, "Cash row should have at least one value"
+
+        # Balance sheet in the 10-K: Cash and cash equivalents $127,171 (thousands) at 2025-09-30
+        assert cash_row['2025-09-30'] == 127_171_000
+        assert cash_row['2024-09-30'] == 100_832_000
 
 
 class TestReorderByCalculationParent:
