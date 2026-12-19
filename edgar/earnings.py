@@ -2760,6 +2760,51 @@ def _is_dash(text: str) -> bool:
     return bool(text) and all(ch in '—–-' for ch in text.strip())
 
 
+# A cell of footnote markers only: "1", "2, 3, 4", "1,5". A number in parentheses is not one,
+# since "(2)" in a value column is a negative amount.
+_MARKER_CELL = re.compile(r'^\d{1,2}(?:\s*,\s*\d{1,2})*$')
+
+
+def _footnote_marker_column(table_node) -> Optional[int]:
+    """The grid column of a trailing cell of footnote markers that sits after the value columns
+    (GH #2165), else None. Caterpillar's statements put "1" or "1,5" in a cell of its own after
+    the last segment column, and it was read as one more value column.
+
+    The column counts as markers only when it is the right-most column where a value cell
+    starts, no header cell is over it, every cell there holds only markers, and fewer than half
+    of the rows with values have one: a real value column is filled on most rows."""
+    columns = {}
+    rows_with_values = 0
+    for row in table_node.rows:
+        col = 0
+        label_seen = False
+        has_value = False
+        for cell in row.cells:
+            content = cell.content.strip()
+            start, col = col, col + max(cell.colspan or 1, 1)
+            if not content:
+                continue
+            if not label_seen and not _is_numeric_or_currency(content):
+                label_seen = True
+                continue
+            columns.setdefault(start, []).append(content)
+            has_value = True
+        rows_with_values += has_value
+    if len(columns) < 2:
+        return None
+    last = max(columns)
+    cells = columns[last]
+    if not all(_MARKER_CELL.match(c) for c in cells) or len(cells) * 2 >= rows_with_values:
+        return None
+    for header in table_node.headers or []:
+        col = 0
+        for cell in header:
+            start, col = col, col + max(cell.colspan or 1, 1)
+            if cell.content.strip() and start <= last < col:
+                return None
+    return last
+
+
 def _value_columns(rows) -> frozenset:
     """Grid columns where a value cell starts in the given rows: any non-empty cell after the
     row's label, a "-" or "N/A" placeholder included. The label is found as
@@ -2877,6 +2922,9 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     # values look like years (a target or maturity row) stays (GH #2082).
     skip_date_rows = any(_YEAR_PATTERN.search(h) or _MONTH_DAY.match(h) for h in date_headers_from_rows)
 
+    # A trailing cell of footnote markers is not a value column (GH #2165)
+    marker_column = _footnote_marker_column(table_node)
+
     for row_idx, row in enumerate(table_node.rows):
         cells = row.cells
         non_empty = [c for c in cells if c.content.strip()]
@@ -2920,7 +2968,7 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
         for cell in cells:
             content = cell.content.strip()
             start, col = col, col + max(cell.colspan or 1, 1)
-            if not content:
+            if not content or (start == marker_column and label_cell is not None):
                 continue
 
             if label_cell is None and not _is_numeric_or_currency(content):

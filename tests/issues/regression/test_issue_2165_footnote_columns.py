@@ -1,0 +1,105 @@
+"""A trailing cell of footnote markers was read as one more value column in earnings release facts.
+
+GitHub Issue: https://github.com/dgunning/edgartools/issues/2165
+
+Caterpillar's statements put footnote markers ("1", "1,5") in a cell of their own after the last
+segment column. EarningsRelease.to_facts_dataframe() read that cell as a fifth value column and
+scaled each marker like the amounts beside it, so "Revenues of Financial Products" carried a fact
+of 1,000,000 and "Profit of consolidated and affiliated companies" one of 15,000,000 from "1,5":
+88 facts across Caterpillar's statement tables.
+
+Deere's supplemental statements have the same kind of column. There the marker cell, which sits
+under no header, also kept the values from lining up with their headers by position, so they were
+read left to right: "Impairments and other adjustments", (32) under Financial Services 2025 and
+Consolidated 2025, came back as Equipment Operations 2025 and 2024, and footnote 17 became a 2025
+value of "Capital returned to Equipment Operations".
+
+A trailing column counts as footnote markers when it is the right-most value column, no header
+cell is over it, every cell holds only markers, and fewer than half of the rows have one. A
+number in parentheses is not a marker, since "(2)" in a value column is a negative amount.
+
+Not covered here: Caterpillar's segment header row (Consolidated, Machinery, Energy &
+Transportation, Financial Products, Consolidating Adjustments) is still not read, so its columns
+stay Col_0 to Col_3. That is the second half of the issue.
+
+Ground truth: Caterpillar's earnings 8-K 0000018230-25-000004 (fourth quarter of 2024) and Deere's
+0001558370-25-000892 (quarter ended January 26, 2025), EX-99.1 committed verbatim under
+tests/fixtures/html_gz/cat and de. Across the other earnings fixtures no fact changes.
+"""
+import gzip
+from datetime import date
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from edgar.earnings import EarningsRelease
+
+pytestmark = pytest.mark.fast
+
+FIXTURES = Path(__file__).parents[2] / "fixtures" / "html_gz"
+
+
+def _release(ticker, fiscal_year_end):
+    path = next((FIXTURES / ticker / "8k_2025").glob("*.htm.gz"))
+    html = gzip.decompress(path.read_bytes()).decode("utf-8")
+    return EarningsRelease(SimpleNamespace(content=html, document=path.name[:-3]), fiscal_year_end)
+
+
+@pytest.fixture(scope="module")
+def caterpillar_facts():
+    return _release("cat", "1231").to_facts_dataframe()
+
+
+@pytest.fixture(scope="module")
+def deere_facts():
+    return _release("de", "1102").to_facts_dataframe()
+
+
+def test_caterpillar_footnote_markers_are_not_facts(caterpillar_facts):
+    revenues = caterpillar_facts[caterpillar_facts.label == "Revenues of Financial Products"]
+    # 883 is the fourth-quarter 2024 consolidated figure; the "1" after the last column was 1,000,000
+    assert 883_000_000 in set(revenues.numeric_value)
+    assert 1_000_000 not in set(revenues.numeric_value)
+
+    profit = caterpillar_facts[caterpillar_facts.label == "Profit of consolidated and affiliated companies"]
+    assert 10_788_000_000 in set(profit.numeric_value)
+    assert 15_000_000 not in set(profit.numeric_value)
+
+
+def test_caterpillar_statement_tables_have_four_value_columns(caterpillar_facts):
+    # Consolidated, Machinery Energy & Transportation, Financial Products, Consolidating Adjustments
+    revenues = caterpillar_facts[(caterpillar_facts.label == "Revenues of Financial Products")
+                                 & caterpillar_facts.period_type.isna()]
+    q4_2024 = revenues.numeric_value.tolist()[:4]
+    assert q4_2024[0] == 883_000_000
+    assert q4_2024[2:] == [1_062_000_000, -179_000_000]
+
+
+@pytest.mark.parametrize("label, value, period_end", [
+    # (32) under Financial Services 2025 and Consolidated 2025
+    ("Impairments and other adjustments", -32_000_000, date(2025, 1, 26)),
+    # (10) under Financial Services 2024, 10 under Eliminations 2024
+    ("Capital returned to Equipment Operations", -10_000_000, date(2024, 1, 28)),
+    ("Capital returned to Equipment Operations", 10_000_000, date(2024, 1, 28)),
+])
+def test_deere_supplemental_values_line_up_with_their_headers(deere_facts, label, value, period_end):
+    rows = deere_facts[(deere_facts.source_statement == "cash_flow") & (deere_facts.label == label)
+                       & (deere_facts.numeric_value == value)]
+    assert not rows.empty
+    assert set(rows.period_end) == {period_end}
+
+
+def test_deere_footnote_17_is_not_a_value(deere_facts):
+    rows = deere_facts[deere_facts.label == "Capital returned to Equipment Operations"]
+    assert 17_000_000 not in set(rows.numeric_value)
+
+
+def test_a_negative_amount_in_parentheses_is_not_a_marker():
+    from edgar.earnings import _MARKER_CELL
+    assert _MARKER_CELL.match("1")
+    assert _MARKER_CELL.match("1,5")
+    assert _MARKER_CELL.match("2, 3, 4")
+    assert not _MARKER_CELL.match("(2)")
+    assert not _MARKER_CELL.match("2024")
+    assert not _MARKER_CELL.match("1.5")
