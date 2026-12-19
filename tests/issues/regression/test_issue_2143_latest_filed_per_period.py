@@ -43,14 +43,18 @@ def _query(facts):
 def test_default_keeps_every_filing_of_the_period(ies_facts):
     rows = _query(ies_facts).as_of(date(2012, 3, 30)).execute()
     assert sorted(f.accession for f in rows) == ['0001193125-11-346104', '0001193125-11-346104', '0001193125-12-143671']
+    assert sorted(f.filing_date for f in rows) == [date(2011, 12, 15), date(2011, 12, 15), date(2012, 3, 30)]
 
 
 def test_latest_filed_per_period_keeps_the_amendment(ies_facts):
     rows = _query(ies_facts).as_of(date(2012, 3, 30)).latest_filed_per_period().execute()
     values = sorted(f.value for f in rows)
     assert values == [-37823000, -31000000]  # the dimensioned fact is a different key and stays
+    amendment = [f for f in rows if f.dimensions is None]
+    assert [(f.accession, f.filing_date) for f in amendment] == [('0001193125-12-143671', date(2012, 3, 30))]
 
 
 def test_cutoff_before_amendment_keeps_original(ies_facts):
     rows = _query(ies_facts).as_of(date(2012, 3, 29)).latest_filed_per_period().execute()
     assert [f.value for f in rows if f.dimensions is None] == [-37693000]
+    assert [(f.accession, f.filing_date) for f in rows if f.dimensions is None] == [('0001193125-11-346104', date(2011, 12, 15))]
