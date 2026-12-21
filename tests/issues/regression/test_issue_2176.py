@@ -132,3 +132,26 @@ def test_the_first_block_period_is_not_given_to_the_blocks_below():
     assert len(full_year) == 4
     assert full_year.period_start.isna().all()
     assert not (facts.period_start == date(2024, 10, 1)).any()
+
+
+@pytest.mark.parametrize("later_header", [
+    ("", ("Year Ended December 31,", 2), "% Change"),   # laid out like the first block's
+    ("", ("Year Ended December 31,", 3)),               # one cell over all the value columns
+    ("Year Ended December 31,", "", "", ""),            # in the label column
+    (("Year Ended December 31,", 4),),                  # across the whole table
+])
+def test_a_later_period_counts_wherever_its_row_puts_it(later_header):
+    # The first block's header row has a change column beside the period, so it is a header row
+    first_block = (_row("Sales:", "", "", "")
+                   + _row("", ("Three Months Ended December 31,", 2), "% Change")
+                   + _row("Revenues", "6,388", "6,406", "1%")
+                   + _row("Net income", "2,017", "2,039", "2%"))
+    header = ("", "2024", "2023", "GAAP")
+    # On its own the first block takes its period, so the rows below are what withdraws it
+    assert set(_facts(_page(first_block, header)).period_start) == {date(2024, 10, 1), date(2023, 10, 1)}
+
+    facts = _facts(_page(first_block + _row(*later_header)
+                         + _row("Revenues", "25,920", "25,494", "3%")
+                         + _row("Net income", "8,223", "8,469", "4%"), header))
+    assert {25_920, 25_494, 8_223, 8_469} <= set(facts.numeric_value)
+    assert facts.period_start.isna().all()

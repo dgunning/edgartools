@@ -2575,8 +2575,9 @@ def _header_rows_in_body(table_node, label_end: int) -> list:
     so a note such as "(Unaudited)" does not. One cell spanning all the value columns is a
     note, not a header: "(Unaudited, in millions, except % data)" would otherwise make every
     column a change column. And when a row further down names a period of its own ("Year
-    Ended December 31," under a "Three Months Ended" block), no period row from the top is
-    used, since it does not cover the blocks below it."""
+    Ended December 31," under a "Three Months Ended" block), in the label column or across
+    the table too, no period row from the top is used, since it does not cover the blocks
+    below it."""
     body = _body_cells(table_node.rows)
     value_starts = [start for _, _, cells in body for start, _, _ in cells]
     value_ends = [end for _, _, cells in body for _, end, _ in cells]
@@ -2584,8 +2585,13 @@ def _header_rows_in_body(table_node, label_end: int) -> list:
         return []
     first_value, last_value = min(value_starts), max(value_ends)
 
-    def header_cells(row):
-        """(cells, names_a_period) when the row is header text over the value columns, else None."""
+    def names_period(text: str) -> bool:
+        text = re.sub(r'\s+', ' ', text).strip()
+        return bool(_SPAN_PHRASE.match(text) or _dated_phrase(text))
+
+    def header_row_names_period(row) -> Optional[bool]:
+        """Whether a row of header text over the value columns names a period, or None when the
+        row is not header text."""
         col = 0
         cells = []
         for cell in row.cells:
@@ -2599,7 +2605,7 @@ def _header_rows_in_body(table_node, label_end: int) -> list:
             return None
         if len(cells) == 1 and cells[0][0] <= first_value and cells[0][1] >= last_value:
             return None
-        periods = [text for _, _, text in cells if _SPAN_PHRASE.match(text) or _dated_phrase(text)]
+        periods = [text for _, _, text in cells if names_period(text)]
         if not all(text in periods or _is_change_column(text) for _, _, text in cells):
             return None
         return bool(periods)
@@ -2612,16 +2618,15 @@ def _header_rows_in_body(table_node, label_end: int) -> list:
         if any(_is_numeric_or_currency(text) for text in texts):
             seen_value = True
             continue
-        named = header_cells(row)
-        if named is None:
-            continue
         if seen_value:
-            if named:
+            if any(names_period(text) for text in texts):
                 # A later block names its own period: the top one is not the whole table's
                 return [r for r, is_period in zip(rows, period_rows, strict=True) if not is_period]
             continue
-        rows.append(row.cells)
-        period_rows.append(named)
+        named = header_row_names_period(row)
+        if named is not None:
+            rows.append(row.cells)
+            period_rows.append(named)
     return rows
 
 
