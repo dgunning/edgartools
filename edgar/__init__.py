@@ -4,6 +4,7 @@
 import functools
 import logging
 import re
+import sys
 from typing import TYPE_CHECKING as _TYPE_CHECKING
 
 if _TYPE_CHECKING:  # annotations only; nothing is imported at runtime (see below)
@@ -691,8 +692,23 @@ def _public(name: str):
     return globals()[name] if name in globals() else __getattr__(name)
 
 
+def _called_by_module_scanner() -> bool:
+    """Whether this lookup is freezegun scanning every module's attributes.
+
+    ``freeze_time()`` swaps in a fake ``datetime`` and then reads every name ``dir()``
+    lists on every loaded module. Resolving a lazy name there imports its module, and
+    pandas with it, under the fake ``datetime``: the process segfaults or a pydantic
+    model fails to build (GH #2160). The scan only looks for ``datetime`` objects and
+    skips a name that raises AttributeError, so it loses nothing.
+    """
+    frame = sys._getframe(2)
+    return frame.f_globals.get("__name__") == "freezegun.api"
+
+
 def __getattr__(name: str):
     if name in _LAZY_EXPORTS or name in _ALIASES or name in _FORM_FILTERED_GET_FILINGS:
+        if _called_by_module_scanner():
+            raise AttributeError(f"module {__name__!r} attribute {name!r} is not loaded yet")
         value = _resolve(name)
         globals()[name] = value  # later lookups skip this hook
         return value

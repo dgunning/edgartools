@@ -2589,24 +2589,37 @@ def _header_rows_in_body(table_node, label_end: int) -> list:
     return rows
 
 
-def _value_columns(rows) -> frozenset:
-    """Grid columns where a value cell starts in the given rows: any non-empty cell after the
-    row's label, a "-" or "N/A" placeholder included. The label is found as
-    _extract_clean_dataframe finds it, the first cell that is not a number or currency mark."""
-    starts = set()
+def _body_cells(rows) -> List[Tuple[Optional[str], int, List[Tuple[int, int, str]]]]:
+    """Each body row as (label, grid column where the label ends, value cells as (start, end,
+    text)), columns counted by colspan from the row's own first cell. The label is the first
+    cell that is not a number or currency mark, and every other non-empty cell is a value, a
+    "-" or "N/A" placeholder included. Both header paths read value positions from here, so
+    they agree on whether a phrase has a value under it (GH #2082).
+
+    A rowspan from the row above is not followed: the data rows are aligned to the header
+    without it, and following it here alone would make the two disagree again."""
+    out = []
     for row in rows:
+        label, label_end, values = None, 0, []
         col = 0
-        label_seen = False
         for cell in row.cells:
-            content = cell.content.strip()
+            text = cell.content.strip()
             start, col = col, col + max(cell.colspan or 1, 1)
-            if not content:
+            if not text:
                 continue
-            if not label_seen and not _is_numeric_or_currency(content):
-                label_seen = True
-                continue
-            starts.add(start)
-    return frozenset(starts)
+            if label is None and not _is_numeric_or_currency(text):
+                label, label_end = text, col
+            else:
+                values.append((start, col, text))
+        out.append((label, label_end, values))
+    return out
+
+
+def _value_columns(rows) -> frozenset:
+    """Grid columns where a value cell starts in the rows that become data rows: those with a
+    label and a value, as _extract_clean_dataframe keeps them (GH #2082)."""
+    return frozenset(start for (label, _end, values) in _body_cells(rows) if label and values
+                     for (start, _e, _text) in values)
 
 
 # A comparison column beside fiscal labels: "Q/Q", "Y/Y", "QoQ", "% Change" (GH #2082). Narrower
@@ -2706,6 +2719,7 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     # values look like years (a target or maturity row) stays (GH #2082).
     skip_date_rows = any(_YEAR_PATTERN.search(h) or _MONTH_DAY.match(h) for h in date_headers_from_rows)
 
+    body_cells = _body_cells(table_node.rows)
     for row_idx, row in enumerate(table_node.rows):
         cells = row.cells
         non_empty = [c for c in cells if c.content.strip()]
@@ -2740,24 +2754,9 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
             if is_date_only_row:
                 continue
 
-        label_cell = None
-        data_cells = []
-        positioned_cells = []  # (grid start, grid end, text) of each value cell
-        label_cell_end = 0
-        col = 0
-
-        for cell in cells:
-            content = cell.content.strip()
-            start, col = col, col + max(cell.colspan or 1, 1)
-            if not content:
-                continue
-
-            if label_cell is None and not _is_numeric_or_currency(content):
-                label_cell = content
-                label_cell_end = col
-            else:
-                data_cells.append(content)
-                positioned_cells.append((start, col, content))
+        # (grid start, grid end, text) of each value cell, placed as _value_columns places them
+        label_cell, label_cell_end, positioned_cells = body_cells[row_idx]
+        data_cells = [text for (_s, _e, text) in positioned_cells]
 
         if label_cell and data_cells:
             row_labels.append(label_cell)
