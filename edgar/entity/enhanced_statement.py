@@ -1836,26 +1836,22 @@ class EnhancedStatementBuilder:
                     )
                     continue  # Skip mislabeled comparative data
 
-                # Get a fact from this period to check duration
-                period_fact_list = period_facts.get(pk, [])
-                if period_fact_list:
-                    # Check if this is truly annual by looking at period duration
-                    sample_fact = period_fact_list[0]
-                    if sample_fact.period_start and sample_fact.period_end:
-                        duration = (sample_fact.period_end - sample_fact.period_start).days
-                        # Annual periods are typically 360-370 days, quarterly are ~90 days
-                        if duration > 300:  # This is truly annual
-                            true_annual_periods.append((pk, info))
-                    elif not sample_fact.period_start:
-                        # If no period_start, assume it's annual if marked as FY
-                        # (this handles instant facts like balance sheet items)
-                        true_annual_periods.append((pk, info))
+                # A 10-K can tag both Q4 and full-year facts as FY. Only annual
+                # and instant facts count toward the five-fact column threshold.
+                period_facts[pk] = [
+                    fact
+                    for fact in period_facts[pk]
+                    if not fact.period_start or (period_end_date - fact.period_start).days > 300
+                ]
+                if period_facts[pk]:
+                    true_annual_periods.append((pk, info))
 
             # Group by period year and select most recent comprehensive filing
             # This approach combines availability (comprehensive data) with recency (latest corrections)
             # Issue #452: When multiple periods exist for same year (e.g., Jan 1 and Dec 31 both in 2023),
             # prefer the period where fiscal_year best matches expected value
             annual_by_period_year = {}
+            annual_pks_by_period_end = defaultdict(list)
             for pk, info in true_annual_periods:
                 fiscal_year = pk[0]
                 period_end_date = pk[2]
@@ -1867,6 +1863,9 @@ class EnhancedStatementBuilder:
                                if period_end_date else None)
 
                 if period_year:
+                    # Preserve all validated siblings, including sparse comparatives,
+                    # before the >=5-fact threshold chooses which years get columns.
+                    annual_pks_by_period_end[period_end_date].append(pk)
                     facts_for_period = period_facts.get(pk, [])
                     filing_date = info.get('filing_date')
 
@@ -2101,20 +2100,36 @@ class EnhancedStatementBuilder:
         for i, (period_key, info) in enumerate(selected_period_info):
             label = selected_periods[i]  # Use the corrected label
             facts_for_period = period_facts.get(period_key, [])
-
-            # If this is an annual period, filter to only include annual facts
             if annual and info.get('is_annual'):
-                filtered_facts = []
-                for fact in facts_for_period:
-                    # Keep facts with annual duration (>300 days) or instant facts (no period_start)
-                    if fact.period_start and fact.period_end:
-                        duration = (fact.period_end - fact.period_start).days
-                        if duration > 300:
-                            filtered_facts.append(fact)
-                    else:
-                        # Instant facts (balance sheet items) don't have duration
-                        filtered_facts.append(fact)
-                period_facts_by_label[label] = filtered_facts
+                # A later filing may restate only some comparatives under its own
+                # fiscal-year label. Overlay annual or instant facts from validated
+                # siblings for this exact period end before choosing the latest value.
+                # Sparse siblings cannot create a column of their own.
+                facts_for_period = [
+                    fact
+                    for sibling_pk in annual_pks_by_period_end[period_key[2]]
+                    for fact in period_facts[sibling_pk]
+                ]
+                # Stable ascending filing date makes the last fact win in _create_fact_map.
+                facts_for_period.sort(key=lambda fact: fact.filing_date or date.min)
+
+                # For cost aliases only, the latest reporting fiscal-year sibling
+                # supersedes older raw names (CostOfGoodsSold ->
+                # CostOfGoodsAndServicesSold) so no stale cost row survives.
+                latest_cost_fiscal_year = next(
+                    (
+                        fact.fiscal_year
+                        for fact in reversed(facts_for_period)
+                        if self._normalize_concept(_local_name(fact.concept)) == 'CostOfRevenue'
+                    ),
+                    None,
+                )
+                period_facts_by_label[label] = [
+                    fact
+                    for fact in facts_for_period
+                    if self._normalize_concept(_local_name(fact.concept)) != 'CostOfRevenue'
+                    or fact.fiscal_year == latest_cost_fiscal_year
+                ]
             elif not annual:
                 for sibling_pk in quarterly_pks_by_label.get(label, []):
                     if sibling_pk != period_key:

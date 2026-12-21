@@ -46,10 +46,7 @@ def _facts():
     """FY2017 first reported in a 10-K filed Feb 2018, then restated by a 10-K/A filed Jun 2019.
 
     The restating filing is modelled as an amendment with the same fiscal-year label, the
-    case where the statement builder keeps the later filing for a period. (SEC company facts
-    usually label a later filing's comparatives with that filing's own fiscal year, which the
-    annual builder already skips; there the cutoff mostly matters for quarterly views and
-    for which periods exist at all.)
+    case where the statement builder keeps the later filing for a period.
 
     Both carry the same fiscal year, so a builder that keeps the latest filing for a
     period shows the restated value unless the cutoff removes the amendment first.
