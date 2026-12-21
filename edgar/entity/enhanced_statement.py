@@ -1644,6 +1644,55 @@ class EnhancedStatementBuilder:
                 if self.industry_extension:
                     log.debug(f"Loaded {self.industry} industry extension")
 
+    def _apply_later_annual_reports(self,
+                                    facts_for_period: List[FinancialFact],
+                                    period_key: tuple,
+                                    period_facts: Dict[tuple, List[FinancialFact]]) -> List[FinancialFact]:
+        """Let a later annual filing's value for the same line replace the earlier one.
+
+        The annual builder keeps one period key per fiscal year, normally the one
+        whose SEC ``fiscal_year`` matches the year being shown. A later 10-K reports
+        the same period as a comparative under its own ``fiscal_year``, so a
+        restatement lands under a different key and was never shown (GH #2184).
+
+        A fact from another FY key with the same period_end replaces a shown fact
+        when it reports the same concept (after normalization, so CostOfGoodsSold
+        and CostOfGoodsAndServicesSold count as one line) for the same dates and
+        was filed later. Lines the later filing does not repeat keep their values,
+        and concepts that only appear in the comparative are not added: a
+        comparative often covers part of a statement and must not displace a
+        full year.
+        """
+        _, _, period_end = period_key
+        if not period_end or not facts_for_period:
+            return facts_for_period
+
+        def line_key(fact: FinancialFact) -> tuple:
+            concept = fact.concept.split(':', 1)[-1] if ':' in fact.concept else fact.concept
+            return self._normalize_concept(concept), fact.period_start, fact.period_end
+
+        latest: Dict[tuple, FinancialFact] = {}
+        for other_key, other_facts in period_facts.items():
+            if other_key == period_key or other_key[1] != 'FY' or other_key[2] != period_end:
+                continue
+            for fact in other_facts:
+                key = line_key(fact)
+                prior = latest.get(key)
+                if prior is None or (fact.filing_date or date.min) > (prior.filing_date or date.min):
+                    latest[key] = fact
+
+        if not latest:
+            return facts_for_period
+
+        merged = []
+        for fact in facts_for_period:
+            later = latest.get(line_key(fact))
+            if later is not None and (later.filing_date or date.min) > (fact.filing_date or date.min):
+                merged.append(later)
+            else:
+                merged.append(fact)
+        return merged
+
     def _normalize_concept(self, concept: str) -> str:
         """Normalize concept names for matching."""
         # Remove namespace prefix
@@ -2114,7 +2163,8 @@ class EnhancedStatementBuilder:
                     else:
                         # Instant facts (balance sheet items) don't have duration
                         filtered_facts.append(fact)
-                period_facts_by_label[label] = filtered_facts
+                period_facts_by_label[label] = self._apply_later_annual_reports(
+                    filtered_facts, period_key, period_facts)
             elif not annual:
                 for sibling_pk in quarterly_pks_by_label.get(label, []):
                     if sibling_pk != period_key:
