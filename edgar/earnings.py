@@ -2564,28 +2564,64 @@ def _is_dash(text: str) -> bool:
 
 def _header_rows_in_body(table_node, label_end: int) -> list:
     """Rows of header text that the HTML parser left among the body rows, above the first row
-    with a value (GH #2176). Oracle's tables mark no header row, so the
-    parser takes "2024 GAAP | Adj. | ... | GAAP | Non-GAAP" as the header and leaves the row
-    above it, "Three Months Ended November 30, | % Increase (Decrease) in US $ | ...", in the
-    body. Without it the percent-change columns are labelled "GAAP" and "Non-GAAP", and their
-    9% becomes a revenue fact of $9,000,000.
+    with a value (GH #2176). Oracle's tables mark no header row, so the parser takes
+    "2024 GAAP | Adj. | ... | GAAP | Non-GAAP" as the header and leaves the row above it,
+    "Three Months Ended November 30, | % Increase (Decrease) in US $ | ...", in the body.
+    Without it the percent-change columns are labelled "GAAP" and "Non-GAAP", and their 9%
+    becomes a revenue fact of $9,000,000.
 
-    A row counts when it has text, none of it in the label column (every cell starts at or
-    after ``label_end``) and none of it a number or currency mark."""
-    rows = []
-    for row in table_node.rows:
+    A row counts only when it has text, none of it in the label column, and every cell names
+    a period ("Three Months Ended November 30,") or a change column ("% Increase (Decrease)"),
+    so a note such as "(Unaudited)" does not. One cell spanning all the value columns is a
+    note, not a header: "(Unaudited, in millions, except % data)" would otherwise make every
+    column a change column. And when a row further down names a period of its own ("Year
+    Ended December 31," under a "Three Months Ended" block), no period row from the top is
+    used, since it does not cover the blocks below it."""
+    body = _body_cells(table_node.rows)
+    value_starts = [start for _, _, cells in body for start, _, _ in cells]
+    value_ends = [end for _, _, cells in body for _, end, _ in cells]
+    if not value_starts:
+        return []
+    first_value, last_value = min(value_starts), max(value_ends)
+
+    def header_cells(row):
+        """(cells, names_a_period) when the row is header text over the value columns, else None."""
         col = 0
         cells = []
         for cell in row.cells:
             start, col = col, col + max(cell.colspan or 1, 1)
-            if cell.content.strip():
-                cells.append((start, cell.content.strip()))
-        if not cells:
+            text = re.sub(r'\s+', ' ', cell.content).strip()
+            if text:
+                cells.append((start, col, text))
+        if not cells or any(start < label_end for start, _, _ in cells):
+            return None
+        if any(_is_numeric_or_currency(text) for _, _, text in cells):
+            return None
+        if len(cells) == 1 and cells[0][0] <= first_value and cells[0][1] >= last_value:
+            return None
+        periods = [text for _, _, text in cells if _SPAN_PHRASE.match(text) or _dated_phrase(text)]
+        if not all(text in periods or _is_change_column(text) for _, _, text in cells):
+            return None
+        return bool(periods)
+
+    rows, period_rows, seen_value = [], [], False
+    for row in table_node.rows:
+        texts = [c.content.strip() for c in row.cells if c.content.strip()]
+        if not texts:
             continue
-        if any(_is_numeric_or_currency(text) for _, text in cells):
-            break
-        if all(start >= label_end for start, _ in cells):
-            rows.append(row.cells)
+        if any(_is_numeric_or_currency(text) for text in texts):
+            seen_value = True
+            continue
+        named = header_cells(row)
+        if named is None:
+            continue
+        if seen_value:
+            if named:
+                # A later block names its own period: the top one is not the whole table's
+                return [r for r, is_period in zip(rows, period_rows, strict=True) if not is_period]
+            continue
+        rows.append(row.cells)
+        period_rows.append(named)
     return rows
 
 

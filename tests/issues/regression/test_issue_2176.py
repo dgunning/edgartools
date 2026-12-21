@@ -68,3 +68,67 @@ def test_revenue_takes_the_period_in_the_recovered_header_row(oracle_facts, valu
         assert fact.period_type == "duration"
         assert (fact.period_start, fact.period_end) == (period_start, period_end)
         assert (fact.fiscal_year, fact.fiscal_period) == (fiscal_year, fiscal_period)
+
+
+# Rows of the body that are not headers (review of the fix for GH #2176). Each table is small and
+# synthetic; none of these shapes appears in the committed fixtures, so each case is pinned to
+# what main reads from it.
+
+def _page(rows: str, header: tuple) -> str:
+    head = "<thead><tr>" + "".join(f"<th>{c}</th>" for c in header) + "</tr></thead>"
+    return f"<html><body><p>Results</p><table>{head}<tbody>{rows}</tbody></table></body></html>"
+
+
+def _row(*cells) -> str:
+    return "<tr>" + "".join(
+        f'<td colspan="{c[1]}">{c[0]}</td>' if isinstance(c, tuple) else f"<td>{c}</td>" for c in cells
+    ) + "</tr>"
+
+
+_BALANCE_ROWS = (_row("Cash and cash equivalents", "100", "90")
+                 + _row("Total assets", "900", "880")
+                 + _row("Total liabilities", "500", "490"))
+
+
+def _facts(html: str):
+    release = EarningsRelease(SimpleNamespace(content=html, document="synthetic.htm"), "1231")
+    facts = release.to_facts_dataframe()
+    return facts[facts.numeric_value.notna()]
+
+
+def test_a_note_spanning_the_value_columns_is_not_a_header():
+    # The "%" in the note made both columns change columns, and every fact went
+    html = _page(_row("", ("(Unaudited, in millions, except % data)", 2)) + _BALANCE_ROWS,
+                 ("", "June 30, 2025", "December 31, 2024"))
+    facts = _facts(html)
+    assert len(facts) == 6
+    assert set(facts.period_end) == {date(2025, 6, 30), date(2024, 12, 31)}
+    assert set(facts[facts.label == "Total assets"].numeric_value) == {900_000_000, 880_000_000}
+
+
+@pytest.mark.parametrize("note", [("(Unaudited)", 2), ("(Unaudited)", 1)])
+def test_an_unaudited_row_leaves_the_dates_alone(note):
+    # "(Unaudited) - June 30, 2025" no longer read as a date, so the facts lost their period_end
+    html = _page(_row("", note) + _BALANCE_ROWS, ("", "June 30, 2025", "December 31, 2024"))
+    facts = _facts(html)
+    assert len(facts) == 6
+    assert set(facts.period_end) == {date(2025, 6, 30), date(2024, 12, 31)}
+
+
+def test_the_first_block_period_is_not_given_to_the_blocks_below():
+    # The full-year 25,920 came back as 2024-10-01 to 2024-12-31. With no period for the whole
+    # table, no period is better than the first block's.
+    html = _page(_row("Sales:", "", "")
+                 + _row("", ("Three Months Ended December 31,", 2))
+                 + _row("Revenues", "6,388", "6,406")
+                 + _row("Operating income", "2,843", "2,896")
+                 + _row("Net income", "2,017", "2,039")
+                 + _row("", ("Year Ended December 31,", 2))
+                 + _row("Revenues", "25,920", "25,494")
+                 + _row("Net income", "8,223", "8,469"),
+                 ("", "2024", "2023"))
+    facts = _facts(html)
+    full_year = facts[facts.numeric_value.isin([25_920, 25_494, 8_223, 8_469])]
+    assert len(full_year) == 4
+    assert full_year.period_start.isna().all()
+    assert not (facts.period_start == date(2024, 10, 1)).any()
