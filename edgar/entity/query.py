@@ -37,6 +37,12 @@ if TYPE_CHECKING:
     from edgar.enums import PeriodType
 
 
+
+def _filed_order(fact: 'FinancialFact') -> tuple:
+    """Sort key for 'filed last': filing date, then accession number (same-day tie-break)."""
+    return (fact.filing_date or date.min, fact.accession or '')
+
+
 class FactQuery:
     """
     Fluent query builder for financial facts with AI-ready features.
@@ -336,6 +342,19 @@ class FactQuery:
         amendment has one row per filing that reported it; this keeps the row from
         the most recent of them, so the answer is one value per period. Facts with
         different dimensions are kept apart, and the default behaviour is unchanged.
+
+        Filings made on the same day are ordered by accession number, so the result
+        does not depend on the order of the facts.
+
+        The collapse runs after every other filter, so filters can still return the
+        superseded value: ``by_fiscal_year(2017)`` returns a restated fact under the
+        fiscal year the SEC labels it, and ``by_form_type("10-K")`` drops a restatement
+        filed as a 10-K/A. Filter by form or year only if that is the filing you want.
+
+        A filing with a scale error is returned as filed until a later amendment
+        corrects it. Example: IES Holdings' 10-K filed 2013-12-17 reported one net loss
+        as -37,823 (a scale error), and a 10-K/A filed 2014-01-06 corrected it. Between
+        those dates the method returns the uncorrected figure, as that filing states it.
 
         Returns:
             Self for method chaining
@@ -1030,14 +1049,19 @@ class FactQuery:
 
     @staticmethod
     def _collapse_to_latest_filed(facts: List[FinancialFact]) -> List[FinancialFact]:
-        """Keep, for each (concept, period, unit, dimensions), the fact with the latest filing_date."""
+        """Keep, for each (concept, period, unit, dimensions), the fact filed last.
+
+        Ties on filing_date are broken by the higher accession number, so the result
+        does not depend on the order of ``facts``. Two facts with the same key, date
+        and accession are the same filing reporting the value twice; the first is kept.
+        """
         min_date = date.min
         best: Dict[tuple, FinancialFact] = {}
         for fact in facts:
             dims = tuple(sorted(fact.dimensions.items())) if fact.dimensions else ()
             key = (fact.concept, fact.period_start, fact.period_end, fact.period_type, fact.unit, dims)
             current = best.get(key)
-            if current is None or (fact.filing_date or min_date) > (current.filing_date or min_date):
+            if current is None or _filed_order(fact) > _filed_order(current):
                 best[key] = fact
         kept = {id(f) for f in best.values()}
         return [f for f in facts if id(f) in kept]

@@ -58,3 +58,23 @@ def test_cutoff_before_amendment_keeps_original(ies_facts):
     rows = _query(ies_facts).as_of(date(2012, 3, 29)).latest_filed_per_period().execute()
     assert [f.value for f in rows if f.dimensions is None] == [-37693000]
     assert [(f.accession, f.filing_date) for f in rows if f.dimensions is None] == [('0001193125-11-346104', date(2011, 12, 20))]
+
+
+def test_same_day_filings_pick_the_same_fact_in_either_order():
+    # Two filings on 2012-03-30 report the same key (as in IES's full company facts).
+    # The higher accession number wins whatever the list order, so the answer is fixed.
+    same_day_10q = _fact(4051000, date(2012, 3, 30), '0001193125-12-100000')
+    same_day_10ka = _fact(59000, date(2012, 3, 30), '0001193125-12-143671')
+    picked = []
+    for facts in ([same_day_10q, same_day_10ka], [same_day_10ka, same_day_10q]):
+        rows = _query(facts).as_of(date(2012, 3, 30)).latest_filed_per_period().execute()
+        assert len(rows) == 1
+        picked.append((rows[0].accession, rows[0].value))
+    assert picked[0] == picked[1] == ('0001193125-12-143671', 59000)
+
+
+def test_same_filing_twice_keeps_one_row():
+    a = _fact(-37823000, date(2012, 3, 30), '0001193125-12-143671')
+    b = _fact(-37823000, date(2012, 3, 30), '0001193125-12-143671')
+    rows = _query([a, b]).as_of(date(2012, 3, 30)).latest_filed_per_period().execute()
+    assert len(rows) == 1
