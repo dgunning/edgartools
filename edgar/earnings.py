@@ -226,6 +226,49 @@ _ROW_TYPE_PATTERNS = {
 }
 
 
+# A row that goes into a per-share figure and is not one: "Shares used to compute basic net
+# income per share", "Net income for diluted earnings per share calculation"
+_PER_SHARE_INPUT = re.compile(
+    r'\bused\s+(?:in|to|for)\b.*(?:\bper\b.*\bshare\b|\beps\b|\bper\s+ads\b)'
+    r'|\bfor\b.*(?:\bper\b.*\bshare\b|\beps\b).*\b(?:calculation|computation)\b'
+    r'|\b(?:numerator|denominator)\b', re.IGNORECASE)
+# The same without "calculation": "Net income available for basic earnings per share"
+_FOR_PER_SHARE = re.compile(r'\bfor\s+(?:basic|diluted)\b.*(?:\bper\b.*\bshare\b|\beps\b)', re.IGNORECASE)
+_PER_SHARE = re.compile(r'\bper\b.*\bshare\b|\beps\b|\bper\s+ads\b', re.IGNORECASE)
+_SHARES_WORD = re.compile(r'\bshares\b|\badss?\b|\bweighted[\s-]average\b|\bdenominator\b|\bdilutive\s+securities\b',
+                          re.IGNORECASE)
+# An income line, and a heading over the working of a per-share figure
+_INCOME_LINE = re.compile(r'^(?:(?:adjusted|non-gaap|gaap)\s+)*(?:net\s+)?\(?(?:income|earnings|loss)\b', re.IGNORECASE)
+_PER_SHARE_WORKING = re.compile(r'\b(?:calculation|computation)\b.*\bper\b.*\bshare\b'
+                                r'|\bper\b.*\bshare\b.*\b(?:calculation|computation)\b', re.IGNORECASE)
+
+
+def _per_share_input(label: str, parent_context: str) -> Optional[RowType]:
+    """SHARES or AMOUNT for a row that is an input of a per-share figure, else None.
+
+    The label holds "per share", so it was typed as one: Adobe's 459 million shares came out
+    as 459 USD/shares.
+    """
+    if len(label) > 200 or len(parent_context or '') > 200:
+        return None  # not a caption, and the patterns backtrack over long text
+    m = _PER_SHARE_INPUT.search(label)
+    if m:
+        what = label[:m.start()] or m.group(0)
+        # "Net cash provided by (used in) operating activities per share" is a per-share figure
+        if not _PER_SHARE.search(what) and not re.search(r'\bcash\b', what, re.IGNORECASE):
+            return RowType.SHARES if _SHARES_WORD.search(what) else RowType.AMOUNT
+    m = _FOR_PER_SHARE.search(label)
+    if m and not _PER_SHARE.search(label[:m.start()]):
+        if _SHARES_WORD.search(label[:m.start()]):
+            return RowType.SHARES
+        if _INCOME_LINE.match(label):
+            return RowType.AMOUNT
+    # Accenture lists net income under "CALCULATION OF EARNINGS PER SHARE:"
+    if _PER_SHARE_WORKING.search(parent_context or '') and _INCOME_LINE.match(label) and not _PER_SHARE.search(label):
+        return RowType.AMOUNT
+    return None
+
+
 def _classify_row_type(label: str, parent_context: str = '') -> RowType:
     """Classify a row's type based on its label text and optional parent context.
 
@@ -236,6 +279,9 @@ def _classify_row_type(label: str, parent_context: str = '') -> RowType:
     the parent "Earnings per share:" is passed as parent_context for "Basic"/"Diluted".
     """
     label_lower = label.lower()
+    per_share_input = _per_share_input(' '.join(label.split()), parent_context)
+    if per_share_input is not None:
+        return per_share_input
     # Check the label itself first
     for row_type, patterns in _ROW_TYPE_PATTERNS.items():
         for pattern in patterns:
