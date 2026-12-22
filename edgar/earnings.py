@@ -322,6 +322,9 @@ _BARE_DATE = re.compile(
 
 # A footnote marker between the words of a header: "Three Months Ended (1) - February 2, 2025"
 _FOOTNOTE_MARKER = re.compile(r'\s*\(\d{1,2}\)')
+# Footnote marks as printed: "1", "a", "(1)", "(a)", "(1)(2)", "1, 2". Not the "st" of "31st"
+_FOOTNOTE_MARKS = re.compile(r'\(?(?:\d{1,2}|[a-zA-Z])\)?(?:(?:\s*,\s*|\s+|(?<=\))(?=\())\(?(?:\d{1,2}|[a-zA-Z])\)?)*')
+_FOOTNOTE_LETTER = re.compile(r'[a-zA-Z]')
 
 # Headers that name a fiscal quarter or year without a date: "Q4 - 2024", "4Q24", "Q4 FY25",
 # "Fourth-Quarter - 2024", "Full Year - 2024", "Fiscal 2025 - Q2" (GH #2076), "FY24" (GH #2082).
@@ -1058,14 +1061,16 @@ def _caption_periods(table_node, columns, statement_type: 'StatementType') -> Di
 class _EarningsTableProcessor(TableProcessor):
     """Keep HTML footnote evidence until numeric earnings cells are extracted.
 
-    A plain suffix such as '1.2b' is ambiguous. Only raised single-letter
-    markers in an otherwise numeric cell are removed; the shared HTML parser
-    and the source document remain unchanged.
+    A plain suffix such as '1.2b' or '6,3881' is ambiguous. Only raised markers
+    in an otherwise numeric cell are removed, so "6,388" with a raised 1 is not
+    63,881. A year loses only a raised letter: the header parser reads "2024(1)".
+    The shared HTML parser and the source document remain unchanged.
     """
 
     def _extract_cell_content(self, elem):
-        def is_footnote(node):
-            if not re.fullmatch(r'[a-zA-Z]', (node.text_content() or '').strip()):
+        def is_footnote(node, marks=_FOOTNOTE_MARKS):
+            mark = ' '.join((node.text_content() or '').split())
+            if len(mark) > 20 or not marks.fullmatch(mark):
                 return False
             style = node.get('style', '')
             return (node.tag == 'sup'
@@ -1073,13 +1078,15 @@ class _EarningsTableProcessor(TableProcessor):
                     or (re.search(r'(?:^|;)\s*position\s*:\s*relative\b', style, re.I)
                         and re.search(r'(?:^|;)\s*top\s*:\s*-\s*\d', style, re.I)))
 
-        if any(is_footnote(node) for node in elem.iterdescendants()):
+        for marks in (_FOOTNOTE_MARKS, _FOOTNOTE_LETTER):
+            if not any(is_footnote(node, marks) for node in elem.iterdescendants()):
+                break
             cleaned = deepcopy(elem)
             for node in list(cleaned.iterdescendants()):
-                if node.getparent() is not None and is_footnote(node):
+                if node.getparent() is not None and is_footnote(node, marks):
                     node.drop_tree()  # Preserve tails, including a closing parenthesis.
             text = super()._extract_cell_content(cleaned)
-            if isinstance(_parse_numeric(text), float):
+            if isinstance(_parse_numeric(text), float) and (marks is _FOOTNOTE_LETTER or not _is_bare_year(text)):
                 return text
         return super()._extract_cell_content(elem)
 
@@ -3262,9 +3269,37 @@ def _period_phrase(text: str, start: int, end: int, occupied) -> Optional[str]:
     return phrase if phrase and not any(start <= v < end for v in occupied) else None
 
 
+# A complete figure and the bracketed footnote marks after it: "1,704,861(2)", "(119) (2)",
+# "12.5% (3)", "6,388(a)(b)", "6,388(1, 2)". A bracket on its own, "(2)", is a negative number.
+_FOOTNOTED_FIGURE = re.compile(
+    r'(?P<figure>[$€£¥]?\s*(?:\(\s*[$€£¥]?\s*[\d,]*\.?\d+\s*%?\s*\)|-?[$€£¥]?\s*[\d,]*\.?\d+)\s*%?)'
+    r'(?:\s*,?\s*\((?:\d{1,2}|[a-zA-Z])(?:\s?,\s?(?:\d{1,2}|[a-zA-Z]))*\))+')
+
+
+def _without_footnote_marks(s: str) -> str:
+    """A figure without the bracketed footnote marks printed after it, or the text as it is."""
+    if not s.rstrip().endswith(')'):
+        return s
+    # Whitespace is collapsed and only short text is matched: the pattern backtracks over long runs
+    text = ' '.join(s.split())
+    m = _FOOTNOTED_FIGURE.fullmatch(text) if len(text) <= 40 else None
+    if not m:
+        return s
+    figure = m['figure'].strip()
+    # "457(c)" and "10.72(a)" are references, not figures: a letter counts only after a number
+    # printed as one, with a currency, comma, percent or bracket. "(1)(2)" is two marks.
+    if re.fullmatch(r'\(\d{1,2}\)', figure) or (
+            re.fullmatch(r'[\d.]+', figure) and re.search(r'\([a-zA-Z]', text)):
+        return s
+    # "2025 (1)" is a year with a note, the label of a maturity row
+    if re.fullmatch(r'(?:19|20)\d\d', figure) and text[len(figure)] == ' ':
+        return s
+    return figure
+
+
 def _is_numeric_or_currency(s: str) -> bool:
     """Check if string is a number or currency symbol."""
-    s = s.strip()
+    s = _without_footnote_marks(s).strip()
     if s in ('$', '—', '-', '–', '%', '(', ')'):
         return True
     cleaned = s.replace(',', '').replace('$', '').replace('(', '').replace(')', '').replace('%', '').replace('*', '')
@@ -3349,7 +3384,8 @@ def _parse_numeric(val) -> Union[float, str, None]:
     except (ValueError, TypeError):
         pass
 
-    s = str(val).strip()
+    # "1,704,861(2)" is 1,704,861 with a footnote, not a negative 17,048,612
+    s = _without_footnote_marks(str(val)).strip()
     if s in ('—', '-', '–', '', '*'):
         return None
 
