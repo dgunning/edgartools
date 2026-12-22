@@ -943,6 +943,7 @@ def _contains_table(node) -> bool:
 
 _RESULTS_TITLE = re.compile(r'\b(?:results|highlights|summary|overview|review|release)\W*$', re.IGNORECASE)
 _BALANCE_SHEET_TITLE = re.compile(r'\bbalance\s+sheets?\b|\bfinancial\s+(?:position|condition)\b', re.IGNORECASE)
+_AS_OF = re.compile(r'\bas\s+(?:of|at)\b', re.IGNORECASE)
 
 
 def _caption_headers(table_node) -> Dict[int, str]:
@@ -991,15 +992,19 @@ def _names_own_period(table_node) -> bool:
     bare year ("Year Ended | 2024 | 2023"), or in a row with no figures ("Full Year"). Rows down
     to the first figures are header rows; below them a heading counts only when all of it is a
     period, or it is short and holds a period word ("Full Year Results (in millions)"), so a
-    sentence does not."""
+    sentence does not. "As of" and a balance sheet's title count too: the figures are balances,
+    and every caption read here is a span."""
     def names(text, heading=False):
         if _COLUMN_YEAR.match(text) or _is_change_column(text):
             return False  # "2024", "Year-over-Year Change"
         if heading and len(re.sub(r'\([^)]*\)', '', text).split()) > 5:
             return _names_period(text)
-        return _names_period_word(text) or _names_period(text)
+        return names_balances(text) or _names_period_word(text) or _names_period(text)
 
-    if table_node.caption and _names_period_word(table_node.caption):
+    def names_balances(text):
+        return bool(_AS_OF.search(text) or _BALANCE_SHEET_TITLE.search(text))
+
+    if table_node.caption and (_names_period_word(table_node.caption) or names_balances(table_node.caption)):
         return True
     in_header = True
     for cells in [*table_node.headers, *(row.cells for row in table_node.rows)]:

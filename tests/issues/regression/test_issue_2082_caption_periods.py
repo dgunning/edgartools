@@ -361,6 +361,26 @@ def test_a_balance_sheet_title_stops_the_search_whatever_the_table():
     assert facts.period_type.isna().all()
 
 
+_NET_DEBT = ("<tr><td>Cash and cash equivalents</td><td>10</td><td>9</td></tr>"
+             "<tr><td>Total debt</td><td>50</td><td>48</td></tr>"
+             "<tr><td>Net debt</td><td>40</td><td>39</td></tr>")
+
+
+@pytest.mark.parametrize("table", [
+    f"<table><tr><td></td><td colspan='2'>As of</td></tr><tr><td></td>{YEARS}</tr>{_NET_DEBT}</table>",
+    f"<table><tr><td>As of</td>{YEARS}</tr>{_NET_DEBT}</table>",
+    f"<table><tr><td colspan='3'>Balance Sheet Data</td></tr><tr><td></td>{YEARS}</tr>{_NET_DEBT}</table>",
+    f"<table><caption>Balance Sheet Data</caption><tr><td></td>{YEARS}</tr>{_NET_DEBT}</table>",
+    # A heading further down: the rows under it are balances
+    f"<table><tr><td></td>{YEARS}</tr>{_ROWS}<tr><td colspan='3'>Balance Sheet Data</td></tr>{_NET_DEBT}</table>",
+])
+def test_a_table_of_balances_takes_no_span_from_a_caption(table):
+    # Too small to be recognised as a balance sheet, but its own heading says what it holds
+    facts = _captioned(QUARTER, table)
+    assert (facts.label == "Net debt").sum() == 2
+    assert facts.period_type.isna().all()
+
+
 @pytest.mark.parametrize("columns", [["2023", "2024"], ["2023"]])
 def test_the_period_follows_its_column_when_the_dataframe_is_rearranged(columns):
     html = f"<html><body><p>{QUARTER}</p>{_table(YEARS)}</body></html>"
