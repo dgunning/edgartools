@@ -2139,9 +2139,10 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
                 elif 'billion' in content:
                     return Scale.BILLIONS
 
-    # 5. Check DataFrame index labels (e.g. "(In millions, except per share data)")
+    # 5. Check DataFrame index labels (e.g. "(In millions, except per share data)"), with the
+    # labels of repeated header rows that were left out of the index (GH #2177)
     if hasattr(df, 'index'):
-        for label in df.index[:5]:
+        for label in df.attrs.get('_scale_labels', df.index)[:5]:
             label_lower = str(label).lower()
             if 'in millions' in label_lower or '(millions)' in label_lower:
                 return Scale.MILLIONS
@@ -2566,13 +2567,28 @@ def _header_text(text: str) -> str:
     return re.sub(r'\s+', ' ', text).strip()
 
 
+def _is_heading_text(text: str) -> bool:
+    """Whether a cell is worded as a column heading: a period ("Q4", "June 30, 2025"), a year, or
+    a change heading in words ("% Change"). A value such as "5%" or "—" is not one."""
+    if _names_period(text) or _YEAR_PATTERN.search(text):
+        return True
+    return (_is_change_column(text) and any(ch.isalpha() for ch in text)
+            and not any(ch.isdigit() for ch in text))
+
+
 def _repeats_header_row(label: str, values: List[str], header_texts: List[List[str]]) -> bool:
     """Whether a body row is one of the table's header rows printed again: its cells after the
     label are that header row's cells after its first ("2024 | 2023 | % Change | ..."), or the
     whole row is the header row ("Q4 | Full Year"). A row of years that is not a copy of a
     header row ("Maturity | 2027 | 2029") is data, and so is a single value that copies a
-    header cell unless it is a change heading."""
+    header cell unless it is a change heading.
+
+    The parser can read a data row near the top as a header row ("Current assets | — | —",
+    "Sales growth | 5%"), and a later row with the same values is still data. So one of the
+    repeated cells has to be worded as a heading."""
     row = [_header_text(v) for v in values]
+    if not any(_is_heading_text(v) for v in row):
+        return False
     for header in header_texts:
         if [_header_text(label)] + row == header:
             return True
@@ -2782,6 +2798,7 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     row_parent_contexts = []  # Parent context for each data row (for row type classification)
     row_positions = []  # Grid positions of each data row's value cells
     label_ends = []  # Grid column where each data row's label cell ends
+    scale_labels = []  # Labels of the data rows and of the repeated header rows skipped below
     current_parent_context = ''  # Tracks the most recent label-only row
 
     # Skip later rows that hold only dates, once the header was read from such a row. A header
@@ -2832,10 +2849,13 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
 
         if label_cell and data_cells and _repeats_header_row(label_cell, data_cells, header_texts):
             # The header printed again partway down (J&J's "Q4 | Full Year" and "2024 | 2023 |
-            # % Change" over its non-GAAP block) is not a row of values (GH #2177)
+            # % Change" over its non-GAAP block) is not a row of values (GH #2177). Its label
+            # can be the only place the table states its scale ("Non-GAAP ($ in Millions)").
+            scale_labels.append(label_cell)
             continue
         if label_cell and data_cells:
             row_labels.append(label_cell)
+            scale_labels.append(label_cell)
             # Track parent context for this row (used for row type classification)
             row_parent_contexts.append(current_parent_context)
             merged_data = _merge_currency_symbols(data_cells)
@@ -2870,7 +2890,7 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     if aligned is not None:
         columns, padded_data = aligned
         df = pd.DataFrame(padded_data, columns=columns)
-        return _finish_dataframe(df, row_labels, row_parent_contexts)
+        return _finish_dataframe(df, row_labels, row_parent_contexts, scale_labels)
 
     # A row of fiscal labels (they carry no four-digit year) is a header only when its labels
     # line up with the values under them. The left-to-right fallback below would zip "FY24 |
@@ -2904,10 +2924,11 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
         columns.extend([f"Col_{i}" for i in range(len(columns), len(padded_data[0]))])
 
     df = pd.DataFrame(padded_data, columns=columns[:len(padded_data[0])] if padded_data else columns)
-    return _finish_dataframe(df, row_labels, row_parent_contexts)
+    return _finish_dataframe(df, row_labels, row_parent_contexts, scale_labels)
 
 
-def _finish_dataframe(df: pd.DataFrame, row_labels: List[str], row_parent_contexts: List[str]) -> pd.DataFrame:
+def _finish_dataframe(df: pd.DataFrame, row_labels: List[str], row_parent_contexts: List[str],
+                      scale_labels: List[str]) -> pd.DataFrame:
     """Set row labels, object dtype and parsed numbers on an extracted table."""
     if row_labels and len(row_labels) >= len(df):
         df.index = row_labels[:len(df)]
@@ -2931,6 +2952,8 @@ def _finish_dataframe(df: pd.DataFrame, row_labels: List[str], row_parent_contex
 
     # Attach parent contexts for row type classification
     df.attrs['_row_parent_contexts'] = row_parent_contexts[:len(df)]
+    # The labels to read a scale from, a skipped repeated header's included (GH #2177)
+    df.attrs['_scale_labels'] = scale_labels
 
     return df
 
