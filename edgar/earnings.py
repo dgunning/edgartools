@@ -740,10 +740,67 @@ def _label_to_concept(label: str) -> str:
     if element is not None:
         return f'us-gaap:{element}'
 
-    # Fallback: normalize to PascalCase
-    # "Net sales" → "NetSales", "Adj. EBITDA" → "AdjEbitda"
+    return _pascal_case_name(label)
+
+
+def _pascal_case_name(label: str) -> str:
+    """A label's PascalCase form, with no prefix: "Net sales" → "NetSales", "Adj. EBITDA" → "AdjEbitda"."""
     words = re.sub(r'[^a-zA-Z0-9\s]', '', label).split()
     return ''.join(w.capitalize() for w in words) if words else label
+
+
+# The heading over a cash flow statement's working-capital lines: "Changes in operating assets
+# and liabilities:", "Changes in working capital items", "(Increase) decrease in:". One that only
+# mentions a change does not count ("Non-cash investing and financing changes:").
+_CHANGES_HEADING = re.compile(
+    r'\b(?:changes?|increases?|decreases?)\b.*\b(?:assets?|liabilit(?:y|ies)|working[\s-]+capital'
+    r'|operating\s+(?:accounts|items|balances))\b'
+    r'|^\W*(?:changes?|increases?|decreases?)(?:\W+(?:increases?|decreases?))?\W+in\W*$', re.IGNORECASE)
+
+# The rows that close those lines: "Net cash from operations", "Net increase (decrease) in cash"
+_CASH_TOTAL = re.compile(
+    r'\bcash\b.*\b(?:operations|operating|investing|financing)\b'
+    r'|\b(?:change|increase|decrease)\b.*\bin\s+cash\b', re.IGNORECASE)
+
+
+def _working_capital_rows(labels, headings) -> List[bool]:
+    """For each row of a cash flow statement, whether it is one of the working-capital changes.
+
+    A heading stays in force until the next one, so the block also ends at the first cash
+    total: a closing cash balance printed after it is not a change, though its column covers
+    the same quarter or year.
+    """
+    rows, previous, closed = [], None, False
+    for i, label in enumerate(labels):
+        heading = headings[i] if i < len(headings) else ''
+        if heading != previous:
+            previous, closed = heading, False
+        closed = closed or bool(_CASH_TOTAL.search(str(label)))
+        rows.append(not closed and bool(_CHANGES_HEADING.search(heading or '')))
+    return rows
+
+
+def _change_concept(label: str) -> str:
+    """The concept for a working-capital change on a cash flow statement (GH #2145).
+
+    The statement repeats balance-sheet captions ("Accounts receivable") for the change in that
+    balance, but the caption's concept is an instant balance (``us-gaap:AccountsReceivableNet``).
+    The change is named ``ChangeInAccountsReceivable`` instead. The plain PascalCase name would
+    not do: a bare name is read as us-gaap, where ``AccountsPayable`` is an instant too. The
+    duration elements (``IncreaseDecreaseInAccountsReceivable``) are not used because their
+    sign follows the balance, the opposite of the cash-flow figure for an asset, and values are
+    kept as printed.
+    """
+    concept = _label_to_concept(label)
+    return f'ChangeIn{_pascal_case_name(label)}' if _is_instant_element(concept) else concept
+
+
+def _is_instant_element(concept: str) -> bool:
+    """Whether the standard taxonomy declares this concept an instant (a balance). A bare name
+    is looked up as us-gaap, as ``get_standard_declaration`` reads it."""
+    from edgar.xbrl.parsers.concepts import get_standard_declaration
+    declaration = get_standard_declaration(concept)
+    return declaration is not None and declaration.get('period_type') == 'instant'
 
 
 # ── Unit mapping from RowType ─────────────────────────────────────────────
@@ -1411,6 +1468,13 @@ class FinancialTable:
         AMOUNT rows are scaled by the table's scale factor; PER_SHARE,
         SHARES, and PERCENTAGE rows are left unscaled.
 
+        A caption can have two concepts. "Accounts payable" is
+        ``us-gaap:AccountsPayableCurrent`` on a balance sheet, but among the working-capital
+        changes of a cash flow statement it is ``ChangeInAccountsPayable``, the change over the
+        column's period with the sign the release prints. That name is not a us-gaap element, so
+        it does not join to XBRL facts: ``IncreaseDecreaseInAccountsPayable`` and its siblings
+        carry the sign of the balance instead (GH #2145).
+
         Args:
             fiscal_year_end: The company's fiscal year end as "MMDD" ("0630" for
                 Microsoft). fiscal_year and fiscal_period follow that calendar; without
@@ -1431,6 +1495,13 @@ class FinancialTable:
         caption_periods = self.dataframe.attrs.get('_caption_periods') or {}
         records = []
         df = self.dataframe
+        # Each row's concept, and the one it takes in a column that covers a period
+        concepts = [_label_to_concept(str(label)) for label in df.index]
+        period_concepts = concepts
+        if self.statement_type == StatementType.CASH_FLOW:
+            changes = _working_capital_rows(df.index, df.attrs.get('_row_parent_contexts', []))
+            period_concepts = [_change_concept(str(label)) if change else concept
+                               for label, change, concept in zip(df.index, changes, concepts, strict=True)]
 
         # Columns are read by position: two periods may share a label ("September 30,")
         for col_pos, col in enumerate(df.columns):
@@ -1469,7 +1540,7 @@ class FinancialTable:
                     numeric_val = numeric_val * self.scale.value
 
                 records.append({
-                    'concept': _label_to_concept(label),
+                    'concept': (period_concepts if period_info['period_type'] == 'duration' else concepts)[pos],
                     'label': label,
                     'value': str(raw_val),
                     'numeric_value': numeric_val,
