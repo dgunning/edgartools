@@ -34,6 +34,7 @@ import pandas as pd
 from edgar.documents import HTMLParser
 from edgar.documents import parse_html as parse_html
 from edgar.documents.strategies.table_processing import TableProcessor
+from edgar.documents.types import NodeType
 
 logger = logging.getLogger(__name__)
 
@@ -387,7 +388,10 @@ def _parse_fiscal_label(header: str) -> Optional[Dict[str, object]]:
             year += 2000
         groups = m.groupdict()
         if groups.get('ordinal'):
-            quarter = _ORDINAL_QUARTERS[groups['ordinal'].lower()]
+            # A case-insensitive match can lower to a word not in the table ("FİRST")
+            quarter = _ORDINAL_QUARTERS.get(groups['ordinal'].lower())
+            if quarter is None:
+                continue
         elif groups.get('q'):
             quarter = int(groups['q'])
         else:
@@ -825,6 +829,232 @@ def _declared_table_units(context):
     return None
 
 
+# A year in a caption, with the month and day before it when written: "January 26, 2025", "2023"
+_CAPTION_ITEM = re.compile(
+    r'(?:(?P<month_day>(?:January|February|March|April|May|June|July|August|September|October|'
+    r'November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.?\s+\d{1,2}),?\s*)?'
+    r'(?P<year>(?:19|20)\d{2})\b', re.IGNORECASE)
+_CAPTION_JOIN = re.compile(r'\s*(?:,\s*and|,|and|&)\s*', re.IGNORECASE)
+_CAPTION_UNAUDITED = re.compile(r'\s*[-–—]?\s*\(?\s*unaudited\s*\)?\s*$', re.IGNORECASE)
+# A column label that is a year, under a group that names no period: "2025", "WORLDWIDE - 2023(a)"
+_COLUMN_YEAR = re.compile(
+    r'^(?:(?P<group>.+?)\s+-\s+)?(?P<year>(?:19|20)\d{2})\s*(?:\([A-Za-z0-9]{1,2}\))?$')
+# A word that names a period or its length: a column group or a caption line holding one is
+# not read as naming no period ("Annual - 2024", "TTM - 2024", "ANNUAL RESULTS", "1Q24").
+# Dots are taken out first, so "Y.T.D." reads as "YTD".
+_PERIOD_WORD = re.compile(
+    r'(?:19|20)\d{2}|\b(?:months?|monthly|mos|mths?|weeks?|weekly|wks?|quarters?|quarterly|qtrs?'
+    r'|years?|yearly|yrs?|annual(?:ly)?|ytd|qtd|mtd|ttm|ltm|trailing|cumulative|fiscal|ended|half'
+    r'|semi-?annual|period|to-?date|predecessor|successor|mo|(?:fy|q[1-4]|[1-4]q|h[12]|[12]h)[a-z0-9]*'
+    r'|january|february|march|april|may|june|july|august|september|october|november|december'
+    r'|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b', re.IGNORECASE)
+_NUMERIC_DATE = re.compile(r'\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b')
+
+
+def _names_period_word(text: str) -> bool:
+    """Whether text names a period, a month or a date, read with its dots taken out and again
+    with single letters joined, so "Y.T.D." and "Y-T-D" read as "YTD"."""
+    plain = text.replace('.', '')
+    joined = re.sub(r'\b(\w)-(?=\w\b)', r'\1', plain)
+    return bool(_PERIOD_WORD.search(plain) or _PERIOD_WORD.search(joined) or _NUMERIC_DATE.search(text))
+
+
+def _caption_period_headers(line: str) -> Dict[int, str]:
+    """The period header for each year a table caption names, by year (GH #2082).
+
+    "For the Three Months Ended January 26, 2025 and January 28, 2024" gives 2025 and 2024 a
+    three-month period ending on each date; "Three Months Ended December 31, 2024 and 2023"
+    gives 2023 the same month and day. "FOURTH-QUARTER 2024 and 2023 - (UNAUDITED)" gives a
+    fiscal quarter with no dates. The whole line has to be the caption, so a sentence that
+    mentions a period gives nothing, and so does a caption that names two period lengths
+    ("Three and Twelve Months Ended"), or one year twice with different dates.
+    """
+    line = _CAPTION_UNAUDITED.sub('', re.sub(r'\s+', ' ', line)).strip()
+    if not line or len(line) > 150 or _names_two_spans(line):
+        return {}
+    items = list(_CAPTION_ITEM.finditer(line))
+    if not items or line[items[-1].end():].strip():
+        return {}
+    if any(not _CAPTION_JOIN.fullmatch(line[a.end():b.start()]) for a, b in zip(items[:-1], items[1:], strict=True)):
+        return {}
+    lead = line[:items[0].start()].strip()
+
+    headers: Dict[int, Optional[str]] = {}
+    month_day = None
+    for item in items:
+        year = int(item['year'])
+        if items[0]['month_day']:
+            if not item['month_day'] and not _month_end_in(month_day, year, lead):
+                return {}
+            month_day = _full_month_day(item['month_day']) or month_day
+            # A span is required: a date alone may be the second line of a split caption
+            # ("Three Months Ended" over "December 31, 2024 and 2023"), not a balance date
+            phrase = _dated_phrase(f'{lead} {month_day}') if re.search(r'\bended\b', lead, re.I) else None
+            header = f'{phrase} - {year}' if phrase else None
+            if header and _parse_period_header(header)['period_end'] is None:
+                header = None
+        else:
+            label = re.sub(r'^for\s+the\s+', '', lead, flags=re.IGNORECASE)
+            header = f'{label} {year}' if label and not item['month_day'] else None
+            if header and _parse_fiscal_label(header) is None:
+                header = None
+        if header is None:
+            return {}
+        # The same year twice with different periods can't be paired with a year column
+        headers[year] = header if headers.get(year, header) == header else None
+    return {year: header for year, header in headers.items() if header}
+
+
+_MONTH_NAMES = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+                'September', 'October', 'November', 'December')
+
+
+def _full_month_day(month_day: Optional[str]) -> Optional[str]:
+    """A caption's month and day with the month written out: "Dec. 31" -> "December 31"."""
+    if not month_day:
+        return None
+    month_name, day = month_day.replace('.', ' ').split()
+    month = _MONTH_NUMBERS.get(month_name.lower())
+    return f'{_MONTH_NAMES[month - 1]} {day}' if month else None
+
+
+def _month_end_in(month_day: Optional[str], year: int, lead: str) -> bool:
+    """Whether a bare year after a date ("December 31, 2024 and 2023") can take that month and
+    day: only a month end of a month-counted span. A week-based period ("12 Weeks Ended
+    February 1, 2025 and 2024") ends on a different day each year."""
+    if not month_day or re.search(r'\bweeks?\b', lead, re.IGNORECASE):
+        return False
+    month_name, day = month_day.split()
+    month = _MONTH_NUMBERS.get(month_name.lower())
+    return month is not None and int(day) == monthrange(year, month)[1]
+
+
+def _contains_table(node) -> bool:
+    """Whether a block holds a table at any depth. A block too large to walk counts as one."""
+    stack, seen = [node], 0
+    while stack:
+        current = stack.pop()
+        seen += 1
+        if getattr(current, 'type', None) == NodeType.TABLE or seen > 20_000:
+            return True
+        stack.extend(getattr(current, 'children', None) or [])
+    return False
+
+
+_RESULTS_TITLE = re.compile(r'\b(?:results|highlights|summary|overview|review|release)\W*$', re.IGNORECASE)
+_BALANCE_SHEET_TITLE = re.compile(r'\bbalance\s+sheets?\b|\bfinancial\s+(?:position|condition)\b', re.IGNORECASE)
+_AS_OF = re.compile(r'\bas\s+(?:of|at)\b', re.IGNORECASE)
+
+
+def _caption_headers(table_node) -> Dict[int, str]:
+    """The period headers by year from the nearest caption line above a table, read from the
+    four blocks before it. The search stops at another table, whose header rows are not a
+    caption, and at the first line that names a period without being a caption this reads
+    ("TWELVE MONTHS 2024 and 2023", "Three and Twelve Months Ended"), so an older caption
+    further up never stands in for it. It also stops at a balance sheet's title: every caption
+    this reads is a span, and one above that title belongs to an earlier statement."""
+    node, parent = table_node, getattr(table_node, 'parent', None)
+    while (parent is not None and len(getattr(parent, 'children', None) or []) == 1
+           and getattr(parent, 'parent', None) is not None):
+        node, parent = parent, parent.parent
+    siblings = getattr(parent, 'children', None) or []
+    position = next((i for i, sibling in enumerate(siblings) if sibling is node), None)
+    if position is None:
+        return {}
+    lines = []  # (line, block), nearest first; a caption is read from the four blocks above the
+    # table, and the line above it may come from a fifth
+    for block, sibling in enumerate(reversed(siblings[max(0, position - 5):position])):
+        if _contains_table(sibling):
+            break
+        getter = getattr(sibling, 'text', None)
+        text = getter() if callable(getter) else ''
+        lines.extend((line.strip(), block) for line in reversed((text or '').splitlines()) if line.strip())
+    for i, (line, block) in enumerate(lines):
+        if block >= 4:
+            break
+        headers = _caption_period_headers(line)
+        if headers:
+            # A caption split over two lines ("For the Three and" over "Twelve Months Ended
+            # December 31, 2024 and 2023") is read whole or not at all
+            # (a title over the caption, "Fourth Quarter Results", is not part of it)
+            above = lines[i + 1][0] if i + 1 < len(lines) else ''
+            if above and not _RESULTS_TITLE.search(above) and (_names_period_word(above) or _ANY_MONTH_DAY.search(above)
+                          or re.search(r'(?:\b(?:and|or|the|of|for|to)|&|,|-)$', above, re.IGNORECASE)):
+                return {}
+            return headers
+        if _names_period_word(line) or _ANY_MONTH_DAY.search(line) or _BALANCE_SHEET_TITLE.search(line):
+            return {}
+    return {}
+
+
+def _names_own_period(table_node) -> bool:
+    """Whether a table names a period itself: in its <caption>, in a header cell that is not a
+    bare year ("Year Ended | 2024 | 2023"), or in a row with no figures ("Full Year"). Rows down
+    to the first figures are header rows; below them a heading counts only when all of it is a
+    period, or it is short and holds a period word ("Full Year Results (in millions)"), so a
+    sentence does not. "As of" and a balance sheet's title count too: the figures are balances,
+    and every caption read here is a span."""
+    def names(text, heading=False):
+        if _COLUMN_YEAR.match(text) or _is_change_column(text):
+            return False  # "2024", "Year-over-Year Change"
+        if heading and len(re.sub(r'\([^)]*\)', '', text).split()) > 5:
+            return _names_period(text)
+        return names_balances(text) or _names_period_word(text) or _names_period(text)
+
+    def names_balances(text):
+        return bool(_AS_OF.search(text) or _BALANCE_SHEET_TITLE.search(text))
+
+    if table_node.caption and (_names_period_word(table_node.caption) or names_balances(table_node.caption)):
+        return True
+    in_header = True
+    for cells in [*table_node.headers, *(row.cells for row in table_node.rows)]:
+        texts = [text for text in (cell.content.strip() for cell in cells) if text]
+        if any(_is_numeric_or_currency(text) and not _COLUMN_YEAR.match(text) for text in texts):
+            in_header = False
+        elif any(names(text, heading=not in_header) for text in texts):
+            return True
+    return False
+
+
+def _caption_periods(table_node, columns, statement_type: 'StatementType') -> Dict[str, str]:
+    """The period header a table's caption gives each year column, by column label (GH #2082).
+
+    Only a column whose label is a year and names no period gets one: "2025" under "For the
+    Three Months Ended January 26, 2025 and January 28, 2024", or "WORLDWIDE - 2024" under
+    "FOURTH-QUARTER 2024 and 2023". A column whose label already parses keeps its own period,
+    and a change or segment column ("% Change", "Col_8") gets none.
+
+    A wrong period is worse than none, so the caption is not used at all when
+    - the table is a balance sheet, or names a period of its own;
+    - its years are not the columns' years: under "Years Ended February 1, 2025 and February 3,
+      2024", the columns "2024 | 2023" are fiscal years.
+    Nor for the columns of a group that holds a year twice, with or without a name: they are
+    different slices of that year, and what told them apart was lost.
+    """
+    if statement_type == StatementType.BALANCE_SHEET:
+        return {}
+    years: Dict[str, int] = {}
+    groups: Dict[str, List[int]] = {}
+    for column in map(str, columns):
+        m = _COLUMN_YEAR.match(column.strip())
+        if not m or _is_change_column(column):
+            continue
+        group = m['group'] or ''
+        if group and (re.search(r'\d', group) or _names_period_word(group) or _names_period(group)):
+            continue
+        if _parse_period_header(column)['period_type'] is None:
+            years[column] = int(m['year'])
+            groups.setdefault(group, []).append(int(m['year']))
+    if not years or _names_own_period(table_node):
+        return {}
+    headers = _caption_headers(table_node)
+    if set(headers) != set(years.values()):
+        return {}
+    repeated = {group for group, held in groups.items() if len(held) != len(set(held))}
+    return {column: headers[year] for column, year in years.items()
+            if (_COLUMN_YEAR.match(column.strip())['group'] or '') not in repeated}
+
+
 class _EarningsTableProcessor(TableProcessor):
     """Keep HTML footnote evidence until numeric earnings cells are extracted.
 
@@ -1148,12 +1378,17 @@ class FinancialTable:
             ValidationError: if fiscal_year_end is not a "MMDD" string.
         """
         fiscal_year_end = _validate_fiscal_year_end(fiscal_year_end)
+        # The period a year column takes from the table's caption, when its label has none
+        # (by label, so it follows the column when the DataFrame is reordered)
+        caption_periods = self.dataframe.attrs.get('_caption_periods') or {}
         records = []
         df = self.dataframe
 
         # Columns are read by position: two periods may share a label ("September 30,")
         for col_pos, col in enumerate(df.columns):
             period_info = _parse_period_header(str(col))
+            if period_info['period_type'] is None and str(col) in caption_periods:
+                period_info = _parse_period_header(caption_periods[str(col)])
             # A "% Change" column holds percentages, not amounts for a period (GH #1780)
             if _is_change_column(col):
                 continue
@@ -1794,6 +2029,10 @@ class EarningsRelease:
             title = _extract_title(table_node)
             context, _ = _table_context(table_node, title)
             currency = _table_currency(table_node, context)
+            # Year columns whose period is written in the caption above the table (GH #2082)
+            caption_periods = _caption_periods(table_node, df.columns, statement_type)
+            if caption_periods:
+                df.attrs['_caption_periods'] = caption_periods
 
             # Detect periods using year pattern (handles any year from 1900-2099)
             periods = [c for c in df.columns
