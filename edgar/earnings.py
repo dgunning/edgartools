@@ -403,10 +403,6 @@ def _parse_fiscal_label(header: str) -> Optional[Dict[str, object]]:
     return None
 
 
-# A week count in the header ("12 Weeks Ended") already gives an exact start
-_WEEK_COUNT = re.compile(r'\b\d+\s+Weeks?\b', re.IGNORECASE)
-
-
 def _align_duration_start(header: str, period_info: Dict[str, object],
                           instant_dates: Tuple[date, ...]) -> Dict[str, object]:
     """Correct the start of a 52/53-week period whose header gives no week count.
@@ -418,16 +414,18 @@ def _align_duration_start(header: str, period_info: Dict[str, object],
     than a calendar-month guess.
     """
     period_end = period_info['period_end']
+    # A start the header's own week count gave is exact; so is one a caller already aligned
     if (period_info['period_type'] != 'duration' or period_end is None
-            or _WEEK_COUNT.search(header)):
+            or period_info.get('start_from_weeks')):
         return period_info
-    if (period_end + timedelta(days=1)).day == 1:
-        return period_info  # a month-end period: the first-of-month start is exact
     months = period_info['duration_months']
     lo, hi = 28 * months, 31 * months + 7
     prior = {d for d in instant_dates if d < period_end and lo <= (period_end - d).days <= hi}
-    start = (min(prior) + timedelta(days=1)) if len(prior) == 1 else None
-    return {**period_info, 'period_start': start}
+    if len(prior) == 1:
+        return {**period_info, 'period_start': min(prior) + timedelta(days=1)}
+    if (period_end + timedelta(days=1)).day == 1:
+        return period_info  # a month-end period with no single anchor: first-of-month is exact
+    return {**period_info, 'period_start': None}
 
 
 def _parse_period_header(header: str) -> Dict[str, object]:
@@ -504,6 +502,8 @@ def _parse_period_header(header: str) -> Dict[str, object]:
             'fiscal_year': fiscal_year,
             'fiscal_period': fiscal_period,
             'duration_months': duration_months,
+            # True when the week count in the header itself gave period_start (GH #2166)
+            'start_from_weeks': bool(weeks),
         }
 
     # Try bare date (instant / balance sheet)
@@ -1176,6 +1176,9 @@ class FinancialTable:
 
         Raises:
             ValidationError: if fiscal_year_end is not a "MMDD" string.
+
+        A 52/53-week column with no week count in its own header gets no start here unless
+        ``instant_dates`` is passed: the release-level method supplies the balance-sheet dates.
         """
         fiscal_year_end = _validate_fiscal_year_end(fiscal_year_end)
         records = []
@@ -1782,9 +1785,12 @@ class EarningsRelease:
         with an extra ``source_statement`` column for disambiguation.
         """
         frames = []
-        # Balance-sheet period ends anchor 52/53-week starts in every table (GH #2166)
+        # Balance-sheet period ends anchor 52/53-week starts in every table (GH #2166). Other
+        # tables' dates (a share repurchase table's September 30) would make an anchor ambiguous.
         instant_dates = tuple(sorted({
-            info['period_end'] for table in self.financial_tables for col in table.dataframe.columns
+            info['period_end'] for table in self.financial_tables
+            if table.statement_type == StatementType.BALANCE_SHEET
+            for col in table.dataframe.columns
             for info in [_parse_period_header(str(col))]
             if info['period_type'] == 'instant' and info['period_end'] is not None
         }))

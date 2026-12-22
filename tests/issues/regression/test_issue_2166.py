@@ -82,3 +82,34 @@ def test_two_candidate_anchors_are_ambiguous_and_give_no_start():
     aligned = _align_duration_start(header, info, (date(2024, 9, 28), date(2024, 9, 27)))
     assert aligned["period_start"] is None
     assert aligned["period_end"] == date(2024, 12, 28)
+
+
+def test_balance_sheet_anchor_is_used_before_the_month_end_start():
+    # A 14-week quarter ending on a month end: September 24 is the prior period end, not Sept. 30
+    header = "Three Months Ended December 31, 2022"
+    info = _parse_period_header(header)
+    aligned = _align_duration_start(header, info, (date(2022, 12, 31), date(2022, 9, 24)))
+    assert aligned["period_start"] == date(2022, 9, 25)
+
+
+def test_month_end_period_with_no_anchor_keeps_first_of_month_not_none():
+    header = "Three Months Ended December 31, 2022"
+    info = _parse_period_header(header)
+    aligned = _align_duration_start(header, info, (date(2022, 1, 31),))
+    assert aligned["period_start"] == date(2022, 10, 1)
+
+
+def test_week_count_after_the_date_still_anchors_the_start():
+    # "(53 Weeks)" follows the date, so the parser's first-of-month start is not exact;
+    # the January 28, 2024 balance sheet gives January 29, not March 1
+    header = "Fiscal Year Ended February 2, 2025 (53 Weeks)"
+    info = _parse_period_header(header)
+    aligned = _align_duration_start(header, info, (date(2024, 1, 28),))
+    assert aligned["period_start"] == date(2024, 1, 29)
+
+
+def test_exact_start_from_a_caption_is_kept_when_the_column_label_has_no_weeks():
+    # The caption gives "12 Weeks Ended December 28, 2024"; the column is labelled "2024"
+    info = _parse_period_header("12 Weeks Ended December 28, 2024")
+    aligned = _align_duration_start("2024", info, (date(2024, 9, 28),))
+    assert aligned["period_start"] == date(2024, 10, 6)
