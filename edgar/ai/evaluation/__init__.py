@@ -74,7 +74,6 @@ from edgar.ai.evaluation.judge import (
     build_judge_prompt,
     format_judge_report,
     parse_judge_response,
-    sign_test_p_value,
 )
 from edgar.ai.evaluation.judge_controls import (
     JudgeControlReport,
@@ -125,7 +124,6 @@ __all__ = [
     "parse_judge_response",
     "build_judge_comparison",
     "format_judge_report",
-    "sign_test_p_value",
     # LLM Judge controls
     "JudgeControlReport",
     "build_judge_control_prompts",
