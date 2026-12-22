@@ -221,6 +221,17 @@ class TableProcessor:
                 cells.extend(cls._own_cells(child))
         return cells
 
+    @staticmethod
+    def _cell_span(cell: HtmlElement) -> int:
+        """Columns one cell covers: its colspan, or 1."""
+        span = (cell.get('colspan') or '1').strip()
+        return int(span) if span.isdigit() else 1
+
+    @classmethod
+    def _grid_width(cls, row: HtmlElement) -> int:
+        """Columns a row covers: the sum of its cells' colspans."""
+        return sum(cls._cell_span(cell) for cell in cls._own_cells(row))
+
     @classmethod
     def _own_section(cls, container: HtmlElement, name: str) -> Optional[HtmlElement]:
         """First `name` element belonging to `container`, ignoring nested tables."""
@@ -804,6 +815,14 @@ class TableProcessor:
             return False
         colspan = (non_empty[0].get('colspan') or '1').strip()
         if not (colspan.isdigit() and int(colspan) > 1):
+            return False
+        # A title that stops short of the table's last column heads the columns it
+        # covers, not the table: Amazon's "Common Stock" over Shares, Amount and
+        # Treasury Stock, with three more columns after it (#2195). Goldman's "As of"
+        # covers the value columns to the right edge and stays a caption (#1485).
+        title = non_empty[0]
+        start = sum(self._cell_span(c) for c in cells[:cells.index(title)])
+        if start + int(colspan) < max(self._grid_width(row) for row in rows):
             return False
         if self._row_has_amount_marks(tr):
             return False
