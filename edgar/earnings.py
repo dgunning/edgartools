@@ -825,6 +825,61 @@ def _declared_table_units(context):
     return None
 
 
+_SHARE_UNIT = re.compile(r'\bshares\s+in\s+(billions|millions|thousands)\b', re.I)
+
+
+def _node_text(node, depth=0):
+    """Plain text of a DOM node and its descendants (empty when there is none)."""
+    content = getattr(node, 'content', None)
+    if isinstance(content, str) and content.strip():
+        return content
+    if depth > 20:
+        return ''
+    return ' '.join(filter(None, (_node_text(child, depth + 1) for child in getattr(node, 'children', None) or [])))
+
+
+def _preceding_text(table_node, limit=3000):
+    """Text read backwards from a table, nearest first, up to about ``limit`` characters.
+
+    A statement's unit line ("dollars and shares in thousands") often sits in a page
+    header several containers above the table, outside the sibling window of
+    ``_table_context``.
+    """
+    collected, total, node = [], 0, table_node
+    while node is not None and total < limit:
+        parent = getattr(node, 'parent', None)
+        siblings = list(getattr(parent, 'children', None) or []) if parent is not None else []
+        position = next((i for i, sibling in enumerate(siblings) if sibling is node), None)
+        for sibling in reversed(siblings[:position] if position else []):
+            text = _node_text(sibling)
+            if text:
+                collected.append(text)
+                total += len(text)
+                if total >= limit:
+                    break
+        node = parent
+    return collected
+
+
+def _declared_share_scale(table_node, context):
+    """Scale of a share unit the table states ('shares in thousands'), else None.
+
+    The table's own caption, headers and first rows are read first, then the nearest
+    surrounding text, then the text just before the table. "$ in millions, shares in
+    thousands" yields Scale.THOUSANDS.
+    """
+    texts = [getattr(table_node, 'caption', None) or '']
+    for row in getattr(table_node, 'headers', None) or []:
+        texts.extend(getattr(cell, 'content', '') for cell in row)
+    for row in (getattr(table_node, 'rows', None) or [])[:3]:
+        texts.extend(getattr(cell, 'content', '') for cell in getattr(row, 'cells', []))
+    for text in [*texts, *reversed(context), *_preceding_text(table_node)]:
+        match = _SHARE_UNIT.search(text) if isinstance(text, str) else None
+        if match:
+            return Scale.detect(f'in {match[1]}')
+    return None
+
+
 class _EarningsTableProcessor(TableProcessor):
     """Keep HTML footnote evidence until numeric earnings cells are extracted.
 
@@ -890,6 +945,9 @@ class FinancialTable:
 
     currency: Optional[str] = 'USD'
     """Reported currency. USD remains the legacy default; an explicit unknown is None."""
+
+    share_scale: Optional[Scale] = None
+    """Scale of a stated share unit ("shares in thousands"), or None when the table states none (GH #2179)."""
 
     def __bool__(self) -> bool:
         """FinancialTable is truthy if it has data."""
@@ -1135,8 +1193,11 @@ class FinancialTable:
         concept, label, value, numeric_value, unit, period_type,
         period_start, period_end, fiscal_year, fiscal_period.
 
-        AMOUNT rows are scaled by the table's scale factor; PER_SHARE,
-        SHARES, and PERCENTAGE rows are left unscaled.
+        AMOUNT rows are scaled by the table's scale factor. SHARES rows are scaled
+        only when the table states a share unit ("shares in thousands" or "shares in
+        millions"), and that stated unit wins over the table scale for them. A table
+        that states no share unit, or only "in millions, except per share data", leaves
+        SHARES rows unscaled. PER_SHARE and PERCENTAGE rows are never scaled.
 
         Args:
             fiscal_year_end: The company's fiscal year end as "MMDD" ("0630" for
@@ -1180,9 +1241,11 @@ class FinancialTable:
                 if numeric_val is None:
                     continue
 
-                # Apply scaling only to AMOUNT rows
+                # AMOUNT rows take the table scale; SHARES rows only a stated share unit (GH #2179)
                 if row_type == RowType.AMOUNT and self.scale != Scale.UNITS:
                     numeric_val = numeric_val * self.scale.value
+                elif row_type == RowType.SHARES and self.share_scale not in (None, Scale.UNITS):
+                    numeric_val = numeric_val * self.share_scale.value
 
                 records.append({
                     'concept': _label_to_concept(label),
@@ -1251,6 +1314,7 @@ class FinancialTable:
             raw_index=self.raw_index,
             row_types=self.row_types.copy(),
             currency=self.currency,
+            share_scale=self.share_scale,
         )
 
     def with_clean_columns(self, column_names: Optional[List[str]] = None) -> 'FinancialTable':
@@ -1302,6 +1366,7 @@ class FinancialTable:
             raw_index=self.raw_index,
             row_types=self.row_types.copy(),
             currency=self.currency,
+            share_scale=self.share_scale,
         )
 
     def _display_dataframe(self) -> pd.DataFrame:
@@ -1794,6 +1859,7 @@ class EarningsRelease:
             title = _extract_title(table_node)
             context, _ = _table_context(table_node, title)
             currency = _table_currency(table_node, context)
+            share_scale = _declared_share_scale(table_node, context)
 
             # Detect periods using year pattern (handles any year from 1900-2099)
             periods = [c for c in df.columns
@@ -1808,6 +1874,7 @@ class EarningsRelease:
                 raw_index=idx,
                 row_types=row_types,
                 currency=currency,
+                share_scale=share_scale,
             )
             tables.append(table)
 
