@@ -980,38 +980,53 @@ def _caption_headers(table_node) -> Dict[int, str]:
     ("TWELVE MONTHS 2024 and 2023", "Three and Twelve Months Ended"), so an older caption
     further up never stands in for it. It also stops at a balance sheet's title: every caption
     this reads is a span, and one above that title belongs to an earlier statement."""
+    siblings, position = _siblings_of_table(table_node)
+    if position is None:
+        return {}
+    lines = _lines_above_table(siblings, position)  # (line, block), nearest first
+    for i, (line, block) in enumerate(lines):
+        if block >= 4:
+            break
+        headers = _caption_period_headers(line)
+        if headers:
+            return {} if _caption_is_split(lines, i) else headers
+        if _names_period_word(line) or _ANY_MONTH_DAY.search(line) or _BALANCE_SHEET_TITLE.search(line):
+            return {}
+    return {}
+
+
+def _siblings_of_table(table_node) -> Tuple[list, Optional[int]]:
+    """The siblings holding the table (climbing past single-child wrappers) and its position."""
     node, parent = table_node, getattr(table_node, 'parent', None)
     while (parent is not None and len(getattr(parent, 'children', None) or []) == 1
            and getattr(parent, 'parent', None) is not None):
         node, parent = parent, parent.parent
     siblings = getattr(parent, 'children', None) or []
     position = next((i for i, sibling in enumerate(siblings) if sibling is node), None)
-    if position is None:
-        return {}
-    lines = []  # (line, block), nearest first; a caption is read from the four blocks above the
-    # table, and the line above it may come from a fifth
+    return siblings, position
+
+
+def _lines_above_table(siblings, position) -> List[Tuple[str, int]]:
+    """Non-empty lines of the four blocks before the table, nearest first, each with its block."""
+    lines = []
     for block, sibling in enumerate(reversed(siblings[max(0, position - 5):position])):
         if _contains_table(sibling):
             break
         getter = getattr(sibling, 'text', None)
         text = getter() if callable(getter) else ''
         lines.extend((line.strip(), block) for line in reversed((text or '').splitlines()) if line.strip())
-    for i, (line, block) in enumerate(lines):
-        if block >= 4:
-            break
-        headers = _caption_period_headers(line)
-        if headers:
-            # A caption split over two lines ("For the Three and" over "Twelve Months Ended
-            # December 31, 2024 and 2023") is read whole or not at all
-            # (a title over the caption, "Fourth Quarter Results", is not part of it)
-            above = lines[i + 1][0] if i + 1 < len(lines) else ''
-            if above and not _RESULTS_TITLE.search(above) and (_names_period_word(above) or _ANY_MONTH_DAY.search(above)
-                          or re.search(r'(?:\b(?:and|or|the|of|for|to)|&|,|-)$', above, re.IGNORECASE)):
-                return {}
-            return headers
-        if _names_period_word(line) or _ANY_MONTH_DAY.search(line) or _BALANCE_SHEET_TITLE.search(line):
-            return {}
-    return {}
+    return lines
+
+
+def _caption_is_split(lines, i) -> bool:
+    """True when the caption at lines[i] continues onto the line above it, so it is not read whole."""
+    # A caption split over two lines ("For the Three and" over "Twelve Months Ended
+    # December 31, 2024 and 2023") is read whole or not at all
+    # (a title over the caption, "Fourth Quarter Results", is not part of it)
+    above = lines[i + 1][0] if i + 1 < len(lines) else ''
+    return bool(above) and not _RESULTS_TITLE.search(above) and (
+        _names_period_word(above) or _ANY_MONTH_DAY.search(above)
+        or re.search(r'(?:\b(?:and|or|the|of|for|to)|&|,|-)$', above, re.IGNORECASE) is not None)
 
 
 def _names_own_period(table_node) -> bool:
