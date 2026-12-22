@@ -33,7 +33,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from edgar.earnings import EarningsRelease, _dated_phrase, _extract_clean_dataframe, _parse_period_header, parse_html
+from edgar.earnings import (
+    EarningsRelease,
+    _dated_phrase,
+    _extract_clean_dataframe,
+    _parse_period_header,
+    _value_columns,
+    parse_html,
+)
 
 pytestmark = pytest.mark.fast
 
@@ -418,3 +425,35 @@ def test_a_date_above_the_years_is_not_overridden_by_the_phrase_beside_them(uppe
     <tr><td>Sales</td><td>22</td><td>33</td></tr>
     <tr><td>Cost</td><td>2</td><td>3</td></tr></table>""")
     assert not any("Quarters Ended" in c for c in columns)
+
+
+# --- follow-up: one placement of value cells for both header paths -------------------------
+
+# A fourth value with no header over it makes the position alignment fail, so the table is
+# read through the single-header-row path (_single_row_date_columns)
+_UNALIGNED = """<tr><td>Revenues</td><td>6,388</td><td>6,406</td><td>1</td></tr>
+<tr><td>Operating income</td><td>2,868</td><td>2,802</td><td>2</td></tr>"""
+
+
+@pytest.mark.parametrize("extra_rows", [
+    # A row with no label: it is not a data row, so it says nothing about the phrase's column
+    "<tr><td>12</td><td>14</td><td>16</td></tr>",
+    # The row under a rowspan="2" label: its values start after the label, not under the phrase
+    """<tr><td rowspan="2">Cost of sales</td><td>3,000</td><td>3,100</td><td>3</td></tr>
+    <tr><td>2,900</td><td>3,000</td><td>4</td></tr>""",
+])
+def test_the_single_header_row_path_reads_value_columns_as_the_table_keeps_them(extra_rows):
+    columns, _ = _table(f"""<table>
+    <thead><tr><td>Quarters Ended December 31,</td><td>2024</td><td>2023</td></tr></thead>
+    {_UNALIGNED}{extra_rows}</table>""")
+    assert columns[:2] == ["Quarters Ended December 31, - 2024", "Quarters Ended December 31, - 2023"]  # were "2024", "2023"
+
+
+def test_value_columns_count_only_rows_the_table_keeps():
+    """The row under a rowspan="2" label has no label of its own, so the table drops it, and
+    its values (placed as the data rows are, from its own first cell) do not count."""
+    table = parse_html("""<html><body><table>
+    <tr><td rowspan="2">Revenues</td><td>6,388</td><td>6,406</td></tr>
+    <tr><td>6,000</td><td>6,100</td></tr>
+    <tr><td>7</td><td>8</td><td>9</td></tr></table></body></html>""").tables[0]
+    assert _value_columns(table.rows) == frozenset({1, 2})  # was {0, 1, 2}

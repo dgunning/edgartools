@@ -122,7 +122,7 @@ def _apply_series_filters(filings: 'Filings', kwargs: dict) -> 'Filings':
     tables = [m.data for m in matched if m is not None and len(m) > 0]
     if not tables:
         return Filings([])
-    combined = pa.concat_tables(tables, mode="default")
+    combined = pa.concat_tables(tables)
     return Filings(filing_index=drop_duplicates_pyarrow(combined,
                                                         column_name='accession_number'))
 
@@ -219,7 +219,7 @@ def _series_filings(series_id: str, **kwargs) -> Optional['Filings']:
         import pyarrow as pa
 
         from edgar.datatools import drop_duplicates_pyarrow
-        combined = pa.concat_tables(filing_tables, mode="default")
+        combined = pa.concat_tables(filing_tables)
         combined = drop_duplicates_pyarrow(combined, column_name='accession_number')
         filings = Filings(filing_index=combined)
     else:
