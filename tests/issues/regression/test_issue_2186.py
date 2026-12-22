@@ -86,6 +86,14 @@ def test_a_sub_item_that_spans_labels_its_own_second_row():
     assert list(_extract_clean_dataframe(table).index) == ["Segment A", "Revenue", "Revenue"]
 
 
+def test_a_footnote_row_under_a_spanning_label_is_not_a_value_row():
+    # GH #2185: "(1)" reads as -1. The footnote row uses up one of the rows the label spans
+    rows = """<tr><td rowspan="3">Cost of sales</td><td>3,000</td><td>2,950</td></tr>
+        <tr><td>(1)</td><td>Includes restructuring charges</td></tr>
+        <tr><td>2,900</td><td>2,800</td></tr>"""
+    assert _rows(rows) == [FIRST, ("Cost of sales", [3000, 2950]), ("Cost of sales", [2900, 2800]), LAST]
+
+
 def test_the_second_row_reaches_the_facts_with_its_period():
     facts = _release("""<tr><td rowspan="2">Cost of sales</td><td>3,000</td><td>2,950</td></tr>
                         <tr><td>2,900</td><td>2,800</td></tr>""").to_facts_dataframe()
