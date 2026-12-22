@@ -43,6 +43,22 @@ def _filed_order(fact: 'FinancialFact') -> tuple:
     return (fact.filing_date or date.min, fact.accession or '')
 
 
+def _period_identity(fact: 'FinancialFact') -> tuple:
+    """Key for 'one value per period': concept, period, unit and dimensions."""
+    dims = tuple(sorted(fact.dimensions.items())) if fact.dimensions else ()
+    return (fact.concept, fact.period_start, fact.period_end, fact.period_type, fact.unit, dims)
+
+
+def _latest_by_identity(facts: List['FinancialFact']) -> Dict[tuple, 'FinancialFact']:
+    """Map each period identity to the fact filed last; on an exact tie the first wins."""
+    best: Dict[tuple, FinancialFact] = {}
+    for fact in facts:
+        key = _period_identity(fact)
+        if key not in best or _filed_order(fact) > _filed_order(best[key]):
+            best[key] = fact
+    return best
+
+
 class FactQuery:
     """
     Fluent query builder for financial facts with AI-ready features.
@@ -1055,15 +1071,7 @@ class FactQuery:
         does not depend on the order of ``facts``. Two facts with the same key, date
         and accession are the same filing reporting the value twice; the first is kept.
         """
-        min_date = date.min
-        best: Dict[tuple, FinancialFact] = {}
-        for fact in facts:
-            dims = tuple(sorted(fact.dimensions.items())) if fact.dimensions else ()
-            key = (fact.concept, fact.period_start, fact.period_end, fact.period_type, fact.unit, dims)
-            current = best.get(key)
-            if current is None or _filed_order(fact) > _filed_order(current):
-                best[key] = fact
-        kept = {id(f) for f in best.values()}
+        kept = {id(f) for f in _latest_by_identity(facts).values()}
         return [f for f in facts if id(f) in kept]
 
     def count(self) -> int:
