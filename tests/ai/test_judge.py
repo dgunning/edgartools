@@ -9,8 +9,10 @@ from edgar.ai.evaluation.judge import (
     build_judge_prompt,
     format_judge_report,
     parse_judge_response,
+    sign_test_p_value,
 )
 from edgar.ai.evaluation.test_cases import get_test_by_id
+from edgar.exceptions import ValidationError
 
 
 class TestJudgeScore:
@@ -312,6 +314,113 @@ class TestUnreadablePairsAreLeftOut:
         assert comp.winner == "tie"
         assert comp.unreadable_tests == []
         assert "Left out" not in format_judge_report(comp)
+
+
+class TestSignTest:
+    """How sure a winner is: wins and losses per test, and an exact two-sided sign test.
+
+    Every expected p-value is worked by hand from the binomial counts in the comment.
+    """
+
+    @pytest.mark.parametrize(
+        "better, worse, expected",
+        [
+            (0, 0, 1.0),  # no untied test, no evidence
+            (1, 0, 1.0),  # 2 * 1/2 = 1
+            (5, 0, 0.0625),  # 2 * 1/32: five of five still misses 0.05
+            (0, 5, 0.0625),  # the same split the other way
+            (6, 0, 0.03125),  # 2 * 1/64
+            (8, 0, 0.0078125),  # 2 * 1/256
+            (7, 1, 0.0703125),  # 2 * (1 + 8)/256 = 18/256
+            (6, 1, 0.125),  # 2 * (1 + 7)/128 = 16/128
+            (1, 4, 0.375),  # 2 * (1 + 5)/32 = 12/32
+            (10, 2, 0.03857421875),  # 2 * (1 + 12 + 66)/4096 = 158/4096
+            (5, 5, 1.0),  # 2 * 638/1024 is 1.246, capped at 1
+        ],
+    )
+    def test_p_value_matches_the_hand_count(self, better, worse, expected):
+        assert sign_test_p_value(better, worse) == pytest.approx(expected, abs=1e-12)
+
+    @pytest.mark.parametrize("bad", [-1, 2.0, True, "3", None])
+    def test_a_count_that_is_not_a_count_is_rejected(self, bad):
+        with pytest.raises(ValidationError):
+            sign_test_p_value(bad, 1)
+        with pytest.raises(ValidationError):
+            sign_test_p_value(1, bad)
+
+    @staticmethod
+    def compare(pairs):
+        """pairs: test_id -> (with scores, without scores), each a 4-tuple."""
+        return build_judge_comparison(
+            {t: JudgeScore(t, "with_skills", *w) for t, (w, _) in pairs.items()},
+            {t: JudgeScore(t, "without_skills", *wo) for t, (_, wo) in pairs.items()},
+        )
+
+    def test_one_large_win_does_not_make_the_winner_significant(self):
+        # Must-fail control: the mean says with_skills, but four of five tests got worse
+        comp = self.compare({
+            "TC001": ((5, 5, 5, 5), (1, 1, 1, 1)),  # 1.00 - 0.20 = +0.80
+            "TC002": ((4, 4, 4, 4), (4, 5, 4, 4)),  # 0.80 - 0.88 = -0.08
+            "TC003": ((4, 4, 4, 4), (4, 5, 4, 4)),
+            "TC004": ((4, 4, 4, 4), (4, 5, 4, 4)),
+            "TC005": ((4, 4, 4, 4), (4, 5, 4, 4)),
+        })
+        assert comp.mean_deltas["overall"] == 0.096  # (0.80 - 4 * 0.08) / 5
+        assert comp.winner == "with_skills"
+        assert (comp.tests_better, comp.tests_worse, comp.tests_same) == (1, 4, 0)
+        assert comp.p_value == 0.375
+        report = format_judge_report(comp)
+        assert "Sign test: with skills better on 1, worse on 4, same on 0 (two-sided p = 0.375)" in report
+        assert "Not significant at the 5% level" in report
+
+    def test_ties_are_counted_apart_and_left_out_of_the_test(self):
+        comp = self.compare({
+            "TC001": ((5, 5, 5, 5), (1, 1, 1, 1)),
+            **{f"TC00{i}": ((3, 3, 3, 3), (3, 3, 3, 3)) for i in range(2, 6)},
+        })
+        assert (comp.tests_better, comp.tests_worse, comp.tests_same) == (1, 0, 4)
+        assert comp.p_value == 1.0  # one untied test
+
+    def test_a_consistent_win_is_significant(self):
+        comp = self.compare({
+            **{f"TC00{i}": ((5, 5, 5, 5), (4, 4, 4, 4)) for i in range(1, 7)},  # +0.20 each
+            "TC007": ((3, 3, 3, 3), (3, 3, 3, 3)),
+        })
+        assert (comp.tests_better, comp.tests_worse, comp.tests_same) == (6, 0, 1)
+        assert comp.p_value == 0.03125
+        report = format_judge_report(comp)
+        assert "Sign test: with skills better on 6, worse on 0, same on 1 (two-sided p = 0.031)" in report
+        assert "Not significant" not in report
+
+    def test_counts_follow_the_overall_score_not_one_dimension(self):
+        # api_usage drops by 1, but the other three gain 4: 0.76 - 0.36 = +0.40 overall
+        comp = self.compare({"TC001": ((5, 2, 5, 5), (1, 3, 1, 1))})
+        assert comp.per_test_deltas["TC001"]["api_usage"] == -1
+        assert (comp.tests_better, comp.tests_worse, comp.tests_same) == (1, 0, 0)
+
+    def test_unreadable_pairs_are_not_counted(self):
+        good = '{"correctness": 4, "api_usage": 4, "conciseness": 4, "efficiency": 4}'  # 0.80
+        fair = '{"correctness": 4, "api_usage": 3, "conciseness": 4, "efficiency": 4}'  # 0.72
+        comp = build_judge_comparison(
+            {"TC001": parse_judge_response(good, "TC001", "with_skills"),
+             "TC002": parse_judge_response("No.", "TC002", "with_skills")},  # default 0.60 if counted
+            {"TC001": parse_judge_response(fair, "TC001", "without_skills"),
+             "TC002": parse_judge_response(fair, "TC002", "without_skills")},
+        )
+        assert comp.unreadable_tests == ["TC002"]
+        assert (comp.tests_better, comp.tests_worse, comp.tests_same) == (1, 0, 0)
+        assert comp.p_value == 1.0
+
+    def test_no_compared_test_has_no_p_value(self):
+        refused = parse_judge_response("No.", "TC001", "with_skills")
+        comp = build_judge_comparison({"TC001": refused}, {"TC001": JudgeScore("TC001", "without_skills", 4, 4, 4, 4)})
+        assert comp.winner == "inconclusive"
+        assert comp.p_value is None
+        assert "Sign test" not in format_judge_report(comp)
+
+        no_overlap = self.compare({})
+        assert no_overlap.p_value is None
+        assert (no_overlap.tests_better, no_overlap.tests_worse, no_overlap.tests_same) == (0, 0, 0)
 
 
 class TestBuildJudgeComparison:
