@@ -235,6 +235,10 @@ def _classify_row_type(label: str, parent_context: str = '') -> RowType:
     the parent "Earnings per share:" is passed as parent_context for "Basic"/"Diluted".
     """
     label_lower = label.lower()
+    # "Shares used to compute basic net income per share" is a share count: the label
+    # starts with the noun, and "per share" only says what the shares are for (#2200)
+    if label_lower.lstrip().startswith('shares '):
+        return RowType.SHARES
     # Check the label itself first
     for row_type, patterns in _ROW_TYPE_PATTERNS.items():
         for pattern in patterns:
@@ -250,6 +254,10 @@ def _classify_row_type(label: str, parent_context: str = '') -> RowType:
         # Priority order: SHARES, then PER_SHARE, then others
         priority_order = [RowType.SHARES, RowType.PER_SHARE, RowType.PERCENTAGE]
         for row_type in priority_order:
+            # An income or loss row under an EPS heading is an amount, not a per-share
+            # figure ("Net income attributable to ..." under "CALCULATION OF EARNINGS PER SHARE:", #2200)
+            if row_type == RowType.PER_SHARE and re.search(r'\b(income|loss|earnings)\b', label_lower):
+                continue
             patterns = _ROW_TYPE_PATTERNS.get(row_type, [])
             for pattern in patterns:
                 if pattern in parent_lower:
