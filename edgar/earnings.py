@@ -2638,10 +2638,18 @@ def _body_cells(rows) -> List[Tuple[Optional[str], int, List[Tuple[int, int, str
     they agree on whether a phrase has a value under it (GH #2082).
 
     A rowspan from the row above is not followed: the data rows are aligned to the header
-    without it, and following it here alone would make the two disagree again."""
+    without it, and following it here alone would make the two disagree again.
+
+    A footnote row, a bare "(1)" followed only by text, has no label and no values: "(1)" reads
+    as -1, and its cell would put a value under the label column (GH #2185)."""
     out = []
     for row in rows:
         label, label_end, values = None, 0, []
+        texts = [c.content.strip() for c in row.cells if c.content.strip()]
+        if (len(texts) > 1 and _FOOTNOTE_MARKER.fullmatch(texts[0])
+                and not any(_is_numeric_or_currency(t) for t in texts[1:])):
+            out.append((label, label_end, values))
+            continue
         col = 0
         for cell in row.cells:
             text = cell.content.strip()
