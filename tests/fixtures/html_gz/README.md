@@ -72,3 +72,15 @@ Pfizer), not a primary document. Each file holds the exhibit's bytes exactly as 
 | `pfe/8k_2025/pfe-12312024xex99.htm.gz` | Pfizer Inc. (78003) | 0000078003-25-000017 | 2025-02-04 | 961,153 bytes | `da24a7345b2d0dabc1b74a601e7f32d47321bf97c7fe57046fd31b20b7be2c90` |
 
 Read by `tests/issues/regression/test_issue_2082_caption_periods.py`.
+
+## plxs/8k_2025: Plexus Corp. (CIK 785786), saved 2026-12-22
+
+The EX-99.1 press release of an earnings 8-K, not a primary document. The file
+holds the exhibit's bytes exactly as SEC serves them at
+`https://www.sec.gov/Archives/edgar/data/785786/000078578625000006/plxsf25q1earningsrelease-e.htm`.
+
+| File | Accession | Filed | Raw size | SHA-256 (decompressed) |
+|---|---|---|---|---|
+| `plxsf25q1earningsrelease-e.htm.gz` | 0000785786-25-000006 | 2025-01-22 | 273,913 bytes | `d8509a3155d77cd996658724739141d428dd52b3ee5c2d36cfd57e870c62888a` |
+
+Read by `tests/issues/regression/test_issue_2185.py`.

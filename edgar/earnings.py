@@ -2796,6 +2796,74 @@ def _is_dash(text: str) -> bool:
     return bool(text) and all(ch in '—–-' for ch in text.strip())
 
 
+def _header_rows_in_body(table_node, label_end: int) -> list:
+    """Rows of header text that the HTML parser left among the body rows, above the first row
+    with a value (GH #2176). Oracle's tables mark no header row, so the parser takes
+    "2024 GAAP | Adj. | ... | GAAP | Non-GAAP" as the header and leaves the row above it,
+    "Three Months Ended November 30, | % Increase (Decrease) in US $ | ...", in the body.
+    Without it the percent-change columns are labelled "GAAP" and "Non-GAAP", and their 9%
+    becomes a revenue fact of $9,000,000.
+
+    A row counts only when it has text, none of it in the label column, and every cell names
+    a period ("Three Months Ended November 30,") or a change column ("% Increase (Decrease)"),
+    so a note such as "(Unaudited)" does not. One cell spanning all the value columns is a
+    note, not a header: "(Unaudited, in millions, except % data)" would otherwise make every
+    column a change column. And when a row further down names a period of its own ("Year
+    Ended December 31," under a "Three Months Ended" block), in the label column or across
+    the table too, no period row from the top is used, since it does not cover the blocks
+    below it."""
+    body = _body_cells(table_node.rows)
+    value_starts = [start for _, _, cells in body for start, _, _ in cells]
+    value_ends = [end for _, _, cells in body for _, end, _ in cells]
+    if not value_starts:
+        return []
+    first_value, last_value = min(value_starts), max(value_ends)
+
+    def names_period(text: str) -> bool:
+        text = re.sub(r'\s+', ' ', text).strip()
+        return bool(_SPAN_PHRASE.match(text) or _dated_phrase(text))
+
+    def header_row_names_period(row) -> Optional[bool]:
+        """Whether a row of header text over the value columns names a period, or None when the
+        row is not header text."""
+        col = 0
+        cells = []
+        for cell in row.cells:
+            start, col = col, col + max(cell.colspan or 1, 1)
+            text = re.sub(r'\s+', ' ', cell.content).strip()
+            if text:
+                cells.append((start, col, text))
+        if not cells or any(start < label_end for start, _, _ in cells):
+            return None
+        if any(_is_numeric_or_currency(text) for _, _, text in cells):
+            return None
+        if len(cells) == 1 and cells[0][0] <= first_value and cells[0][1] >= last_value:
+            return None
+        periods = [text for _, _, text in cells if names_period(text)]
+        if not all(text in periods or _is_change_column(text) for _, _, text in cells):
+            return None
+        return bool(periods)
+
+    rows, period_rows, seen_value = [], [], False
+    for row in table_node.rows:
+        texts = [c.content.strip() for c in row.cells if c.content.strip()]
+        if not texts:
+            continue
+        if any(_is_numeric_or_currency(text) for text in texts):
+            seen_value = True
+            continue
+        if seen_value:
+            if any(names_period(text) for text in texts):
+                # A later block names its own period: the top one is not the whole table's
+                return [r for r, is_period in zip(rows, period_rows, strict=True) if not is_period]
+            continue
+        named = header_row_names_period(row)
+        if named is not None:
+            rows.append(row.cells)
+            period_rows.append(named)
+    return rows
+
+
 def _body_cells(rows) -> List[Tuple[Optional[str], int, List[Tuple[int, int, str]]]]:
     """Each body row as (label, grid column where the label ends, value cells as (start, end,
     text)), columns counted by colspan from the row's own first cell. The label is the first
@@ -2804,10 +2872,18 @@ def _body_cells(rows) -> List[Tuple[Optional[str], int, List[Tuple[int, int, str
     they agree on whether a phrase has a value under it (GH #2082).
 
     A rowspan from the row above is not followed: the data rows are aligned to the header
-    without it, and following it here alone would make the two disagree again."""
+    without it, and following it here alone would make the two disagree again.
+
+    A footnote row, a bare "(1)" followed only by text, has no label and no values: "(1)" reads
+    as -1, and its cell would put a value under the label column (GH #2185)."""
     out = []
     for row in rows:
         label, label_end, values = None, 0, []
+        texts = [c.content.strip() for c in row.cells if c.content.strip()]
+        if (len(texts) > 1 and _FOOTNOTE_MARKER.fullmatch(texts[0])
+                and not any(_is_numeric_or_currency(t) for t in texts[1:])):
+            out.append((label, label_end, values))
+            continue
         col = 0
         for cell in row.cells:
             text = cell.content.strip()
@@ -2993,6 +3069,10 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
         header_rows = spans + [table_node.rows[i].cells for i in span_header_rows + date_header_rows]
     if header_rows:
         label_end = max(set(label_ends), key=label_ends.count)
+        if table_node.headers and not date_header_rows:
+            # A header row the parser left in the body names the columns too (Oracle's
+            # "% Increase (Decrease) in US $" over its "GAAP | Non-GAAP" columns)
+            header_rows = _header_rows_in_body(table_node, label_end) + list(header_rows)
         aligned = _align_by_position(header_rows, row_positions, label_end)
     if aligned is not None:
         columns, padded_data = aligned
