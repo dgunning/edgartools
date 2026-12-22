@@ -1511,6 +1511,30 @@ def is_forward_looking_schedule(fiscal_year: Optional[int],
     return fiscal_year < calculate_fiscal_year_for_label(period_end, fiscal_year_end_month)
 
 
+
+def _merge_annual_lines(ordered: List[Tuple[Any, List[FinancialFact]]]) -> List[FinancialFact]:
+    """Merge one fiscal period's facts across filings, line by line.
+
+    ``ordered`` is (pk, facts) pairs with the winning filing first. For each line
+    (concept, period, dimensions) the facts from the filing with the latest
+    filing_date are kept; on a tie the earlier entry (the winner) is kept.
+    """
+    def line_key(fact: FinancialFact):
+        dims = tuple(sorted(fact.dimensions.items())) if fact.dimensions else None
+        return fact.concept, fact.period_start, fact.period_end, dims
+
+    best: Dict[Any, Tuple[date, List[FinancialFact]]] = {}
+    for _pk, facts in ordered:
+        groups: Dict[Any, List[FinancialFact]] = defaultdict(list)
+        for fact in facts:
+            groups[line_key(fact)].append(fact)
+        for key, group in groups.items():
+            filed = max((f.filing_date or date.min) for f in group)
+            if key not in best or filed > best[key][0]:
+                best[key] = (filed, group)
+    return [fact for _filed, group in best.values() for fact in group]
+
+
 class EnhancedStatementBuilder:
     """
     Builds multi-period statements with hierarchical structure using learned mappings.
@@ -1810,6 +1834,9 @@ class EnhancedStatementBuilder:
         # This needs to be calculated before the annual/quarterly split so it's available for both paths
         fiscal_year_end_month = detect_fiscal_year_end(stmt_facts)
 
+        # Annual lines merged across the 10-K filings for one fiscal period (see below).
+        annual_line_facts: Dict[Any, List[FinancialFact]] = {}
+
         if annual:
             # When annual=True, filter for TRUE annual periods using duration
             # Some facts are marked as FY but are actually quarterly (90 days vs 363+ days)
@@ -1856,6 +1883,7 @@ class EnhancedStatementBuilder:
             # Issue #452: When multiple periods exist for same year (e.g., Jan 1 and Dec 31 both in 2023),
             # prefer the period where fiscal_year best matches expected value
             annual_by_period_year = {}
+            eligible_by_period_year = defaultdict(list)
             for pk, info in true_annual_periods:
                 fiscal_year = pk[0]
                 period_end_date = pk[2]
@@ -1871,6 +1899,9 @@ class EnhancedStatementBuilder:
                     filing_date = info.get('filing_date')
 
                     # Only consider periods with substantial data (≥5 facts) to avoid sparse comparative data
+                    # Every annual filing for this period can supply lines (below); the
+                    # threshold only stops a sparse comparative from winning the period.
+                    eligible_by_period_year[period_year].append((pk, info))
                     if len(facts_for_period) >= 5:
                         should_replace = False
 
@@ -1900,6 +1931,21 @@ class EnhancedStatementBuilder:
 
                         if should_replace:
                             annual_by_period_year[period_year] = (pk, info)
+
+            # A later 10-K replaces an earlier one line by line, not period by period
+            # (dgunning/edgartools#2184). The winner above fixes which fiscal period is
+            # shown; for each concept that the other eligible filings report for the same
+            # period, the value from the latest filing wins (ties keep the winner's).
+            # Lines a later filing does not repeat keep their original values, so a
+            # partial comparative cannot displace a full year.
+            for period_year, (winner_pk, _winner_info) in annual_by_period_year.items():
+                candidates = eligible_by_period_year.get(period_year, [])
+                if len(candidates) < 2:
+                    continue
+                ordered = [(winner_pk, period_facts.get(winner_pk, []))] + [
+                    (pk, period_facts.get(pk, [])) for pk, _ in candidates if pk != winner_pk
+                ]
+                annual_line_facts[winner_pk] = _merge_annual_lines(ordered)
 
             # Sort by period year (descending) and select
             sorted_periods = sorted(annual_by_period_year.items(), key=lambda x: x[0], reverse=True)
@@ -2100,7 +2146,7 @@ class EnhancedStatementBuilder:
         period_facts_by_label = defaultdict(list)
         for i, (period_key, info) in enumerate(selected_period_info):
             label = selected_periods[i]  # Use the corrected label
-            facts_for_period = period_facts.get(period_key, [])
+            facts_for_period = annual_line_facts.get(period_key, period_facts.get(period_key, []))
 
             # If this is an annual period, filter to only include annual facts
             if annual and info.get('is_annual'):

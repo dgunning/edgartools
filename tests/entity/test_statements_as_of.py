@@ -47,12 +47,10 @@ def _facts():
 
     The restating filing is modelled as an amendment with the same fiscal-year label, the
     case where the statement builder keeps the later filing for a period. (SEC company facts
-    usually label a later filing's comparatives with that filing's own fiscal year, which the
-    annual builder already skips; there the cutoff mostly matters for quarterly views and
-    for which periods exist at all.)
+    usually label a later filing's comparatives with that filing's own fiscal year.)
 
-    Both carry the same fiscal year, so a builder that keeps the latest filing for a
-    period shows the restated value unless the cutoff removes the amendment first.
+    Both carry the same fiscal year, so a builder that takes each line from the latest filing
+    shows the restated value unless the cutoff removes the amendment first.
     The first concept of each statement is the one the tests read; the others are
     there because the builder ignores a period with fewer than five facts.
     """
@@ -197,3 +195,52 @@ async def test_mcp_edgar_company_as_of_end_to_end(monkeypatch):
     result = await company_tool.edgar_company(identifier="X", include=["financials"], periods=1, as_of="2019-05-31")
     assert result.success is True
     assert result.data["financials"]["as_of"] == "2019-05-31"
+
+
+# --- Restated comparatives: a later 10-K replaces the same concept for the same period,
+# line by line. Lines the later filing does not repeat keep their original values.
+# (Maintainer's rule, dgunning/edgartools#2184.)
+
+KHC_FY2017_OPERATING_INCOME_ORIGINAL = 6_773_000_000   # 10-K filed 2018-02-16
+KHC_FY2017_OPERATING_INCOME_RESTATED = 6_057_000_000   # 10-K filed 2019-06-07, fy=2018
+
+
+def _khc_income(**kwargs):
+    facts = EntityFactsParser.parse_company_facts(json.loads(KHC_COMPANY_FACTS.read_text("utf-8")))
+    return facts.income_statement(periods=10, as_dataframe=True, **kwargs)
+
+
+def test_restated_fy2017_operating_income_is_original_before_the_restating_filing():
+    df = _khc_income(filed_by="2019-06-06")
+    assert df.loc["OperatingIncomeLoss", "FY 2017"] == KHC_FY2017_OPERATING_INCOME_ORIGINAL
+
+
+def test_restated_fy2017_operating_income_replaces_original_once_restating_filing_is_known():
+    df = _khc_income(filed_by="2019-06-08")
+    assert df.loc["OperatingIncomeLoss", "FY 2017"] == KHC_FY2017_OPERATING_INCOME_RESTATED
+
+
+def test_restated_fy2017_operating_income_is_latest_without_a_cutoff():
+    df = _khc_income()
+    assert df.loc["OperatingIncomeLoss", "FY 2017"] == KHC_FY2017_OPERATING_INCOME_RESTATED
+
+
+def test_partial_comparative_replaces_only_the_lines_it_repeats():
+    # Original 10-K (fy=2017) reports six income lines for the period ending 2017-12-30
+    # (the 52/53-week year-end the SEC uses for this company). The 2019 filing restates
+    # only OperatingIncomeLoss, labelled fy=2018 for the same period end.
+    facts = []
+    for i, name in enumerate(INCOME):
+        facts.append(_fact("us-gaap:" + name, 10.0 + i, filed=date(2018, 2, 16),
+                           statement_type="IncomeStatement", start=date(2017, 1, 1),
+                           end=date(2017, 12, 30)))
+    restated = _fact("us-gaap:OperatingIncomeLoss", 99.0, filed=date(2019, 6, 7),
+                     statement_type="IncomeStatement", start=date(2017, 1, 1),
+                     end=date(2017, 12, 30), fy=2018)
+    facts.append(restated)
+    ef = EntityFacts(cik=1, name="Test Co", facts=facts)
+    df = ef.income_statement(periods=1, as_dataframe=True)
+    col = [c for c in df.columns if str(c).startswith("FY")][0]
+    assert df.loc["OperatingIncomeLoss", col] == 99.0        # the restated line
+    assert df.loc["Revenues", col] == 10.0                    # not repeated: original kept
+    assert df.loc["CostOfGoodsAndServicesSold", col] == 11.0  # not repeated: original kept
