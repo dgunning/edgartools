@@ -624,7 +624,7 @@ def get_filings_for_quarters(year_and_quarters: YearAndQuarters,
         )
         quarter_and_indexes_sorted = sorted(quarters_and_indexes, key=lambda d: d[0])
         index_tables = [fd[1] for fd in quarter_and_indexes_sorted]
-        final_index_table: pa.Table = pa.concat_tables(index_tables, mode="default")
+        final_index_table: pa.Table = pa.concat_tables(index_tables)
     return final_index_table
 
 
