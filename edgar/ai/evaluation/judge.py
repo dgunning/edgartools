@@ -14,6 +14,10 @@ Two-phase workflow (mirrors code generation):
 A reply that cannot be read in full is marked readable=False and its test is
 left out of the comparison. See judge_controls for checking the judge itself.
 
+The winner follows the mean overall delta. The comparison also counts the tests
+each side won and gives a sign test p-value, so a winner carried by one large
+delta, or by too few tests, can be told apart from one most tests agree on.
+
 Example:
     >>> from edgar.ai.evaluation.judge import (
     ...     build_judge_prompt, parse_judge_response, build_judge_comparison
@@ -29,9 +33,11 @@ Example:
 
 import json
 from dataclasses import dataclass, field
+from math import comb
 from typing import Any, Dict, List, Optional
 
 from edgar.ai.evaluation.test_cases import SECAnalysisTestCase
+from edgar.exceptions import ValidationError
 
 
 @dataclass
@@ -72,6 +78,10 @@ class JudgeComparison:
     mean_deltas: Dict[str, float] = field(default_factory=dict)
     winner: str = ""  # "with_skills", "without_skills", "tie" or "inconclusive"
     unreadable_tests: List[str] = field(default_factory=list)  # left out of the deltas
+    tests_better: int = 0  # compared tests where with_skills scored a higher overall
+    tests_worse: int = 0  # compared tests where with_skills scored a lower overall
+    tests_same: int = 0  # compared tests with equal overall scores
+    p_value: Optional[float] = None  # two-sided sign test; None if no test was compared
 
 
 # =============================================================================
@@ -271,6 +281,41 @@ def _default_score(test_id: str, condition: str, error_msg: str) -> JudgeScore:
 # =============================================================================
 
 
+def sign_test_p_value(better: int, worse: int) -> float:
+    """Two-sided exact sign test for paired results, ties already removed.
+
+    Under no difference between the conditions, each untied test is equally
+    likely to go either way, so the count of wins is Binomial(better + worse, 1/2).
+    The p-value is twice the probability of a split at least as uneven as the
+    one seen, capped at 1. With no untied test there is no evidence, so it is 1.
+
+    Five of five tests in one direction gives 0.0625: fewer than six untied
+    tests can never reach p < 0.05.
+
+    Args:
+        better: Tests where the first condition scored higher
+        worse: Tests where it scored lower
+
+    Returns:
+        p-value from 0 to 1
+
+    Raises:
+        ValidationError: If a count is not a whole number of zero or more
+    """
+    for name, count in (("better", better), ("worse", worse)):
+        if not isinstance(count, int) or isinstance(count, bool) or count < 0:
+            raise ValidationError(
+                f"{name} must be a count of zero or more tests, got {count!r}",
+                parameter=name,
+                invalid_value=count,
+            )
+    n = better + worse
+    if n == 0:
+        return 1.0
+    tail = sum(comb(n, k) for k in range(min(better, worse) + 1))
+    return min(1.0, 2 * tail / 2**n)
+
+
 def build_judge_comparison(
     with_scores: Dict[str, JudgeScore],
     without_scores: Dict[str, JudgeScore],
@@ -280,6 +325,11 @@ def build_judge_comparison(
     A test with an unreadable reply on either side is listed in unreadable_tests
     and left out of the deltas: its default scores are not the judge's opinion.
     If that leaves no test, mean_deltas is empty and the winner is "inconclusive".
+
+    The winner follows the sign of the mean overall delta. tests_better,
+    tests_worse and tests_same count the compared tests by the sign of their
+    overall delta, and p_value is the sign test on those counts (see
+    sign_test_p_value). It is None when no test was compared.
 
     Args:
         with_scores: test_id -> JudgeScore for with-skills condition
@@ -319,6 +369,10 @@ def build_judge_comparison(
         overall_sum += deltas["overall"]
         per_test_deltas[test_id] = deltas
 
+    overall_deltas = [deltas["overall"] for deltas in per_test_deltas.values()]
+    tests_better = sum(1 for delta in overall_deltas if delta > 0)
+    tests_worse = sum(1 for delta in overall_deltas if delta < 0)
+
     n = len(compared_ids) if compared_ids else 1
     mean_deltas = {dim: round(dim_sums[dim] / n, 3) for dim in _DIMENSIONS}
     mean_deltas["overall"] = round(overall_sum / n, 3)
@@ -337,6 +391,10 @@ def build_judge_comparison(
         mean_deltas=mean_deltas,
         winner=winner,
         unreadable_tests=unreadable_tests,
+        tests_better=tests_better,
+        tests_worse=tests_worse,
+        tests_same=len(overall_deltas) - tests_better - tests_worse,
+        p_value=sign_test_p_value(tests_better, tests_worse) if overall_deltas else None,
     )
 
 
@@ -418,6 +476,13 @@ def format_judge_report(comparison: JudgeComparison) -> str:
         lines.append(f"Winner: WITHOUT SKILLS ({sign}{overall_mean:.3f} mean delta)")
     else:
         lines.append("Winner: TIE (0.000 mean delta)")
+    if comparison.p_value is not None:
+        lines.append(
+            f"Sign test: with skills better on {comparison.tests_better}, worse on {comparison.tests_worse}, "
+            f"same on {comparison.tests_same} (two-sided p = {comparison.p_value:.3f})"
+        )
+        if comparison.p_value >= 0.05:
+            lines.append("Not significant at the 5% level: the tests do not settle which side is better.")
     lines.append("=" * 60)
 
     return "\n".join(lines)
