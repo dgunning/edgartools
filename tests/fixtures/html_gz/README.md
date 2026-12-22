@@ -58,3 +58,15 @@ holds the exhibit's bytes exactly as SEC serves them at
 | `orcl-ex99_1.htm.gz` | 0000950170-24-134537 | 2024-12-09 | 1,482,351 bytes | `8710f5189fef2c8aa8cbe7ae189b09efe620c3512b72fbf19d3f35763a1bffd2` |
 
 Read by `tests/issues/regression/test_issue_2074.py`.
+
+## plxs/8k_2025: Plexus Corp. (CIK 785786), saved 2026-12-22
+
+The EX-99.1 press release of an earnings 8-K, not a primary document. The file
+holds the exhibit's bytes exactly as SEC serves them at
+`https://www.sec.gov/Archives/edgar/data/785786/000078578625000006/plxsf25q1earningsrelease-e.htm`.
+
+| File | Accession | Filed | Raw size | SHA-256 (decompressed) |
+|---|---|---|---|---|
+| `plxsf25q1earningsrelease-e.htm.gz` | 0000785786-25-000006 | 2025-01-22 | 273,913 bytes | `d8509a3155d77cd996658724739141d428dd52b3ee5c2d36cfd57e870c62888a` |
+
+Read by `tests/issues/regression/test_issue_2185.py`.
