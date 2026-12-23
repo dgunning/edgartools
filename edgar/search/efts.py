@@ -470,9 +470,31 @@ def _fetch_page(params: dict, offset: int = 0, limit: int = 100):
         if len(results) >= limit:
             break
 
+    if params.get("items"):
+        _check_items_returned(results, params["items"])
+
     aggregations = _parse_aggregations(data.get("aggregations", {}))
 
     return results, total, aggregations
+
+
+def _check_items_returned(results: List[EFTSResult], items) -> None:
+    """Raise when EFTS returned a hit that has none of the requested 8-K items.
+
+    EFTS sometimes ignores the ``items`` parameter of a full-text search and returns
+    filings for other items (GH #2207). Dropping those hits silently would make the
+    total wrong, so the search fails instead and says which item came back wrong.
+    """
+    # search_filings sends items as one comma-separated string (params["items"]).
+    requested = {i.strip() for i in str(items).split(",") if i.strip()}
+    for result in results:
+        if not requested & set(result.items):
+            returned = ", ".join(result.items) or "none"
+            raise TransportError(
+                f"EFTS returned a {result.form} filing for item(s) {returned} when items="
+                f"{','.join(sorted(requested))} was requested; SEC ignored the items filter",
+                context={"accession_number": result.accession_number, "items": result.items},
+                url=EFTS_BASE_URL, status_code=200)
 
 
 def _efts_payload(data: dict, params: dict) -> dict:
