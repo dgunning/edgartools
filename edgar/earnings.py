@@ -966,6 +966,8 @@ def _declared_share_scale(table_node, context):
         if match:
             return Scale.detect(f'in {match[1]}')
     return None
+
+
 # A year in a caption, with the month and day before it when written: "January 26, 2025", "2023"
 _CAPTION_ITEM = re.compile(
     r'(?:(?P<month_day>(?:January|February|March|April|May|June|July|August|September|October|'
