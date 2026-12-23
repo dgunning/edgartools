@@ -107,15 +107,20 @@ def is_numeric(series: pd.Series) -> bool:
 
 def compute_average_price(shares: pd.Series, price: pd.Series) -> Optional[Decimal]:
     """
-    Compute the average price of the trades
+    Compute the average price of the trades, weighted by shares.
+
+    Only the shares of priced trades are counted. A price of 0 is a price.
     :param shares: The number of shares as a series
     :param price: The price per share as a series
-    :return:
+    :return: The average, or None if no priced trade has any shares
     """
     if is_numeric(shares) and is_numeric(price):
         shares = pd.to_numeric(shares)
         price = pd.to_numeric(price)
-        value = (shares * price).sum() / shares.sum()
+        priced_shares = shares[price.notna()].sum()
+        if not priced_shares:
+            return None
+        value = (shares * price).sum() / priced_shares
         return Decimal(str(value)).quantize(Decimal('0.01'))
 
 

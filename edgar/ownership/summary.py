@@ -30,6 +30,20 @@ __all__ = [
 ]
 
 
+def _average_price(transactions: List[TransactionActivity]) -> Optional[float]:
+    """
+    Average price per share, weighted by shares, over the transactions that state a price.
+
+    A price can be missing, or given only in a footnote. The shares of such a
+    transaction are left out, because counting them would treat the price as $0.
+    A reported price of 0 is a price and counts. Returns None if nothing is priced.
+    """
+    priced = [(t.price_numeric, t.shares_numeric or 0) for t in transactions if t.price_numeric is not None]
+    shares = sum(count for _, count in priced)
+    if not shares:
+        return None
+    return sum(price * count for price, count in priced) / shares
+
 
 @dataclass
 class OwnershipSummary:
@@ -420,13 +434,9 @@ class TransactionSummary(OwnershipSummary):
                     df[f'{trans_type.title()} Value'] = type_value
 
                     # Add average price
-                    valid_price_transactions = [t for t in type_transactions if t.price_numeric]
-                    if valid_price_transactions:
-                        weighted_price_sum = sum((t.price_numeric or 0) * (t.shares_numeric or 0)
-                                                 for t in valid_price_transactions)
-                        weighted_shares = sum(t.shares_numeric or 0 for t in valid_price_transactions)
-                        if weighted_shares > 0:
-                            df[f'Avg {trans_type.title()} Price'] = weighted_price_sum / weighted_shares
+                    average_price = _average_price(type_transactions)
+                    if average_price is not None:
+                        df[f'Avg {trans_type.title()} Price'] = average_price
 
             return df
 
@@ -501,8 +511,7 @@ class TransactionSummary(OwnershipSummary):
                     if purchase_transactions:
                         total_purchase_shares = sum(t.shares_numeric or 0 for t in purchase_transactions)
                         if total_purchase_shares > 0:
-                            avg_purchase_price = sum((t.price_numeric or 0) * (t.shares_numeric or 0)
-                                                     for t in purchase_transactions) / total_purchase_shares
+                            avg_purchase_price = _average_price(purchase_transactions)
                             transaction_table.add_row(
                                 Text("AVG BUY PRICE", style="green dim"),
                                 "", "", "",
@@ -513,8 +522,7 @@ class TransactionSummary(OwnershipSummary):
                     if sale_transactions:
                         total_sale_shares = sum(t.shares_numeric or 0 for t in sale_transactions)
                         if total_sale_shares > 0:
-                            avg_sale_price = sum((t.price_numeric or 0) * (t.shares_numeric or 0)
-                                                 for t in sale_transactions) / total_sale_shares
+                            avg_sale_price = _average_price(sale_transactions)
                             transaction_table.add_row(
                                 Text("AVG SELL PRICE", style="red dim"),
                                 "", "", "",

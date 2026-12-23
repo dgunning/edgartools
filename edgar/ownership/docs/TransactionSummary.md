@@ -277,9 +277,9 @@ for activity, count in activity_counts.most_common():
 ```python
 summary = form4.get_ownership_summary()
 
-# Get average purchase price
+# Get average purchase price. Purchases with no stated price are left out.
 purchases = [t for t in summary.transactions
-             if t.transaction_type == "purchase" and t.price_numeric]
+             if t.transaction_type == "purchase" and t.price_numeric is not None]
 
 if purchases:
     total_value = sum(t.value_numeric or 0 for t in purchases)
