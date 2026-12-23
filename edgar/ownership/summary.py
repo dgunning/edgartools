@@ -232,10 +232,13 @@ class InitialOwnershipSummary(OwnershipSummary):
 class TransactionSummary(OwnershipSummary):
     """Summary for Form 4/5 (Transaction Report)"""
     transactions: List[TransactionActivity] = field(default_factory=list)
-    remaining_shares: Optional[int] = None
+    # Balance of the traded holding only, after all transactions
+    remaining_shares: Optional[Union[int, float]] = None
     has_derivative_transactions: bool = False
     aff10b5_one: Optional[bool] = None
     all_footnotes_text: str = ""
+    remaining_ownership: str = ""  # How that holding is owned, e.g. "Direct"
+    other_holdings: int = 0  # Other non-derivative holdings the form reports
 
     @property
     def transaction_types(self) -> List[str]:
@@ -282,6 +285,19 @@ class TransactionSummary(OwnershipSummary):
 
         # No checkbox and no footnote evidence.
         return None
+
+    @property
+    def remaining_description(self) -> str:
+        """The remaining position in words, naming the holdings it leaves out."""
+        if self.remaining_shares is None:
+            return "Not reported"
+        text = f"{format_numeric(self.remaining_shares)} shares"
+        if self.remaining_ownership:
+            text += f", {self.remaining_ownership}"
+        if self.other_holdings:
+            noun = "holding" if self.other_holdings == 1 else "holdings"
+            text += f"; {self.other_holdings} other {noun} not included"
+        return text
 
     @property
     def net_change(self) -> int:
@@ -548,7 +564,7 @@ class TransactionSummary(OwnershipSummary):
         if self.remaining_shares is not None:
             position_table.add_row(
                 "REMAINING POSITION:",
-                f"{self.remaining_shares:,} shares"
+                self.remaining_description
             )
 
         elements.append(position_table)

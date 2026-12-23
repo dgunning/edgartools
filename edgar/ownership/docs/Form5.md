@@ -137,7 +137,7 @@ summary.net_change             # Net shares change
 summary.net_value              # Net dollar value
 summary.primary_activity       # Activity classification
 summary.transactions           # List of TransactionActivity
-summary.remaining_shares       # Shares after transactions
+summary.remaining_shares       # Balance of the traded holding after all transactions
 ```
 
 See [TransactionSummary.md](TransactionSummary.md) for complete documentation.
