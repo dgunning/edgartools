@@ -258,15 +258,45 @@ def _classify_row_type(label: str, parent_context: str = '') -> RowType:
     return RowType.AMOUNT
 
 
-def _column_types(columns) -> List[RowType]:
-    """Each column's type, when a header names a unit; otherwise an empty list (GH #2178).
+def _column_groups(df) -> List[str]:
+    """The group label over each column, from a body row of text cells (GH #2182).
+
+    McDonald's puts "Net Income" in the label cell and "Earnings per share - diluted" in a
+    value cell of one row, over two groups of columns. A text cell opens a group that runs to
+    the next text cell; the columns before the first one belong to the row's own label.
+    Empty when no body row is made of text alone.
+    """
+    for pos in range(len(df)):
+        cells = list(df.iloc[pos])
+        marked = [i for i, c in enumerate(cells) if isinstance(c, str) and c.strip()]
+        if not marked or any(isinstance(c, (int, float)) and c == c for c in cells):
+            continue
+        groups, current = [], str(df.index[pos])
+        for i, _ in enumerate(cells):
+            if i in marked:
+                current = cells[i]
+            groups.append(current)
+        return groups
+    return []
+
+
+def _column_types(columns, df=None) -> List[Optional[RowType]]:
+    """Each column's type, when a header or a column group names a unit; otherwise an empty list.
 
     "Effective Tax Rate" or "Earnings per share - diluted" over a column makes it a percentage
     or a per-share column, and the amount columns beside it then read as amounts, whatever
-    the row label says. A table whose headers name no unit keeps the row labels' types.
+    the row label says. An "Inc/ (Dec)" column is a percentage change. A table whose headers
+    name no unit keeps the row labels' types (GH #2178, #2182).
     """
-    types = [_classify_row_type(str(col)) for col in columns]
-    return types if any(t != RowType.AMOUNT for t in types) else []
+    groups = _column_groups(df) if df is not None else []
+    change = [bool(re.search(r'\binc\w*\s*/\s*\(?\s*dec', str(col), re.IGNORECASE)) for col in columns]
+    named = []
+    for pos, col in enumerate(columns):
+        group_type = _classify_row_type(groups[pos]) if pos < len(groups) else RowType.AMOUNT
+        named.append(group_type if group_type != RowType.AMOUNT else _classify_row_type(str(col)))
+    names_unit = any(t != RowType.AMOUNT for t, c in zip(named, change) if not c)
+    types = [RowType.PERCENTAGE if c else (t if names_unit else None) for t, c in zip(named, change)]
+    return types if any(t is not None for t in types) else []
 
 
 # A thousands separator ("45,043"): a percentage never prints one
@@ -1540,7 +1570,7 @@ class FinancialTable:
                 label = str(idx_label)
                 row_type = self.get_row_type(label, pos)
                 # A row whose cells all print "%" is a percentage in any column
-                if (col_pos < len(self.column_types)
+                if (col_pos < len(self.column_types) and self.column_types[col_pos] is not None
                         and not (pos < len(self.row_marks) and self.row_marks[pos] == "percent")):
                     row_type = self.column_types[col_pos]
 
@@ -2180,7 +2210,7 @@ class EarningsRelease:
                 marks = row_marks[i] if i < len(row_marks) else None
                 row_types.append(_row_type_from_cells(row_type, marks))
 
-            column_types = _column_types(df.columns)
+            column_types = _column_types(df.columns, df)
             statement_type = _classify_statement(table_node, df)
             scale = _detect_table_scale(table_node, df, doc_scale, self._declared_scales, row_types)
             title = _extract_title(table_node)
