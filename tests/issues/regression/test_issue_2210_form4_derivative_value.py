@@ -7,8 +7,8 @@ option, warrant or preferred share. Column 5 is how many of them changed hands.
 derivatives convert into, so the value was wrong whenever one derivative does not
 stand for exactly one share.
 
-The only priced derivative row among the ownership documents in this repository is
-one-for-one, so the other cases here are that filing with its numbers edited by hand.
+TeraWulf's filing is a real one that is not one-for-one. Vertex's is one-for-one, and the
+edge cases here are that filing with its numbers edited by hand.
 
 GitHub PR: https://github.com/dgunning/edgartools/pull/2210
 """
@@ -23,6 +23,9 @@ from edgar.ownership.forms import Form4
 # Vertex Pharmaceuticals, accession 0001209191-20-055264: 196.356 deferred stock units
 # at $222.81, for 196.356 common shares.
 VERTEX = Path('data/ownership/VertexForm4.derivative-only.xml')
+# TeraWulf, accession 0001083301-25-000118: 250 Series A preferred shares at $1,000,
+# converted into 35,487 common shares.
+TERAWULF = Path('data/ownership/TeraWulfForm4.preferred-conversion.xml')
 SNOWFLAKE = Path('data/form4.snow.xml')
 
 
@@ -57,6 +60,16 @@ def _derivative_form(shares='<value>100</value>', price='<value>10</value>',
 def _activity(form4: Form4):
     activity, = form4.get_transaction_activities()
     return activity
+
+
+def test_terawulf_preferred_conversion_as_filed():
+    """250 x $1,000 = $250,000. It was 35,487 x $1,000 = $35,487,000."""
+    trades = Form4.parse_xml(TERAWULF.read_text()).get_transaction_activities()
+    preferred, = [t for t in trades if t.security_type == 'derivative']
+
+    assert preferred.security_title == 'Series A Convertible Preferred Stock'
+    assert preferred.value_numeric == 250_000
+    assert preferred.shares_numeric == 35_487
 
 
 def test_value_is_price_times_derivatives_traded():
