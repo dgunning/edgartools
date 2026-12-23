@@ -214,7 +214,9 @@ class Ownership:
             if not derivative_trans.empty:
                 for _, row in derivative_trans.iterrows():
                     transaction_type = "derivative_purchase" if row.AcquiredDisposed == 'A' else "derivative_sale"
-                    underlying, price = safe_numeric(row.UnderlyingShares), safe_numeric(row.Price)
+                    # Form 4 column 8 is the price of one derivative security, so the value is that
+                    # price times the derivative securities traded (column 5), not the underlying shares
+                    derivative_shares, price = safe_numeric(row.Shares), safe_numeric(row.Price)
 
                     row_underlying_shares = int("0" + "".join(itertools.takewhile(str.isdigit, row.UnderlyingShares))) \
                         if isinstance(row.UnderlyingShares, str) else row.UnderlyingShares
@@ -224,7 +226,7 @@ class Ownership:
                         code=row.Code,
                         shares=row_underlying_shares,
                         price_per_share=row.ExercisePrice if pd.notna(row.ExercisePrice) else None,
-                        value=row_underlying_shares * row.Price if price and underlying else 0,
+                        value=derivative_shares * price if price and derivative_shares else 0,
                         security_type="derivative",
                         security_title=row.Security,
                         underlying_security=row.Underlying,
