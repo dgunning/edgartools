@@ -311,6 +311,8 @@ _DURATION_HEADER = re.compile(
     r'Ended\s*[-–—]?\s*' + _DATE,
     re.IGNORECASE,
 )
+# A week count written in parentheses after a period name: "Fiscal Year Ended ... (53 Weeks)"
+_LABEL_WEEK_COUNT = re.compile(r'\(\s*(\d{1,3})\s+weeks?\s*\)', re.IGNORECASE)
 
 # Regex for bare date headers like "December 31, 2024" or "11/30/2024"
 _BARE_DATE = re.compile(
@@ -472,6 +474,11 @@ def _parse_period_header(header: str) -> Dict[str, object]:
         if count is not None and (len(count) > 6 or int(count) == 0):
             return empty
         weeks = int(m.group('weeks')) if m.group('weeks') else None
+        if weeks is None:
+            # "Fiscal Year Ended February 2, 2025 (53 Weeks)": the count in the label is exact too
+            label_weeks = _LABEL_WEEK_COUNT.search(header)
+            if label_weeks:
+                weeks = int(label_weeks.group(1))
         if word in _WORD_TO_MONTHS:
             duration_months = _WORD_TO_MONTHS[word]
         elif n_str:

@@ -113,3 +113,13 @@ def test_exact_start_from_a_caption_is_kept_when_the_column_label_has_no_weeks()
     info = _parse_period_header("12 Weeks Ended December 28, 2024")
     aligned = _align_duration_start("2024", info, (date(2024, 9, 28),))
     assert aligned["period_start"] == date(2024, 10, 6)
+
+
+def test_week_count_in_the_label_gives_the_exact_start():
+    # "(53 Weeks)" in the label is exact even though the period name is "Fiscal Year Ended"
+    header = "Fiscal Year Ended February 2, 2025 (53 Weeks)"
+    info = _parse_period_header(header)
+    assert info["start_from_weeks"] is True
+    assert info["period_start"] == date(2024, 1, 29)
+    aligned = _align_duration_start(header, info, (date(2024, 1, 28),))
+    assert aligned["period_start"] == date(2024, 1, 29)
