@@ -407,6 +407,31 @@ def _parse_fiscal_label(header: str) -> Optional[Dict[str, object]]:
     return None
 
 
+def _align_duration_start(header: str, period_info: Dict[str, object],
+                          instant_dates: Tuple[date, ...]) -> Dict[str, object]:
+    """Correct the start of a 52/53-week period whose header gives no week count.
+
+    "Three Months Ended December 28, 2024" is not a calendar quarter: it began the day after
+    the prior period end, September 28, 2024, not on October 1. The release's own balance-sheet
+    columns carry that prior period end, so the start is the day after the single instant date
+    whose gap to the period end fits the duration. No such date means no start (None), rather
+    than a calendar-month guess.
+    """
+    period_end = period_info['period_end']
+    # A start the header's own week count gave is exact; so is one a caller already aligned
+    if (period_info['period_type'] != 'duration' or period_end is None
+            or period_info.get('start_from_weeks')):
+        return period_info
+    months = period_info['duration_months']
+    lo, hi = 28 * months, 31 * months + 7
+    prior = {d for d in instant_dates if d < period_end and lo <= (period_end - d).days <= hi}
+    if len(prior) == 1:
+        return {**period_info, 'period_start': min(prior) + timedelta(days=1)}
+    if (period_end + timedelta(days=1)).day == 1:
+        return period_info  # a month-end period with no single anchor: first-of-month is exact
+    return {**period_info, 'period_start': None}
+
+
 def _parse_period_header(header: str) -> Dict[str, object]:
     """Parse a column header into period components.
 
@@ -481,6 +506,8 @@ def _parse_period_header(header: str) -> Dict[str, object]:
             'fiscal_year': fiscal_year,
             'fiscal_period': fiscal_period,
             'duration_months': duration_months,
+            # True when the week count in the header itself gave period_start (GH #2166)
+            'start_from_weeks': bool(weeks),
         }
 
     # Try bare date (instant / balance sheet)
@@ -1010,38 +1037,53 @@ def _caption_headers(table_node) -> Dict[int, str]:
     ("TWELVE MONTHS 2024 and 2023", "Three and Twelve Months Ended"), so an older caption
     further up never stands in for it. It also stops at a balance sheet's title: every caption
     this reads is a span, and one above that title belongs to an earlier statement."""
+    siblings, position = _siblings_of_table(table_node)
+    if position is None:
+        return {}
+    lines = _lines_above_table(siblings, position)  # (line, block), nearest first
+    for i, (line, block) in enumerate(lines):
+        if block >= 4:
+            break
+        headers = _caption_period_headers(line)
+        if headers:
+            return {} if _caption_is_split(lines, i) else headers
+        if _names_period_word(line) or _ANY_MONTH_DAY.search(line) or _BALANCE_SHEET_TITLE.search(line):
+            return {}
+    return {}
+
+
+def _siblings_of_table(table_node) -> Tuple[list, Optional[int]]:
+    """The siblings holding the table (climbing past single-child wrappers) and its position."""
     node, parent = table_node, getattr(table_node, 'parent', None)
     while (parent is not None and len(getattr(parent, 'children', None) or []) == 1
            and getattr(parent, 'parent', None) is not None):
         node, parent = parent, parent.parent
     siblings = getattr(parent, 'children', None) or []
     position = next((i for i, sibling in enumerate(siblings) if sibling is node), None)
-    if position is None:
-        return {}
-    lines = []  # (line, block), nearest first; a caption is read from the four blocks above the
-    # table, and the line above it may come from a fifth
+    return siblings, position
+
+
+def _lines_above_table(siblings, position) -> List[Tuple[str, int]]:
+    """Non-empty lines of the four blocks before the table, nearest first, each with its block."""
+    lines = []
     for block, sibling in enumerate(reversed(siblings[max(0, position - 5):position])):
         if _contains_table(sibling):
             break
         getter = getattr(sibling, 'text', None)
         text = getter() if callable(getter) else ''
         lines.extend((line.strip(), block) for line in reversed((text or '').splitlines()) if line.strip())
-    for i, (line, block) in enumerate(lines):
-        if block >= 4:
-            break
-        headers = _caption_period_headers(line)
-        if headers:
-            # A caption split over two lines ("For the Three and" over "Twelve Months Ended
-            # December 31, 2024 and 2023") is read whole or not at all
-            # (a title over the caption, "Fourth Quarter Results", is not part of it)
-            above = lines[i + 1][0] if i + 1 < len(lines) else ''
-            if above and not _RESULTS_TITLE.search(above) and (_names_period_word(above) or _ANY_MONTH_DAY.search(above)
-                          or re.search(r'(?:\b(?:and|or|the|of|for|to)|&|,|-)$', above, re.IGNORECASE)):
-                return {}
-            return headers
-        if _names_period_word(line) or _ANY_MONTH_DAY.search(line) or _BALANCE_SHEET_TITLE.search(line):
-            return {}
-    return {}
+    return lines
+
+
+def _caption_is_split(lines, i) -> bool:
+    """True when the caption at lines[i] continues onto the line above it, so it is not read whole."""
+    # A caption split over two lines ("For the Three and" over "Twelve Months Ended
+    # December 31, 2024 and 2023") is read whole or not at all
+    # (a title over the caption, "Fourth Quarter Results", is not part of it)
+    above = lines[i + 1][0] if i + 1 < len(lines) else ''
+    return bool(above) and not _RESULTS_TITLE.search(above) and (
+        _names_period_word(above) or _ANY_MONTH_DAY.search(above)
+        or re.search(r'(?:\b(?:and|or|the|of|for|to)|&|,|-)$', above, re.IGNORECASE) is not None)
 
 
 def _names_own_period(table_node) -> bool:
@@ -1415,7 +1457,8 @@ class FinancialTable:
     # Facts DataFrame (Use Case 4: Merge with XBRL facts)
     # =========================================================================
 
-    def to_facts_dataframe(self, fiscal_year_end: Optional[str] = None) -> pd.DataFrame:
+    def to_facts_dataframe(self, fiscal_year_end: Optional[str] = None,
+                           instant_dates: Tuple[date, ...] = ()) -> pd.DataFrame:
         """Convert table to a facts DataFrame matching the EntityFacts.to_dataframe() schema.
 
         Each row × column cell becomes one record with columns:
@@ -1437,9 +1480,14 @@ class FinancialTable:
                 Microsoft). fiscal_year and fiscal_period follow that calendar; without
                 it they are None for dated columns (GH #2074).
                 ``EarningsRelease.to_facts_dataframe()`` passes the filer's.
+            instant_dates: Balance-sheet period ends from the same release. A 52/53-week
+                duration column with no week count takes its start from them (GH #2166).
 
         Raises:
             ValidationError: if fiscal_year_end is not a "MMDD" string.
+
+        A 52/53-week column with no week count in its own header gets no start here unless
+        ``instant_dates`` is passed: the release-level method supplies the balance-sheet dates.
         """
         fiscal_year_end = _validate_fiscal_year_end(fiscal_year_end)
         # The period a year column takes from the table's caption, when its label has none
@@ -1463,6 +1511,7 @@ class FinancialTable:
             # A "% Change" column holds percentages, not amounts for a period (GH #1780)
             if _is_change_column(col):
                 continue
+            period_info = _align_duration_start(str(col), period_info, instant_dates)
             if period_info['period_end'] is not None:
                 # The header's calendar month says nothing about the fiscal quarter (GH #2074)
                 fiscal_year, fiscal_period = _fiscal_labels(
@@ -2057,8 +2106,18 @@ class EarningsRelease:
         with an extra ``source_statement`` column for disambiguation.
         """
         frames = []
+        # Balance-sheet period ends anchor 52/53-week starts in every table (GH #2166). Other
+        # tables' dates (a share repurchase table's September 30) would make an anchor ambiguous.
+        instant_dates = tuple(sorted({
+            info['period_end'] for table in self.financial_tables
+            if table.statement_type == StatementType.BALANCE_SHEET
+            for col in table.dataframe.columns
+            for info in [_parse_period_header(str(col))]
+            if info['period_type'] == 'instant' and info['period_end'] is not None
+        }))
         for table in self.financial_tables:
-            df = table.to_facts_dataframe(fiscal_year_end=self.fiscal_year_end)
+            df = table.to_facts_dataframe(fiscal_year_end=self.fiscal_year_end,
+                                          instant_dates=instant_dates)
             if not df.empty:
                 df['source_statement'] = table.statement_type.value
                 frames.append(df)
