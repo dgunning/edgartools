@@ -20,9 +20,10 @@ from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 
-from edgar.earnings import EarningsRelease, _align_duration_start, _parse_period_header
+from edgar.earnings import EarningsRelease, StatementType, _align_duration_start, _parse_period_header
 
 pytestmark = pytest.mark.fast
 
@@ -123,3 +124,29 @@ def test_week_count_in_the_label_gives_the_exact_start():
     assert info["period_start"] == date(2024, 1, 29)
     aligned = _align_duration_start(header, info, (date(2024, 1, 28),))
     assert aligned["period_start"] == date(2024, 1, 29)
+
+
+class _StubTable:
+    """A financial table that records the balance-sheet dates it is given."""
+
+    def __init__(self, statement_type, columns):
+        self.statement_type = statement_type
+        self.dataframe = pd.DataFrame(columns=columns)
+        self.received_instant_dates = None
+
+    def to_facts_dataframe(self, fiscal_year_end=None, instant_dates=()):
+        self.received_instant_dates = instant_dates
+        return pd.DataFrame()
+
+
+def test_anchor_dates_come_only_from_balance_sheet_tables(monkeypatch):
+    # A share repurchase table's September 30 column is not a balance-sheet date
+    balance = _StubTable(StatementType.BALANCE_SHEET, ["September 28, 2024", "September 30, 2023"])
+    repurchase = _StubTable(StatementType.INCOME_STATEMENT, ["September 30, 2024"])
+    tables = [balance, repurchase]
+    monkeypatch.setattr(EarningsRelease, "financial_tables", property(lambda self: tables))
+    release = EarningsRelease.__new__(EarningsRelease)
+    release.fiscal_year_end = None
+    release.to_facts_dataframe()
+    assert balance.received_instant_dates == (date(2023, 9, 30), date(2024, 9, 28))
+    assert repurchase.received_instant_dates == (date(2023, 9, 30), date(2024, 9, 28))
