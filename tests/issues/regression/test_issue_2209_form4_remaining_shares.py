@@ -14,6 +14,8 @@ Filings, read from copies already in this repository:
 
 The GLOBALFOUNDRIES excerpt is the reduced fixture of test_issue_xvxp_footnoted_shares.py,
 not a full filing: a sale that leaves 18,995 shares, then a gift of 150 that leaves 18,845.
+
+GitHub PR: https://github.com/dgunning/edgartools/pull/2209
 """
 from pathlib import Path
 
