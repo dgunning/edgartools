@@ -1656,41 +1656,63 @@ class EnhancedStatementBuilder:
         restatement lands under a different key and was never shown (GH #2184).
 
         A fact from another FY key with the same period_end replaces a shown fact
-        when it reports the same concept (after normalization, so CostOfGoodsSold
-        and CostOfGoodsAndServicesSold count as one line) for the same dates and
-        was filed later. Lines the later filing does not repeat keep their values,
-        and concepts that only appear in the comparative are not added: a
-        comparative often covers part of a statement and must not displace a
-        full year.
+        when it reports the same concept for the same dates and was filed later.
+        Concepts must match exactly: normalized names would let LongTermDebt replace
+        LongTermDebtNoncurrent. The one exception is a cost-of-sales line that was
+        retagged (Kraft Heinz moved from CostOfGoodsSold to
+        CostOfGoodsAndServicesSold), and only when both sides report a single
+        cost-of-sales concept. Tesla reports a total and a component under two of
+        them, and those must stay apart.
+
+        Lines the later filing does not repeat keep their values, and concepts that
+        only appear in the comparative are not added: a comparative often covers
+        part of a statement and must not displace a full year.
         """
         _, _, period_end = period_key
         if not period_end or not facts_for_period:
             return facts_for_period
 
-        def line_key(fact: FinancialFact) -> tuple:
-            concept = fact.concept.split(':', 1)[-1] if ':' in fact.concept else fact.concept
-            return self._normalize_concept(concept), fact.period_start, fact.period_end
+        cost_of_sales = {'CostOfGoodsSold', 'CostOfGoodsAndServicesSold', 'CostOfRevenue'}
 
+        def concept_of(fact: FinancialFact) -> str:
+            return fact.concept.split(':', 1)[-1]
+
+        def dates_of(fact: FinancialFact) -> tuple:
+            return fact.period_start, fact.period_end
+
+        def filed_after(fact: FinancialFact, other: FinancialFact) -> bool:
+            return (fact.filing_date or date.min) > (other.filing_date or date.min)
+
+        # Latest comparative fact for each (concept, dates)
         latest: Dict[tuple, FinancialFact] = {}
         for other_key, other_facts in period_facts.items():
             if other_key == period_key or other_key[1] != 'FY' or other_key[2] != period_end:
                 continue
             for fact in other_facts:
-                key = line_key(fact)
-                prior = latest.get(key)
-                if prior is None or (fact.filing_date or date.min) > (prior.filing_date or date.min):
+                key = (concept_of(fact), dates_of(fact))
+                if key not in latest or filed_after(fact, latest[key]):
                     latest[key] = fact
 
         if not latest:
             return facts_for_period
 
+        shown_costs = defaultdict(set)
+        for fact in facts_for_period:
+            if concept_of(fact) in cost_of_sales:
+                shown_costs[dates_of(fact)].add(concept_of(fact))
+        later_costs = defaultdict(list)
+        for (concept, dates), fact in latest.items():
+            if concept in cost_of_sales:
+                later_costs[dates].append(fact)
+
         merged = []
         for fact in facts_for_period:
-            later = latest.get(line_key(fact))
-            if later is not None and (later.filing_date or date.min) > (fact.filing_date or date.min):
-                merged.append(later)
-            else:
-                merged.append(fact)
+            concept, dates = concept_of(fact), dates_of(fact)
+            later = latest.get((concept, dates))
+            if (later is None and concept in cost_of_sales
+                    and len(shown_costs[dates]) == 1 and len(later_costs[dates]) == 1):
+                later = later_costs[dates][0]
+            merged.append(later if later is not None and filed_after(later, fact) else fact)
         return merged
 
     def _normalize_concept(self, concept: str) -> str:

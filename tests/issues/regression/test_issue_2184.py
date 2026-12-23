@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-from edgar.entity.entity_facts import EntityFacts
+from edgar.entity.entity_facts import EntityFacts, get_company_facts
 from edgar.entity.models import FinancialFact
 from edgar.entity.parser import EntityFactsParser
 
@@ -91,3 +91,45 @@ def test_partial_comparative_replaces_only_the_lines_it_repeats():
     for concept in ("Revenues", "GrossProfit", "OperatingIncomeLoss"):
         assert float(df.loc[concept, "FY 2017"]) == original[concept]
     assert "InterestExpense" not in df.index
+
+
+# --- Lines that share a normalized name must not replace each other.
+# These read the full company facts already recorded for #910.
+
+CIKS = {"AAPL": 320193, "TSLA": 1318605}
+
+
+@pytest.fixture
+def vcr_cassette_name(request):
+    callspec = getattr(request.node, "callspec", None)
+    return f"test_issue_910_{callspec.params['ticker'].lower()}_company_facts" if callspec else None
+
+
+@pytest.mark.vcr
+@pytest.mark.parametrize("ticker", ["AAPL"])
+def test_total_debt_does_not_replace_noncurrent_debt(ticker):
+    """Apple's 10-K for FY2023 (0000320193-23-000106) and for FY2024 (0000320193-24-000123)
+    both report $95,281M of non-current term debt at 2023-09-30. LongTermDebt is a larger
+    total that later filings also report, and it blanked the non-current line."""
+    df = get_company_facts(CIKS[ticker]).balance_sheet(periods=6, as_dataframe=True)
+    assert float(df.loc["LongTermDebtNoncurrent", "FY 2023"]) == 95_281_000_000
+
+
+@pytest.mark.vcr
+@pytest.mark.parametrize("ticker", ["TSLA"])
+def test_a_cost_component_does_not_replace_total_cost_of_revenue(ticker):
+    """Tesla's FY2015 total cost of revenues is $3,122,522K (0001564590-16-013195). The next
+    10-K (0001564590-17-003118) repeats it, and restates a narrower line, CostOfGoodsSold,
+    to $2,639,926K. That line must not take the total's place."""
+    df = get_company_facts(CIKS[ticker]).income_statement(periods=12, as_dataframe=True)
+    assert float(df.loc["CostOfGoodsAndServicesSold", "FY 2015"]) == 3_122_522_000
+    assert float(df.loc["CostOfGoodsSold", "FY 2015"]) == 2_639_926_000
+
+
+@pytest.mark.vcr
+@pytest.mark.parametrize("ticker", ["TSLA"])
+def test_split_adjusted_eps_from_a_10k_two_years_later(ticker):
+    """Tesla's FY2020 basic EPS was $0.74 in its 10-Ks for FY2020 and FY2021, and $0.25 in
+    the FY2022 10-K (0000950170-23-001409), after the 2022 three-for-one split."""
+    df = get_company_facts(CIKS[ticker]).income_statement(periods=12, as_dataframe=True)
+    assert float(df.loc["EarningsPerShareBasic", "FY 2020"]) == 0.25
