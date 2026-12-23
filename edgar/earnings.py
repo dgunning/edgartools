@@ -258,6 +258,17 @@ def _classify_row_type(label: str, parent_context: str = '') -> RowType:
     return RowType.AMOUNT
 
 
+def _column_types(columns) -> List[RowType]:
+    """Each column's type, when a header names a unit; otherwise an empty list (GH #2178).
+
+    "Effective Tax Rate" or "Earnings per share - diluted" over a column makes it a percentage
+    or a per-share column, and the amount columns beside it then read as amounts, whatever
+    the row label says. A table whose headers name no unit keeps the row labels' types.
+    """
+    types = [_classify_row_type(str(col)) for col in columns]
+    return types if any(t != RowType.AMOUNT for t in types) else []
+
+
 # A thousands separator ("45,043"): a percentage never prints one
 _THOUSANDS_GROUP = re.compile(r'\d,\d{3}(?!\d)')
 _CURRENCY_SYMBOLS = ('$', '€', '£', '¥')
@@ -1217,6 +1228,13 @@ class FinancialTable:
     row_types: Union[dict, list] = field(default_factory=list)
     """List of RowType by position, or legacy dict of label → RowType."""
 
+    column_types: List[Optional[RowType]] = field(default_factory=list)
+    """A column's type by position, when a column header names a unit ("Effective Tax Rate",
+    "Earnings per share - diluted"). Empty when no header does: the row labels decide (GH #2178)."""
+
+    row_marks: List[Optional[str]] = field(default_factory=list)
+    """What each row's cells say about their unit ("percent", "amount" or None), see _row_marks."""
+
     currency: Optional[str] = 'USD'
     """Reported currency. USD remains the legacy default; an explicit unknown is None."""
 
@@ -1521,6 +1539,10 @@ class FinancialTable:
             for pos, idx_label in enumerate(df.index):
                 label = str(idx_label)
                 row_type = self.get_row_type(label, pos)
+                # A row whose cells all print "%" is a percentage in any column
+                if (col_pos < len(self.column_types)
+                        and not (pos < len(self.row_marks) and self.row_marks[pos] == "percent")):
+                    row_type = self.column_types[col_pos]
 
                 raw_val = df.iloc[pos, col_pos]
                 # Skip non-numeric cells (headers, subtitles, NaN)
@@ -1605,6 +1627,8 @@ class FinancialTable:
             periods=self.periods,
             raw_index=self.raw_index,
             row_types=self.row_types.copy(),
+            column_types=list(self.column_types),
+            row_marks=list(self.row_marks),
             currency=self.currency,
         )
 
@@ -1656,6 +1680,8 @@ class FinancialTable:
             periods=self.periods,
             raw_index=self.raw_index,
             row_types=self.row_types.copy(),
+            column_types=list(self.column_types),
+            row_marks=list(self.row_marks),
             currency=self.currency,
         )
 
@@ -2154,6 +2180,7 @@ class EarningsRelease:
                 marks = row_marks[i] if i < len(row_marks) else None
                 row_types.append(_row_type_from_cells(row_type, marks))
 
+            column_types = _column_types(df.columns)
             statement_type = _classify_statement(table_node, df)
             scale = _detect_table_scale(table_node, df, doc_scale, self._declared_scales, row_types)
             title = _extract_title(table_node)
@@ -2176,6 +2203,8 @@ class EarningsRelease:
                 periods=periods,
                 raw_index=idx,
                 row_types=row_types,
+                column_types=column_types,
+                row_marks=list(row_marks),
                 currency=currency,
             )
             tables.append(table)
