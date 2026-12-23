@@ -9,6 +9,8 @@ stand for exactly one share.
 
 The only priced derivative row among the ownership documents in this repository is
 one-for-one, so the other cases here are that filing with its numbers edited by hand.
+
+GitHub PR: https://github.com/dgunning/edgartools/pull/2210
 """
 import re
 from pathlib import Path
