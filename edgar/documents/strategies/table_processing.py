@@ -339,11 +339,16 @@ class TableProcessor:
                 if (not is_header_row and not headers_found
                         and not any(c.text().strip() for row in table.rows for c in row.cells)
                         and self._is_title_over_headers(tr, ordered_rows, row_index)):
-                    title_cell = next(c for c in self._own_cells(tr) if _text_content(c).strip())
-                    title = ' '.join(self._extract_text(title_cell).split())
-                    table.caption = f"{table.caption}\n{title}" if table.caption else title
+                    if self._title_reaches_last_column(tr, ordered_rows):
+                        title_cell = next(c for c in self._own_cells(tr) if _text_content(c).strip())
+                        title = ' '.join(self._extract_text(title_cell).split())
+                        table.caption = f"{table.caption}\n{title}" if table.caption else title
+                        under_title = True
+                        continue
+                    # A title that stops short of the last column heads its columns:
+                    # it stays a header row, so the labels below keep their header (#2203).
                     under_title = True
-                    continue
+                    is_header_row = True
                 # _is_header_row also accepts data rows whose amounts are blank or
                 # figures ("Long-Term Notes Payable | $ | $ | $"), which did no harm
                 # while the title row ended detection before reaching them. Under a
@@ -816,20 +821,24 @@ class TableProcessor:
         colspan = (non_empty[0].get('colspan') or '1').strip()
         if not (colspan.isdigit() and int(colspan) > 1):
             return False
-        # A title that stops short of the table's last column heads the columns it
-        # covers, not the table: Amazon's "Common Stock" over Shares, Amount and
-        # Treasury Stock, with three more columns after it (#2195). Goldman's "As of"
-        # covers the value columns to the right edge and stays a caption (#1485).
-        title = non_empty[0]
-        start = sum(self._cell_span(c) for c in cells[:cells.index(title)])
-        if start + int(colspan) < max(self._grid_width(row) for row in rows):
-            return False
         if self._row_has_amount_marks(tr):
             return False
         follower = next((row for row in rows[index + 1:] if _text_content(row).strip()), None)
         if follower is None or not self._is_label_row(follower):
             return False
         return any(self._is_figure_row(row) for row in rows[index + 1:])
+
+    def _title_reaches_last_column(self, tr: HtmlElement, rows: list) -> bool:
+        """True when a spanning title runs to the table's right edge (#1485, #2195).
+
+        Amazon's "Common Stock" covers three columns with three more after it, so it
+        heads those columns rather than the table (#2195). Goldman's "As of" covers
+        the value columns to the right edge and stays a caption.
+        """
+        cells = self._own_cells(tr)
+        title = next(c for c in cells if _text_content(c).strip())
+        start = sum(self._cell_span(c) for c in cells[:cells.index(title)])
+        return start + self._cell_span(title) >= max(self._grid_width(row) for row in rows)
 
     def _is_header_row(self, tr: HtmlElement) -> bool:
         """Detect if row is likely a header row in SEC filings."""
