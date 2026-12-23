@@ -164,6 +164,10 @@ def safe_numeric(value: Any) -> Optional[Union[int, float]]:
     if value is None or pd.isna(value):
         return None
 
+    # A value read from an integer column is a numpy scalar, which is not an `int`
+    if isinstance(value, np.number):
+        return value.item()
+
     # If already a number, return as is
     if isinstance(value, (int, float)) and not np.isnan(value):
         return value

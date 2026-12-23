@@ -217,7 +217,9 @@ The display includes:
 | Property | Type | Description |
 |----------|------|-------------|
 | `transactions` | List[TransactionActivity] | All transactions |
-| `remaining_shares` | Optional[int] | Shares after transactions |
+| `remaining_shares` | Optional[int or float] | Balance of the traded holding after all transactions |
+| `remaining_ownership` | str | How that holding is owned, e.g. "Direct" |
+| `other_holdings` | int | Other non-derivative holdings on the form, not in `remaining_shares` |
 | `has_derivative_transactions` | bool | Has derivative transactions |
 | `transaction_types` | List[str] | Unique transaction types |
 | `has_only_derivatives` | bool | Only derivative transactions |

@@ -112,7 +112,7 @@ def ownership_to_context(ownership: "Ownership", detail: str = 'standard') -> st
             if summary.remaining_shares is not None:
                 lines_std.append("")
                 lines_std.append("HOLDINGS AFTER:")
-                lines_std.append(f"  {format_numeric(summary.remaining_shares)} shares")
+                lines_std.append(f"  {summary.remaining_description}")
 
     # Available actions
     lines_std.append("")
