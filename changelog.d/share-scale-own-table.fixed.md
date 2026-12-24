@@ -1,0 +1,1 @@
+A share count now takes its unit from the table it sits in. Text above an earlier table that states "shares in millions" no longer rescales a later statement's share counts, which read 22,704 thousand shares as 22.7 billion (#2225).

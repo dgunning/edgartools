@@ -1030,10 +1030,19 @@ def _declared_share_scale(table_node, context):
         texts.extend(getattr(cell, 'content', '') for cell in row)
     for row in (getattr(table_node, 'rows', None) or [])[:3]:
         texts.extend(getattr(cell, 'content', '') for cell in getattr(row, 'cells', []))
-    for text in [*texts, *reversed(context), *_preceding_text(table_node)]:
+    for text in texts:
         match = _SHARE_UNIT.search(text) if isinstance(text, str) else None
         if match:
             return Scale.detect(f'in {match[1]}')
+    # Text outside the table may belong to an earlier table or section. The nearest unit
+    # declaration there ends the search: a share unit stated before it belongs to that
+    # other table, so it is not read as this table's share unit (#2225).
+    for text in [*reversed(context), *_preceding_text(table_node)]:
+        match = _SHARE_UNIT.search(text) if isinstance(text, str) else None
+        if match:
+            return Scale.detect(f'in {match[1]}')
+        if isinstance(text, str) and _UNIT_DECLARATION.search(text):
+            break
     return None
 
 
