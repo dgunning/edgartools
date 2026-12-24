@@ -240,7 +240,7 @@ def _classify_row_type(label: str, parent_context: str = '') -> RowType:
     for row_type, patterns in _ROW_TYPE_PATTERNS.items():
         for pattern in patterns:
             if pattern in label_lower:
-                return row_type
+                return _type_of_average(label, row_type)
     if re.search(r'\beps\b', label_lower):
         return RowType.PER_SHARE
     # If no match but we have parent context, classify using parent
@@ -254,8 +254,23 @@ def _classify_row_type(label: str, parent_context: str = '') -> RowType:
             patterns = _ROW_TYPE_PATTERNS.get(row_type, [])
             for pattern in patterns:
                 if pattern in parent_lower:
-                    return row_type
+                    return _type_of_average(parent_context, row_type)
     return RowType.AMOUNT
+
+
+_AVERAGE_OF = re.compile(r'\bweighted[\s-]average\b[^.;]{0,80}?\b(price|rate)\b', re.IGNORECASE)
+
+
+def _type_of_average(text: str, row_type: RowType) -> RowType:
+    """``row_type``, unless a "weighted average" typed as shares is of a price or a rate.
+
+    "Weighted average repurchase price" and "Weighted average effective interest rate" count
+    no shares, so they must not take the unit the shares are stated in.
+    """
+    m = _AVERAGE_OF.search(text) if row_type == RowType.SHARES else None
+    if not m:
+        return row_type
+    return RowType.PER_SHARE if m[1].lower() == 'price' else RowType.PERCENTAGE
 
 
 # A thousands separator ("45,043"): a percentage never prints one

@@ -16,7 +16,7 @@ only "in millions, except per share data", they stay as printed.
 from pathlib import Path
 from types import SimpleNamespace
 
-from edgar.earnings import EarningsRelease
+from edgar.earnings import EarningsRelease, RowType, _classify_row_type
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "html" / "issue2179"
 HASBRO = FIXTURES / "hasbro_ex994_0001193125-19-283325.htm"
@@ -61,3 +61,22 @@ def test_no_share_unit_leaves_share_counts_unscaled():
 
     assert _values(frames, 'Weighted average shares outstanding') == [52492.0, 53001.0]
     assert _values(frames, 'Revenue') == [8843 * 1_000_000.0, 8365 * 1_000_000.0]
+
+
+def test_an_average_price_or_rate_does_not_take_the_share_unit():
+    """Diamondback 8-K 0001539838-26-000180 states "in millions, except per share amounts, shares in
+    thousands" and an average repurchase price of $185.94, which came out as 185,940. DaVita 8-K
+    0000927066-26-000105 lists a 5.43% rate under "Weighted average effective interest rate:"."""
+    content = """<html><body><p>Capital Return</p><table>
+    <tr><td>(in millions, except per share amounts, shares in thousands)</td><td>Q3 2026</td><td>Cumulative</td></tr>
+    <tr><td>Shares repurchased</td><td>1,348</td><td>44,183</td></tr>
+    <tr><td>Number of shares repurchased</td><td>1,348</td><td>44,183</td></tr>
+    <tr><td>Weighted average repurchase price</td><td>$ 185.94</td><td>$ 143.66</td></tr>
+    <tr><td>Total repurchase cost</td><td>$ 251</td><td>$ 6,348</td></tr></table></body></html>"""
+    frames = _facts(content)
+    assert _values(frames, 'Weighted average repurchase price') == [185.94, 143.66]
+    assert _values(frames, 'Number of shares repurchased') == [1_348_000.0, 44_183_000.0]
+
+    rate = "Weighted average effective interest rate:"
+    assert _classify_row_type("At end of the quarter", rate) == RowType.PERCENTAGE
+    assert _classify_row_type("Basic", "Weighted average shares outstanding:") == RowType.SHARES
