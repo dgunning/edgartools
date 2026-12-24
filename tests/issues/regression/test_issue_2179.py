@@ -55,6 +55,13 @@ def test_stated_share_unit_differing_from_table_scale_uses_share_unit():
     assert _values(frames, 'Weighted average shares outstanding') == [52492 * 1_000_000.0, 53001 * 1_000_000.0]
 
 
+def test_dollar_amounts_ignore_the_share_unit_clause():
+    """'$ in thousands, shares in millions': revenue is thousands (#2226), not the share unit's millions."""
+    frames = _facts(STATEMENT.format(unit="($ in thousands, shares in millions)"))
+
+    assert _values(frames, 'Revenue') == [8843 * 1_000.0, 8365 * 1_000.0]
+
+
 def test_no_share_unit_leaves_share_counts_unscaled():
     """'in millions, except per share data' states no share unit: shares stay as printed."""
     frames = _facts(STATEMENT.format(unit="(in millions, except per share data)"))

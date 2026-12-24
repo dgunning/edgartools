@@ -974,7 +974,9 @@ def _declared_table_units(context):
             if lead and not (re.fullmatch(r'amounts?|dollars?', lead, re.I)
                              or _names_currency(lead) or _OTHER_CURRENCY.search(lead)):
                 continue  # '(Shares in thousands)', '(Decrease in ...)' declare no amount unit.
-            scale = Scale.detect(declaration)
+            # The dollar scale ignores a "shares in ..." clause: "$ in thousands, shares in millions"
+            # is thousands for amounts (#2226).
+            scale = Scale.detect(_SHARE_UNIT.sub(' ', declaration))
             scale = scale if scale != Scale.UNITS else None
             if not _names_currency(declaration) and scale is None and not match[0].lstrip('( ').lower().startswith('unit'):
                 continue  # E.g. '(in constant currency)' is not an amount unit declaration.
@@ -2607,7 +2609,7 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     """Detect scale from table caption, headers, early content, footer, or index labels."""
     # 1. Check caption
     if table_node.caption:
-        scale = Scale.detect(table_node.caption)
+        scale = Scale.detect(_SHARE_UNIT.sub(' ', table_node.caption))  # '$ in thousands, shares in millions' (#2226)
         if scale != Scale.UNITS:
             return scale
 
@@ -2615,7 +2617,7 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     if table_node.headers:
         for header_row in table_node.headers:
             for cell in header_row:
-                content = cell.content.lower()
+                content = _SHARE_UNIT.sub(' ', cell.content).lower()  # dollar unit only (#2226)
                 if 'million' in content:
                     return Scale.MILLIONS
                 elif 'thousand' in content:
@@ -2628,7 +2630,7 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     # GH #1779). Scanning only the first 3 rows missed it.
     for row in _title_rows(table_node):
         for cell in row.cells:
-            content = cell.content.lower()
+            content = _SHARE_UNIT.sub(' ', cell.content).lower()  # dollar unit only (#2226)
             if 'in millions' in content or '(millions)' in content:
                 return Scale.MILLIONS
             elif 'in thousands' in content or '(thousands)' in content:
@@ -2640,7 +2642,7 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     if table_node.footer:
         for row in table_node.footer:
             for cell in row.cells:
-                content = cell.content.lower()
+                content = _SHARE_UNIT.sub(' ', cell.content).lower()  # dollar unit only (#2226)
                 if 'million' in content:
                     return Scale.MILLIONS
                 elif 'thousand' in content:
@@ -2652,7 +2654,7 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     # labels of repeated header rows that were left out of the index (GH #2177)
     if hasattr(df, 'index'):
         for label in df.attrs.get('_scale_labels', df.index)[:5]:
-            label_lower = str(label).lower()
+            label_lower = _SHARE_UNIT.sub(' ', str(label)).lower()
             if 'in millions' in label_lower or '(millions)' in label_lower:
                 return Scale.MILLIONS
             elif 'in thousands' in label_lower or '(thousands)' in label_lower:

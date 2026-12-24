@@ -1,0 +1,1 @@
+**Dollar amounts keep their own unit when a table also states a share unit.** A release headed "($ in thousands, shares in millions)" scaled revenue and other dollar rows as millions, so 8,843 became 8.843 billion. Those rows now take thousands, and only the share rows take millions (#2226).
