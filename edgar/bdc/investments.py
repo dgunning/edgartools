@@ -663,9 +663,10 @@ def _match_company_candidate(window: str, member_candidates: tuple[str, ...]) ->
             if company_name.count('(') >= company_name.count(')'):
                 return company_name
 
-    other_investments = re.match(r'^Other Investments\s+(?P<company>.+)$', window, re.IGNORECASE)
-    if other_investments:
-        return other_investments.group('company').strip()
+    # TSLX moved its CLOs from Other Investments to Structured Credit Investments.
+    category = re.match(r'^(?:Other|Structured Credit) Investments\s+(?P<company>.+)$', window, re.IGNORECASE)
+    if category:
+        return category.group('company').strip()
 
     # Typed identifiers may not have a company member. In that case, remove
     # portfolio/category prefixes and the longest taxonomy industry prefix.
@@ -1339,7 +1340,7 @@ _POSITION_TYPE_RE = re.compile(
     r'^(?:Subordinated|Debt|Equity|Preferred|Common|Bond|Private Equity|Trade Claim|'
     r'Bridge Loan|Escrow Receivable|Earn-?out(?: Receivable| Interest)?|JV Equity|'
     r'Institutional Shares|Interests|Shares|Tranche [A-Z] (?:Term )?Loan|'
-    r'Class [A-Z0-9-]+(?: [A-Za-z]+)* (?:Units|Interests|Stock|Shares)|'
+    r'Class [A-Z0-9-]+(?: [A-Za-z]+)* (?:Units|Interests|Stock|Shares|Loans?)|'
     r'Preferred [A-Z] Units|Senior Term Loan|Structured Secured Note)'
     r'(?:$|\s|[-–])',
     re.IGNORECASE,
@@ -2715,9 +2716,8 @@ class PortfolioInvestment:
     def is_debt(self) -> bool:
         """Check if this is a debt investment.
 
-        Uses a two-tier approach: first checks the investment type label for
-        debt keywords, then falls back to a tagged principal amount. Cash
-        equivalents and money market funds can also carry a tagged yield.
+        A tagged rate identifies debt in structured credit when the filer
+        omits principal. A yield alone can also belong to a fund or preferred stock.
         """
         type_lower = self.investment_type.lower()
         debt_keywords = ['loan', 'debt', 'mezzanine', 'note', 'one stop',
@@ -2726,7 +2726,9 @@ class PortfolioInvestment:
             return True
         if self._is_cash:
             return False
-        return self.principal_amount is not None
+        return self.principal_amount is not None or (
+            type_lower == 'structured credit' and self.interest_rate is not None
+        )
 
     @property
     def is_equity(self) -> bool:
