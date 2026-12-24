@@ -291,7 +291,7 @@ def _classify_row_type(label: str, parent_context: str = '') -> RowType:
     for row_type, patterns in _ROW_TYPE_PATTERNS.items():
         for pattern in patterns:
             if pattern in label_lower:
-                return row_type
+                return _type_of_average(label, row_type)
     if re.search(r'\beps\b', label_lower):
         return RowType.PER_SHARE
     # If no match but we have parent context, classify using parent
@@ -305,8 +305,23 @@ def _classify_row_type(label: str, parent_context: str = '') -> RowType:
             patterns = _ROW_TYPE_PATTERNS.get(row_type, [])
             for pattern in patterns:
                 if pattern in parent_lower:
-                    return row_type
+                    return _type_of_average(parent_context, row_type)
     return RowType.AMOUNT
+
+
+_AVERAGE_OF = re.compile(r'\bweighted[\s-]average\b[^.;]{0,80}?\b(price|rate)\b', re.IGNORECASE)
+
+
+def _type_of_average(text: str, row_type: RowType) -> RowType:
+    """``row_type``, unless a "weighted average" typed as shares is of a price or a rate.
+
+    "Weighted average repurchase price" and "Weighted average effective interest rate" count
+    no shares, so they must not take the unit the shares are stated in.
+    """
+    m = _AVERAGE_OF.search(text) if row_type == RowType.SHARES else None
+    if not m:
+        return row_type
+    return RowType.PER_SHARE if m[1].lower() == 'price' else RowType.PERCENTAGE
 
 
 # A thousands separator ("45,043"): a percentage never prints one
@@ -967,6 +982,61 @@ def _declared_table_units(context):
     return None
 
 
+_SHARE_UNIT = re.compile(r'\bshares\s+in\s+(billions|millions|thousands)\b', re.I)
+
+
+def _node_text(node, depth=0):
+    """Plain text of a DOM node and its descendants (empty when there is none)."""
+    content = getattr(node, 'content', None)
+    if isinstance(content, str) and content.strip():
+        return content
+    if depth > 20:
+        return ''
+    return ' '.join(filter(None, (_node_text(child, depth + 1) for child in getattr(node, 'children', None) or [])))
+
+
+def _preceding_text(table_node, limit=3000):
+    """Text read backwards from a table, nearest first, up to about ``limit`` characters.
+
+    A statement's unit line ("dollars and shares in thousands") often sits in a page
+    header several containers above the table, outside the sibling window of
+    ``_table_context``.
+    """
+    collected, total, node = [], 0, table_node
+    while node is not None and total < limit:
+        parent = getattr(node, 'parent', None)
+        siblings = list(getattr(parent, 'children', None) or []) if parent is not None else []
+        position = next((i for i, sibling in enumerate(siblings) if sibling is node), None)
+        for sibling in reversed(siblings[:position] if position else []):
+            text = _node_text(sibling)
+            if text:
+                collected.append(text)
+                total += len(text)
+                if total >= limit:
+                    break
+        node = parent
+    return collected
+
+
+def _declared_share_scale(table_node, context):
+    """Scale of a share unit the table states ('shares in thousands'), else None.
+
+    The table's own caption, headers and first rows are read first, then the nearest
+    surrounding text, then the text just before the table. "$ in millions, shares in
+    thousands" yields Scale.THOUSANDS.
+    """
+    texts = [getattr(table_node, 'caption', None) or '']
+    for row in getattr(table_node, 'headers', None) or []:
+        texts.extend(getattr(cell, 'content', '') for cell in row)
+    for row in (getattr(table_node, 'rows', None) or [])[:3]:
+        texts.extend(getattr(cell, 'content', '') for cell in getattr(row, 'cells', []))
+    for text in [*texts, *reversed(context), *_preceding_text(table_node)]:
+        match = _SHARE_UNIT.search(text) if isinstance(text, str) else None
+        if match:
+            return Scale.detect(f'in {match[1]}')
+    return None
+
+
 # A year in a caption, with the month and day before it when written: "January 26, 2025", "2023"
 _CAPTION_ITEM = re.compile(
     r'(?:(?P<month_day>(?:January|February|March|April|May|June|July|August|September|October|'
@@ -1278,6 +1348,9 @@ class FinancialTable:
     currency: Optional[str] = 'USD'
     """Reported currency. USD remains the legacy default; an explicit unknown is None."""
 
+    share_scale: Optional[Scale] = None
+    """Scale of a stated share unit ("shares in thousands"), or None when the table states none (GH #2179)."""
+
     def __bool__(self) -> bool:
         """FinancialTable is truthy if it has data."""
         return not self.dataframe.empty
@@ -1523,8 +1596,11 @@ class FinancialTable:
         concept, label, value, numeric_value, unit, period_type,
         period_start, period_end, fiscal_year, fiscal_period.
 
-        AMOUNT rows are scaled by the table's scale factor; PER_SHARE,
-        SHARES, and PERCENTAGE rows are left unscaled.
+        AMOUNT rows are scaled by the table's scale factor. SHARES rows are scaled
+        only when the table states a share unit ("shares in thousands" or "shares in
+        millions"), and that stated unit wins over the table scale for them. A table
+        that states no share unit, or only "in millions, except per share data", leaves
+        SHARES rows unscaled. PER_SHARE and PERCENTAGE rows are never scaled.
 
         A caption can have two concepts. "Accounts payable" is
         ``us-gaap:AccountsPayableCurrent`` on a balance sheet, but among the working-capital
@@ -1593,9 +1669,11 @@ class FinancialTable:
                 if numeric_val is None:
                     continue
 
-                # Apply scaling only to AMOUNT rows
+                # AMOUNT rows take the table scale; SHARES rows only a stated share unit (GH #2179)
                 if row_type == RowType.AMOUNT and self.scale != Scale.UNITS:
                     numeric_val = numeric_val * self.scale.value
+                elif row_type == RowType.SHARES and self.share_scale not in (None, Scale.UNITS):
+                    numeric_val = numeric_val * self.share_scale.value
 
                 records.append({
                     'concept': (period_concepts if period_info['period_type'] == 'duration' else concepts)[pos],
@@ -1664,6 +1742,7 @@ class FinancialTable:
             raw_index=self.raw_index,
             row_types=self.row_types.copy(),
             currency=self.currency,
+            share_scale=self.share_scale,
         )
 
     def with_clean_columns(self, column_names: Optional[List[str]] = None) -> 'FinancialTable':
@@ -1715,6 +1794,7 @@ class FinancialTable:
             raw_index=self.raw_index,
             row_types=self.row_types.copy(),
             currency=self.currency,
+            share_scale=self.share_scale,
         )
 
     def _display_dataframe(self) -> pd.DataFrame:
@@ -2217,6 +2297,7 @@ class EarningsRelease:
             title = _extract_title(table_node)
             context, _ = _table_context(table_node, title)
             currency = _table_currency(table_node, context)
+            share_scale = _declared_share_scale(table_node, context)
             # Year columns whose period is written in the caption above the table (GH #2082)
             caption_periods = _caption_periods(table_node, df.columns, statement_type)
             if caption_periods:
@@ -2235,6 +2316,7 @@ class EarningsRelease:
                 raw_index=idx,
                 row_types=row_types,
                 currency=currency,
+                share_scale=share_scale,
             )
             tables.append(table)
 
