@@ -1,0 +1,1066 @@
+{
+ "cik": 1759509,
+ "entityName": "Lyft, Inc.",
+ "facts": {
+  "us-gaap": {
+   "Assets": {
+    "label": "Assets",
+    "description": "Sum of the carrying amounts as of the balance sheet date of all assets that are recognized. Assets are probable future economic benefits obtained or controlled by an entity as a result of past transactions or events.",
+    "units": {
+     "USD": [
+      {
+       "end": "2018-12-31",
+       "val": 3760043000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28",
+       "frame": "CY2018Q4I"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 5691383000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 5691383000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01",
+       "frame": "CY2019Q4I"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 4678964000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 4678964000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 4678964000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29",
+       "frame": "CY2020Q4I"
+      },
+      {
+       "end": "2021-09-30",
+       "val": 4824268000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 4773884000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 4773884000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 4773884000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27",
+       "frame": "CY2021Q4I"
+      },
+      {
+       "end": "2022-12-31",
+       "val": 4556431000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27"
+      }
+     ]
+    }
+   },
+   "CashAndCashEquivalentsAtCarryingValue": {
+    "label": "Cash and Cash Equivalents, at Carrying Value",
+    "description": "Amount of currency on hand as well as demand deposits with banks or financial institutions. Includes other kinds of accounts that have the general characteristics of demand deposits. Also includes short-term, highly liquid investments that are both readily convertible to known amounts of cash and so near their maturity that they present insignificant risk of changes in value because of changes in interest rates. Excludes cash and cash equivalents within disposal group and discontinued operation.",
+    "units": {
+     "USD": [
+      {
+       "end": "2017-12-31",
+       "val": 1106102000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28",
+       "frame": "CY2017Q4I"
+      },
+      {
+       "end": "2018-12-31",
+       "val": 517690000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28"
+      },
+      {
+       "end": "2018-12-31",
+       "val": 517690000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01",
+       "frame": "CY2018Q4I"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 358319000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 358319000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 358319000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 358319000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29",
+       "frame": "CY2019Q4I"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 319734000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 319734000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 319734000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 319734000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27",
+       "frame": "CY2020Q4I"
+      },
+      {
+       "end": "2021-09-30",
+       "val": 728382000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 457325000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 457325000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 457325000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27"
+      },
+      {
+       "end": "2022-12-31",
+       "val": 281090000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27"
+      }
+     ]
+    }
+   },
+   "Goodwill": {
+    "label": "Goodwill",
+    "description": "Amount after accumulated impairment loss of an asset representing future economic benefits arising from other assets acquired in a business combination that are not individually identified and separately recognized.",
+    "units": {
+     "USD": [
+      {
+       "end": "2017-12-31",
+       "val": 0,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28",
+       "frame": "CY2017Q4I"
+      },
+      {
+       "end": "2018-12-31",
+       "val": 152085000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28"
+      },
+      {
+       "end": "2018-12-31",
+       "val": 152085000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01",
+       "frame": "CY2018Q4I"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 158725000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 158725000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 158725000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 158725000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29",
+       "frame": "CY2019Q4I"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 182687000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 182687000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 182687000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 182687000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27",
+       "frame": "CY2020Q4I"
+      },
+      {
+       "end": "2021-09-30",
+       "val": 180516000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 180516000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 180516000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 180516000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27"
+      },
+      {
+       "end": "2022-12-31",
+       "val": 261582000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27"
+      }
+     ]
+    }
+   },
+   "Liabilities": {
+    "label": "Liabilities",
+    "description": "Sum of the carrying amounts as of the balance sheet date of all liabilities that are recognized. Liabilities are probable future sacrifices of economic benefits arising from present obligations of an entity to transfer assets or provide services to other entities in the future.",
+    "units": {
+     "USD": [
+      {
+       "end": "2018-12-31",
+       "val": 1479277000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28",
+       "frame": "CY2018Q4I"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 2837299000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 2837299000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01",
+       "frame": "CY2019Q4I"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 3002801000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 3002801000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 3002801000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29",
+       "frame": "CY2020Q4I"
+      },
+      {
+       "end": "2021-09-30",
+       "val": 3368369000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 3379886000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 3432671000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 3432671000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27",
+       "frame": "CY2021Q4I"
+      },
+      {
+       "end": "2022-12-31",
+       "val": 4167763000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27"
+      }
+     ]
+    }
+   },
+   "LiabilitiesAndStockholdersEquity": {
+    "label": "Liabilities and Equity",
+    "description": "Amount of liabilities and equity items, including the portion of equity attributable to noncontrolling interests, if any.",
+    "units": {
+     "USD": [
+      {
+       "end": "2018-12-31",
+       "val": 3760043000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28",
+       "frame": "CY2018Q4I"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 5691383000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 5691383000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01",
+       "frame": "CY2019Q4I"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 4678964000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 4678964000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 4678964000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29",
+       "frame": "CY2020Q4I"
+      },
+      {
+       "end": "2021-09-30",
+       "val": 4824268000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 4773884000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 4773884000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 4773884000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27",
+       "frame": "CY2021Q4I"
+      },
+      {
+       "end": "2022-12-31",
+       "val": 4556431000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27"
+      }
+     ]
+    }
+   },
+   "RetainedEarningsAccumulatedDeficit": {
+    "label": "Retained Earnings (Accumulated Deficit)",
+    "description": "The cumulative amount of the reporting entity's undistributed earnings or deficit.",
+    "units": {
+     "USD": [
+      {
+       "end": "2018-12-31",
+       "val": -2945330000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28",
+       "frame": "CY2018Q4I"
+      },
+      {
+       "end": "2019-12-31",
+       "val": -5547571000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28"
+      },
+      {
+       "end": "2019-12-31",
+       "val": -5547571000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01",
+       "frame": "CY2019Q4I"
+      },
+      {
+       "end": "2020-12-31",
+       "val": -7300428000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01"
+      },
+      {
+       "end": "2020-12-31",
+       "val": -7300428000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2020-12-31",
+       "val": -7300428000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29",
+       "frame": "CY2020Q4I"
+      },
+      {
+       "end": "2021-09-30",
+       "val": -8079399000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": -8309787000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2021-12-31",
+       "val": -8362572000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": -8362572000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27",
+       "frame": "CY2021Q4I"
+      },
+      {
+       "end": "2022-12-31",
+       "val": -9940595000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27"
+      }
+     ]
+    }
+   },
+   "StockholdersEquity": {
+    "label": "Stockholders' Equity Attributable to Parent",
+    "description": "Total of all stockholders' equity (deficit) items, net of receivables from officers, directors, owners, and affiliates of the entity which are attributable to the parent. The amount of the economic entity's stockholders' equity attributable to the parent excludes the amount of stockholders' equity which is allocable to that ownership interest in subsidiary equity which is not attributable to the parent (noncontrolling interest, minority interest). This excludes temporary equity and is sometimes called permanent equity.",
+    "units": {
+     "USD": [
+      {
+       "end": "2016-12-31",
+       "val": -1303730000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28",
+       "frame": "CY2016Q4I"
+      },
+      {
+       "end": "2017-12-31",
+       "val": -1979438000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28"
+      },
+      {
+       "end": "2017-12-31",
+       "val": -1979438000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01",
+       "frame": "CY2017Q4I"
+      },
+      {
+       "end": "2018-12-31",
+       "val": -2871281000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28"
+      },
+      {
+       "end": "2018-12-31",
+       "val": -2871281000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01"
+      },
+      {
+       "end": "2018-12-31",
+       "val": -2871281000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2018-12-31",
+       "val": -2871281000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29",
+       "frame": "CY2018Q4I"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 2854084000,
+       "accn": "0001759509-20-000009",
+       "fy": 2019,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2020-02-28"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 2854084000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 2854084000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 2854084000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2019-12-31",
+       "val": 2854084000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27",
+       "frame": "CY2019Q4I"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 1676163000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 1676163000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 1676163000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 1676163000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27"
+      },
+      {
+       "end": "2021-03-31",
+       "val": 1408862000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-06-30",
+       "val": 1364758000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-09-30",
+       "val": 1455899000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 1393998000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 1341213000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 1341213000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27"
+      },
+      {
+       "end": "2022-12-31",
+       "val": 388668000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27"
+      }
+     ]
+    }
+   },
+   "LongTermDebtCurrent": {
+    "label": "Long-term Debt, Current Maturities",
+    "description": "Amount, after unamortized (discount) premium and debt issuance costs, of long-term debt, classified as current. Includes, but not limited to, notes payable, bonds payable, debentures, mortgage loans and commercial paper. Excludes capital lease obligations.",
+    "units": {
+     "USD": [
+      {
+       "end": "2019-12-31",
+       "val": 0,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01",
+       "frame": "CY2019Q4I"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 35760000,
+       "accn": "0001759509-21-000011",
+       "fy": 2020,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2021-03-01"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 35760000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2020-12-31",
+       "val": 35760000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29",
+       "frame": "CY2020Q4I"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 56264000,
+       "accn": "0001759509-22-000016",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2022-02-28"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 56264000,
+       "accn": "0001759509-22-000032",
+       "fy": 2021,
+       "fp": "FY",
+       "form": "10-K/A",
+       "filed": "2022-04-29"
+      },
+      {
+       "end": "2021-12-31",
+       "val": 56264000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27",
+       "frame": "CY2021Q4I"
+      },
+      {
+       "end": "2022-12-31",
+       "val": 36287000,
+       "accn": "0001759509-23-000028",
+       "fy": 2022,
+       "fp": "FY",
+       "form": "10-K",
+       "filed": "2023-02-27"
+      }
+     ]
+    }
+   }
+  }
+ }
+}

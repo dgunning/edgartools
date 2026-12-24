@@ -1926,6 +1926,9 @@ class EnhancedStatementBuilder:
             # This approach combines availability (comprehensive data) with recency (latest corrections)
             # Issue #452: When multiple periods exist for same year (e.g., Jan 1 and Dec 31 both in 2023),
             # prefer the period where fiscal_year best matches expected value
+            def latest_filed(period: List[FinancialFact]) -> date:
+                return max((fact.filing_date or date.min for fact in period), default=date.min)
+
             annual_by_period_year = {}
             for pk, info in true_annual_periods:
                 fiscal_year = pk[0]
@@ -1939,7 +1942,10 @@ class EnhancedStatementBuilder:
 
                 if period_year:
                     facts_for_period = period_facts.get(pk, [])
-                    filing_date = info.get('filing_date')
+                    # The latest filing that carries this period. info['filing_date'] is only the
+                    # first fact's: a year-end balance sheet first filed in a 10-K looked older than
+                    # the quarters its 10-K/A added, and lost to them (Tyson FY 2020, GH #2230).
+                    filing_date = latest_filed(facts_for_period)
 
                     # Only consider periods with substantial data (≥5 facts) to avoid sparse comparative data
                     if len(facts_for_period) >= 5:
@@ -1948,10 +1954,10 @@ class EnhancedStatementBuilder:
                         if period_year not in annual_by_period_year:
                             should_replace = True
                         else:
-                            existing_pk, existing_info = annual_by_period_year[period_year]
+                            existing_pk, _ = annual_by_period_year[period_year]
                             existing_fiscal_year = existing_pk[0]
                             existing_period_end = existing_pk[2]
-                            existing_filing_date = existing_info.get('filing_date')
+                            existing_filing_date = latest_filed(period_facts[existing_pk])
 
                             # Prefer the period whose SEC fiscal_year matches the fiscal
                             # year its period_end closes
@@ -1970,7 +1976,7 @@ class EnhancedStatementBuilder:
                             # has the most lines, so it wins; then the later period_end (GH #2219).
                             if score < existing_score:
                                 should_replace = True
-                            elif score == existing_score and filing_date and existing_filing_date:
+                            elif score == existing_score:
                                 lines = len({f.concept for f in facts_for_period})
                                 existing_lines = len({f.concept for f in period_facts[existing_pk]})
                                 should_replace = ((filing_date, lines, period_end_date)
