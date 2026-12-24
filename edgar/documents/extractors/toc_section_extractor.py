@@ -419,7 +419,11 @@ class SECSectionExtractor:
     _CRUMB_RE = re.compile(
         r'(?:(?:financial\s+)?table\s+of\s+contents|index\s+to\s+(?:consolidated\s+)?financial\s+statements'
         r'|(?:back|return)\s+to\s+(?:top|index|contents|table\s+of\s+contents)|\d{1,4})', re.IGNORECASE)
-    _CRUMB_LINE_RE = re.compile(r'^(?:' + _CRUMB_RE.pattern + r'[\s.|•·]*)+$', re.IGNORECASE)
+    # The digit alternative reads a whole run at once here. Repeated as \d{1,4}, a
+    # long run of digits could be split in exponentially many ways, and a line that
+    # ends in something else, such as a table row of figures, made the match
+    # backtrack for minutes (GH #2224).
+    _CRUMB_LINE_RE = re.compile(r'^(?:' + _CRUMB_RE.pattern.replace(r'\d{1,4}', r'\d+(?!\d)') + r'[\s.|•·]*)+$', re.IGNORECASE)
     # Dashes around the number are a page number too: "- 22 -" (Landec, 2008).
     _PAGE_NUM_RE = re.compile(r'^[-\u2013\u2014]?\s*(?:page\s+)?(?:\d{1,4}|[ivxlc]{1,6}|[A-Z]{1,3}-\d{1,3}|[IVX]{1,4}-\d{1,3})'
                               r'\s*[-\u2013\u2014]?$', re.IGNORECASE)
