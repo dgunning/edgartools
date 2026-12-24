@@ -438,7 +438,7 @@ _UNALIGNED = """<tr><td>Revenues</td><td>6,388</td><td>6,406</td><td>1</td></tr>
 @pytest.mark.parametrize("extra_rows", [
     # A row with no label: it is not a data row, so it says nothing about the phrase's column
     "<tr><td>12</td><td>14</td><td>16</td></tr>",
-    # The row under a rowspan="2" label: its values start after the label, not under the phrase
+    # The row under a rowspan="2" label: its values start after the label it takes (GH #2186)
     """<tr><td rowspan="2">Cost of sales</td><td>3,000</td><td>3,100</td><td>3</td></tr>
     <tr><td>2,900</td><td>3,000</td><td>4</td></tr>""",
 ])
@@ -450,8 +450,8 @@ def test_the_single_header_row_path_reads_value_columns_as_the_table_keeps_them(
 
 
 def test_value_columns_count_only_rows_the_table_keeps():
-    """The row under a rowspan="2" label has no label of its own, so the table drops it, and
-    its values (placed as the data rows are, from its own first cell) do not count."""
+    """The row under a rowspan="2" label takes that label, with its values placed after it
+    (GH #2186), and a row with no label at all is not kept, so its values do not count."""
     table = parse_html("""<html><body><table>
     <tr><td rowspan="2">Revenues</td><td>6,388</td><td>6,406</td></tr>
     <tr><td>6,000</td><td>6,100</td></tr>

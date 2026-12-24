@@ -3050,31 +3050,92 @@ def _body_cells(rows) -> List[Tuple[Optional[str], int, List[Tuple[int, int, str
     "-" or "N/A" placeholder included. Both header paths read value positions from here, so
     they agree on whether a phrase has a value under it (GH #2082).
 
-    A rowspan from the row above is not followed: the data rows are aligned to the header
-    without it, and following it here alone would make the two disagree again.
+    A label with a rowspan is the label of the rows it spans too: one that holds figures and no
+    label of its own takes it, with its cells placed after the cells that span down
+    (GH #2186). No other rowspan is followed, because the data rows are aligned to the header
+    without it: a row with a label of its own ("Int'l." under a "Product" that spans it) is
+    read as it stands.
 
     A footnote row, a bare "(1)" followed only by text, has no label and no values: "(1)" reads
     as -1, and its cell would put a value under the label column (GH #2185)."""
     out = []
+    above = None  # (label, column where it ends, its row's value columns) of a label that spans down
+    spans: List[Tuple[int, int, int]] = []  # (start, end, rows left) of the cells that span down with it
+    rows_left = 0  # rows the label still covers
     for row in rows:
-        label, label_end, values = None, 0, []
-        texts = [c.content.strip() for c in row.cells if c.content.strip()]
-        if (len(texts) > 1 and _FOOTNOTE_MARKER.fullmatch(texts[0])
-                and not any(_is_numeric_or_currency(t) for t in texts[1:])):
-            out.append((label, label_end, values))
-            continue
-        col = 0
-        for cell in row.cells:
-            text = cell.content.strip()
-            start, col = col, col + max(cell.colspan or 1, 1)
-            if not text:
-                continue
-            if label is None and not _is_numeric_or_currency(text):
-                label, label_end = text, col
-            else:
-                values.append((start, col, text))
+        cells = [] if _is_footnote_row(row.cells) else row.cells
+        label, label_end, values = _read_cells(cells)
+        if above and rows_left > 0:
+            rows_left -= 1
+            taken = [(start, end) for (start, end, left) in spans if left > 0]
+            spans = [(start, end, left - 1) for (start, end, left) in spans if left > 1]
+            spans = sorted(spans + _row_spans(cells, taken))
+            own_label, own_end, placed = _read_cells(cells, taken)
+            if own_label is not None and _has_figure(placed):
+                # A sub-item that spans down as well is the label of the rows under it
+                own_rows = next((left for (_start, end, left) in spans if end == own_end), 0)
+                if own_rows:
+                    above, rows_left = (own_label, own_end, [(start, end) for (start, end, _text) in placed]), own_rows
+            elif label is None and _has_figure(values):
+                # Each figure sits in a value column of the label's own row. One that does not
+                # is something else: a weighting left of the label (Coca-Cola's proxy), or an
+                # unrelated row, since an empty <tr> is not kept and the span reaches past it
+                if all(any(start <= at < end for (start, end) in above[2]) for (at, _end, text) in placed
+                       if any(ch.isdigit() for ch in text)):
+                    label, label_end, values = above[0], above[1], placed
+        elif label is not None and _has_figure(values):
+            spans = _row_spans(cells)
+            rows_left = next((left for (_start, end, left) in spans if end == label_end), 0)
+            above = (label, label_end, [(start, end) for (start, end, _text) in values])
         out.append((label, label_end, values))
     return out
+
+
+def _is_footnote_row(cells) -> bool:
+    """A bare "(1)" followed only by text, the way a table prints a footnote (GH #2185)."""
+    texts = [c.content.strip() for c in cells if c.content.strip()]
+    return (len(texts) > 1 and bool(_FOOTNOTE_MARKER.fullmatch(texts[0]))
+            and not any(_is_numeric_or_currency(t) for t in texts[1:]))
+
+
+def _read_cells(cells, taken=()):
+    """One row's label, the column where it ends, and its value cells. ``taken`` holds the grid
+    columns, as sorted (start, end), of cells that span down from the rows above."""
+    label, label_end, values = None, 0, []
+    col = 0
+    for cell in cells:
+        for (start, end) in taken:
+            if start <= col < end:
+                col = end
+        text = cell.content.strip()
+        start, col = col, col + max(cell.colspan or 1, 1)
+        if not text:
+            continue
+        if label is None and not _is_numeric_or_currency(text):
+            label, label_end = text, col
+        else:
+            values.append((start, col, text))
+    return label, label_end, values
+
+
+def _has_figure(values) -> bool:
+    """Whether any value cell is a figure: not a year, which heads a column, nor a bare mark."""
+    return any(any(ch.isdigit() for ch in text) and _is_numeric_or_currency(text) and not _is_bare_year(text)
+               for (_s, _e, text) in values)
+
+
+def _row_spans(cells, taken=()) -> List[Tuple[int, int, int]]:
+    """(start, end, rows below it still covers) of each cell of a row that has a rowspan, placed
+    after the ``taken`` columns as _read_cells places them."""
+    spans, col = [], 0
+    for cell in cells:
+        for (start, end) in taken:
+            if start <= col < end:
+                col = end
+        start, col = col, col + max(cell.colspan or 1, 1)
+        if (cell.rowspan or 1) > 1:
+            spans.append((start, col, cell.rowspan - 1))
+    return spans
 
 
 def _value_columns(rows) -> frozenset:
