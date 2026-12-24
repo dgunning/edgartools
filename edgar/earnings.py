@@ -983,6 +983,7 @@ def _declared_table_units(context):
 
 
 _SHARE_UNIT = re.compile(r'\bshares\s+in\s+(billions|millions|thousands)\b', re.I)
+_UNIT_WITHOUT_SHARES = re.compile(r'\bin\s+(billions|millions|thousands)\b', re.I)
 
 
 def _node_text(node, depth=0):
@@ -1014,6 +1015,10 @@ def _preceding_text(table_node, limit=3000):
                 total += len(text)
                 if total >= limit:
                     break
+                if _UNIT_WITHOUT_SHARES.search(text) and not re.search(r'\bshares\b', text, re.I):
+                    # The nearest caption states its own unit (in thousands, except per share
+                    # data): a share unit further up belongs to another statement.
+                    return collected
         node = parent
     return collected
 
@@ -2297,7 +2302,8 @@ class EarningsRelease:
             title = _extract_title(table_node)
             context, _ = _table_context(table_node, title)
             currency = _table_currency(table_node, context)
-            share_scale = _declared_share_scale(table_node, context)
+            # Only the title: sibling text before the table is read by _preceding_text
+            share_scale = _declared_share_scale(table_node, context[:1])
             # Year columns whose period is written in the caption above the table (GH #2082)
             caption_periods = _caption_periods(table_node, df.columns, statement_type)
             if caption_periods:
