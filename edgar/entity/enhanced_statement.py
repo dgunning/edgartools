@@ -1963,11 +1963,18 @@ class EnhancedStatementBuilder:
                             score = 0 if fiscal_year == expected_fy else 1
                             existing_score = 0 if existing_fiscal_year == existing_expected_fy else 1
 
-                            # Replace if current period has better score, or same score but newer filing
+                            # Replace if current period has better score, or same score but newer filing.
+                            # One 10-K can tag several balance sheets with the same fiscal year and FY:
+                            # its restated quarters (Kraft Heinz), or the opening balances of a new
+                            # accounting standard, dated the day after year-end (TJX). The year-end one
+                            # has the most lines, so it wins; then the later period_end (GH #2219).
                             if score < existing_score:
                                 should_replace = True
-                            elif score == existing_score and filing_date and existing_filing_date and filing_date > existing_filing_date:
-                                should_replace = True
+                            elif score == existing_score and filing_date and existing_filing_date:
+                                lines = len({f.concept for f in facts_for_period})
+                                existing_lines = len({f.concept for f in period_facts[existing_pk]})
+                                should_replace = ((filing_date, lines, period_end_date)
+                                                  > (existing_filing_date, existing_lines, existing_period_end))
 
                         if should_replace:
                             annual_by_period_year[period_year] = (pk, info)
