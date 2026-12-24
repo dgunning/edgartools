@@ -122,10 +122,11 @@ def test_a_raised_ordinal_is_not_a_mark():
 
 def test_amazon_and_jpmorgan_figures():
     html = next((FIXTURES / "html" / "proxy_7bl1").glob("amzn*.htm")).read_text(encoding="utf-8")
-    values = {" ".join(str(label).split()): row for t in parse_html(html).tables for label, row in
-              ((i, r) for df in [_extract_clean_dataframe(t)] for i, r in zip(df.index, df.values.tolist(), strict=False))
-              if "Bezos" in str(label) or "Jassy" in str(label)}
-    figures = {v for row in values.values() for v in row if isinstance(v, float)}
+    # A list, not a dict by label: Jassy's name labels one row per year (GH #2186)
+    rows = [row for t in parse_html(html).tables for df in [_extract_clean_dataframe(t)]
+            for label, row in zip(df.index, df.values.tolist(), strict=True)
+            if "Bezos" in str(label) or "Jassy" in str(label)]
+    figures = {v for row in rows for v in row if isinstance(v, float)}
     assert 950_434_581 in figures
     assert 1_704_861 in figures
     path = next(FIXTURES.rglob("jpm-ComprehensiveIncomeNoteTextBlock.html"))
