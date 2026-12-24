@@ -10,6 +10,10 @@ kept the first one it met: March 31.
 
 Expected values are the 2018-12-29 facts in SEC company facts (trimmed fixture, see its
 README). The next 10-K, filed 2020-02-14 (0001637459-20-000027), repeats the same total assets.
+
+The later date alone does not pick the year-end. TJX's 10-K filed 2020-03-27 (0000109198-20-000004)
+also tags the opening balances of 2019-02-03, the day after year-end, so the balance sheet with
+the most lines wins first.
 """
 import json
 from datetime import date
@@ -24,8 +28,9 @@ from edgar.entity.parser import EntityFactsParser
 
 pytestmark = pytest.mark.fast
 
-KHC_COMPANY_FACTS = (Path(__file__).resolve().parents[2] / "fixtures" / "entity"
-                     / "khc_balance_sheet" / "khc_balance_sheet_companyfacts.json")
+ENTITY_FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "entity"
+KHC_COMPANY_FACTS = ENTITY_FIXTURES / "khc_balance_sheet" / "khc_balance_sheet_companyfacts.json"
+TJX_COMPANY_FACTS = ENTITY_FIXTURES / "tjx_balance_sheet" / "tjx_balance_sheet_companyfacts.json"
 
 YEAR_END_2018 = {
     "Assets": 103_461_000_000,
@@ -57,6 +62,15 @@ def test_no_fy2018_column_before_the_10k_was_filed(khc_facts):
     df = khc_facts.balance_sheet(periods=10, as_dataframe=True, filed_by="2019-06-06")
     assert "FY 2018" not in df.columns
     assert float(df.loc["Assets", "FY 2017"]) == 120_232_000_000
+
+
+def test_opening_balances_the_day_after_year_end_do_not_replace_the_year_end():
+    """TJX's year ended 2019-02-02 with assets of $14,326,029 thousand. The 2019-02-03 column
+    ($22,570,137 thousand, with operating leases) has no current assets or inventory."""
+    facts = EntityFactsParser.parse_company_facts(json.loads(TJX_COMPANY_FACTS.read_text("utf-8")))
+    df = facts.balance_sheet(periods=5, as_dataframe=True)
+    shown = {row: float(df.loc[row, "FY 2019"]) for row in ("Assets", "AssetsCurrent", "InventoryNet")}
+    assert shown == {"Assets": 14_326_029_000, "AssetsCurrent": 8_469_222_000, "InventoryNet": 4_579_033_000}
 
 
 def _balance_sheet(period_end, assets, fiscal_year=2018):
