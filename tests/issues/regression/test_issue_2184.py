@@ -64,24 +64,29 @@ def test_no_cutoff_shows_restated_values(khc_facts):
     assert _fy2017(df, COGS_ROWS) == COGS_RESTATED
 
 
-def _fact(concept, value, *, filed, fy, accession):
+def _fact(concept, value, *, filed, fy, accession, start=date(2017, 1, 1)):
     return FinancialFact(
         concept="us-gaap:" + concept, taxonomy="us-gaap", label=concept,
         value=value, numeric_value=value, unit="USD",
-        period_start=date(2017, 1, 1), period_end=date(2017, 12, 31), period_type="duration",
+        period_start=start, period_end=date(2017, 12, 31), period_type="duration",
         fiscal_year=fy, fiscal_period="FY", filing_date=filed,
         form_type="10-K", accession=accession, statement_type="IncomeStatement",
     )
 
 
+ORIGINAL_FY2017 = {"Revenues": 100.0, "CostOfRevenue": 60.0, "GrossProfit": 40.0,
+                   "OperatingIncomeLoss": 20.0, "IncomeTaxExpenseBenefit": 5.0, "NetIncomeLoss": 15.0}
+
+
+def _original_fy2017():
+    return [_fact(c, v, filed=date(2018, 2, 16), fy=2017, accession="0000000001-18-000001")
+            for c, v in ORIGINAL_FY2017.items()]
+
+
 def test_partial_comparative_replaces_only_the_lines_it_repeats():
     """A later 10-K that repeats only net income must not touch the other FY2017 lines,
     and a concept that appears only in the comparative is not added to the year."""
-    original = {"Revenues": 100.0, "CostOfRevenue": 60.0, "GrossProfit": 40.0,
-                "OperatingIncomeLoss": 20.0, "IncomeTaxExpenseBenefit": 5.0, "NetIncomeLoss": 15.0}
-    facts = [_fact(c, v, filed=date(2018, 2, 16), fy=2017, accession="0000000001-18-000001")
-             for c, v in original.items()]
-    facts += [
+    facts = _original_fy2017() + [
         _fact("NetIncomeLoss", 12.0, filed=date(2019, 2, 15), fy=2018, accession="0000000001-19-000001"),
         _fact("InterestExpense", 3.0, filed=date(2019, 2, 15), fy=2018, accession="0000000001-19-000001"),
     ]
@@ -89,8 +94,41 @@ def test_partial_comparative_replaces_only_the_lines_it_repeats():
 
     assert float(df.loc["NetIncomeLoss", "FY 2017"]) == 12.0
     for concept in ("Revenues", "GrossProfit", "OperatingIncomeLoss"):
-        assert float(df.loc[concept, "FY 2017"]) == original[concept]
+        assert float(df.loc[concept, "FY 2017"]) == ORIGINAL_FY2017[concept]
     assert "InterestExpense" not in df.index
+
+
+@pytest.mark.parametrize("newest_first", [False, True])
+def test_latest_filing_wins_in_any_fact_order(newest_first):
+    """Two later 10-Ks restate FY2017 net income. The last one filed is shown,
+    whichever order the facts arrive in."""
+    facts = _original_fy2017() + [
+        _fact("NetIncomeLoss", 12.0, filed=date(2019, 2, 15), fy=2018, accession="0000000001-19-000001"),
+        _fact("NetIncomeLoss", 11.0, filed=date(2020, 2, 14), fy=2019, accession="0000000001-20-000001"),
+    ]
+    if newest_first:
+        facts.reverse()
+    df = EntityFacts(cik=1, name="Test Co", facts=facts).income_statement(periods=1, as_dataframe=True)
+
+    assert float(df.loc["NetIncomeLoss", "FY 2017"]) == 11.0
+
+
+@pytest.mark.parametrize("newest_first", [False, True])
+def test_fourth_quarter_tagged_as_full_year_does_not_replace_the_annual_value(newest_first):
+    """SEC company facts can label a fourth-quarter figure FY. It ends on the same day as
+    the year, but it must not replace the annual value of the same concept or of a
+    retagged cost of sales line."""
+    later = dict(filed=date(2019, 2, 15), fy=2018, accession="0000000001-19-000001", start=date(2017, 10, 1))
+    facts = _original_fy2017() + [
+        _fact("NetIncomeLoss", 3.0, **later),
+        _fact("CostOfGoodsAndServicesSold", 16.0, **later),
+    ]
+    if newest_first:
+        facts.reverse()
+    df = EntityFacts(cik=1, name="Test Co", facts=facts).income_statement(periods=1, as_dataframe=True)
+
+    assert float(df.loc["NetIncomeLoss", "FY 2017"]) == 15.0
+    assert _fy2017(df, COGS_ROWS) == 60.0
 
 
 # --- Lines that share a normalized name must not replace each other.
