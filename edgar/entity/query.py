@@ -38,9 +38,26 @@ if TYPE_CHECKING:
 
 
 
+_ANNUAL_FORMS = ('10-K', '10-K/A', '20-F', '20-F/A', '40-F', '40-F/A')
+
+
+def _is_annual_duration(fact: 'FinancialFact') -> bool:
+    """True for a duration fact covering one fiscal year."""
+    if fact.period_type != 'duration' or not fact.period_start or not fact.period_end:
+        return False
+    return ANNUAL_MIN_DAYS <= (fact.period_end - fact.period_start).days <= ANNUAL_MAX_DAYS
+
+
 def _filed_order(fact: 'FinancialFact') -> tuple:
-    """Sort key for 'filed last': filing date, then accession number (same-day tie-break)."""
-    return (fact.filing_date or date.min, fact.accession or '')
+    """Sort key for 'filed last'.
+
+    For an annual period, a fact from an annual report (10-K, 20-F, 40-F, or their
+    amendments) ranks above one from any other form, so a later 10-Q that repeats the
+    fiscal year cannot replace the annual figure. Otherwise the filing date decides,
+    then the accession number (same-day tie-break).
+    """
+    annual_rank = 1 if _is_annual_duration(fact) and fact.form_type in _ANNUAL_FORMS else 0
+    return (annual_rank, fact.filing_date or date.min, fact.accession or '')
 
 
 def _period_identity(fact: 'FinancialFact') -> tuple:
