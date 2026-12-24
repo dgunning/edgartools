@@ -1868,6 +1868,8 @@ class EnhancedStatementBuilder:
                     'fiscal_year': fact.fiscal_year,
                     'fiscal_period': fact.fiscal_period
                 }
+            elif fact.filing_date and fact.filing_date > period_info[period_key]['filing_date']:
+                period_info[period_key]['filing_date'] = fact.filing_date
 
             # Store facts by the unique period key instead of label
             period_facts[period_key].append(fact)
