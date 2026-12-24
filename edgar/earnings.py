@@ -974,7 +974,7 @@ def _declared_table_units(context):
             if lead and not (re.fullmatch(r'amounts?|dollars?', lead, re.I)
                              or _names_currency(lead) or _OTHER_CURRENCY.search(lead)):
                 continue  # '(Shares in thousands)', '(Decrease in ...)' declare no amount unit.
-            scale = Scale.detect(declaration)
+            scale = _amount_scale(declaration)
             scale = scale if scale != Scale.UNITS else None
             if not _names_currency(declaration) and scale is None and not match[0].lstrip('( ').lower().startswith('unit'):
                 continue  # E.g. '(in constant currency)' is not an amount unit declaration.
@@ -983,6 +983,13 @@ def _declared_table_units(context):
 
 
 _SHARE_UNIT = re.compile(r'\bshares\s+in\s+(billions|millions|thousands)\b', re.I)
+
+
+def _amount_scale(text):
+    """Scale a declaration gives amounts. A share unit ('shares in millions') does not scale dollars,
+    so '$ in thousands, shares in millions' is thousands; a text that names only a share unit keeps it."""
+    amounts = Scale.detect(_SHARE_UNIT.sub(' ', text))
+    return amounts if amounts != Scale.UNITS else Scale.detect(text)
 
 
 def _node_text(node, depth=0):
@@ -2607,7 +2614,7 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     """Detect scale from table caption, headers, early content, footer, or index labels."""
     # 1. Check caption
     if table_node.caption:
-        scale = Scale.detect(table_node.caption)
+        scale = _amount_scale(table_node.caption)
         if scale != Scale.UNITS:
             return scale
 
