@@ -97,7 +97,7 @@ def test_long_digit_runs_are_rejected_quickly(line):
     ],
 )
 def test_furniture_lines_still_match(line):
-    assert SECSectionExtractor._CRUMB_LINE_RE.match(line) is not None
+    assert SECSectionExtractor._CRUMB_LINE_RE.match(line).group(0) == line
 
 
 @pytest.mark.parametrize(
