@@ -43,7 +43,9 @@ summary.remaining_shares      # 36599
 | `primary_activity` | One-word categorization: Purchase, Sale, Tax Withholding, Grant/Award, Option Exercise, Mixed |
 | `net_change` | Net shares bought minus sold -- the single most important number |
 | `net_value` | Net dollar value of all transactions |
-| `remaining_shares` | Insider's position after all transactions |
+| `remaining_shares` | Balance of the traded holding after all transactions. A direct holding and each trust are separate holdings |
+| `remaining_ownership` | How that holding is owned: "Direct" or "Indirect (By Trust)" |
+| `other_holdings` | How many other non-derivative holdings the form reports, not counted in `remaining_shares` |
 | `transaction_types` | List of unique activity types in this filing |
 | `has_non_derivatives` | Whether any common stock was traded |
 

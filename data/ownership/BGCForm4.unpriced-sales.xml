@@ -1,0 +1,250 @@
+<ownershipDocument>
+
+    <schemaVersion>X0508</schemaVersion>
+
+    <documentType>4</documentType>
+
+    <periodOfReport>2025-10-06</periodOfReport>
+
+    <notSubjectToSection16>1</notSubjectToSection16>
+
+    <issuer>
+        <issuerCik>0001094831</issuerCik>
+        <issuerName>BGC Group, Inc.</issuerName>
+        <issuerTradingSymbol>BGC</issuerTradingSymbol>
+    </issuer>
+
+    <reportingOwner>
+        <reportingOwnerId>
+            <rptOwnerCik>0001250975</rptOwnerCik>
+            <rptOwnerName>LUTNICK HOWARD W</rptOwnerName>
+        </reportingOwnerId>
+        <reportingOwnerAddress>
+            <rptOwnerStreet1>C/O BGC GROUP, INC.</rptOwnerStreet1>
+            <rptOwnerStreet2>499 PARK AVENUE</rptOwnerStreet2>
+            <rptOwnerCity>NEW YORK</rptOwnerCity>
+            <rptOwnerState>NY</rptOwnerState>
+            <rptOwnerZipCode>10022</rptOwnerZipCode>
+            <rptOwnerStateDescription></rptOwnerStateDescription>
+        </reportingOwnerAddress>
+        <reportingOwnerRelationship>
+            <isDirector>1</isDirector>
+            <isTenPercentOwner>1</isTenPercentOwner>
+        </reportingOwnerRelationship>
+    </reportingOwner>
+
+    <aff10b5One>0</aff10b5One>
+
+    <nonDerivativeTable>
+        <nonDerivativeTransaction>
+            <securityTitle>
+                <value>Class B Common Stock, par value $0.01 per share</value>
+            </securityTitle>
+            <transactionDate>
+                <value>2025-10-06</value>
+            </transactionDate>
+            <transactionCoding>
+                <transactionFormType>4</transactionFormType>
+                <transactionCode>S</transactionCode>
+                <equitySwapInvolved>0</equitySwapInvolved>
+            </transactionCoding>
+            <transactionAmounts>
+                <transactionShares>
+                    <value>96313001</value>
+                </transactionShares>
+                <transactionPricePerShare>
+                    <footnoteId id="F1"/>
+                </transactionPricePerShare>
+                <transactionAcquiredDisposedCode>
+                    <value>D</value>
+                </transactionAcquiredDisposedCode>
+            </transactionAmounts>
+            <postTransactionAmounts>
+                <sharesOwnedFollowingTransaction>
+                    <value>3946149</value>
+                </sharesOwnedFollowingTransaction>
+            </postTransactionAmounts>
+            <ownershipNature>
+                <directOrIndirectOwnership>
+                    <value>I</value>
+                </directOrIndirectOwnership>
+                <natureOfOwnership>
+                    <value>See Footnotes</value>
+                    <footnoteId id="F6"/>
+                    <footnoteId id="F7"/>
+                </natureOfOwnership>
+            </ownershipNature>
+        </nonDerivativeTransaction>
+        <nonDerivativeTransaction>
+            <securityTitle>
+                <value>Class B Common Stock, par value $0.01 per share</value>
+            </securityTitle>
+            <transactionDate>
+                <value>2025-10-06</value>
+            </transactionDate>
+            <transactionCoding>
+                <transactionFormType>4</transactionFormType>
+                <transactionCode>S</transactionCode>
+                <equitySwapInvolved>0</equitySwapInvolved>
+            </transactionCoding>
+            <transactionAmounts>
+                <transactionShares>
+                    <value>3946149</value>
+                </transactionShares>
+                <transactionPricePerShare>
+                    <footnoteId id="F2"/>
+                </transactionPricePerShare>
+                <transactionAcquiredDisposedCode>
+                    <value>D</value>
+                </transactionAcquiredDisposedCode>
+            </transactionAmounts>
+            <postTransactionAmounts>
+                <sharesOwnedFollowingTransaction>
+                    <value>0</value>
+                </sharesOwnedFollowingTransaction>
+            </postTransactionAmounts>
+            <ownershipNature>
+                <directOrIndirectOwnership>
+                    <value>I</value>
+                </directOrIndirectOwnership>
+                <natureOfOwnership>
+                    <value>See Footnotes</value>
+                    <footnoteId id="F6"/>
+                    <footnoteId id="F7"/>
+                </natureOfOwnership>
+            </ownershipNature>
+        </nonDerivativeTransaction>
+        <nonDerivativeTransaction>
+            <securityTitle>
+                <value>Class A Common Stock, par value $0.01 per share</value>
+            </securityTitle>
+            <transactionDate>
+                <value>2025-10-06</value>
+            </transactionDate>
+            <transactionCoding>
+                <transactionFormType>4</transactionFormType>
+                <transactionCode>S</transactionCode>
+                <equitySwapInvolved>0</equitySwapInvolved>
+            </transactionCoding>
+            <transactionAmounts>
+                <transactionShares>
+                    <value>600939</value>
+                </transactionShares>
+                <transactionPricePerShare>
+                    <footnoteId id="F2"/>
+                </transactionPricePerShare>
+                <transactionAcquiredDisposedCode>
+                    <value>D</value>
+                </transactionAcquiredDisposedCode>
+            </transactionAmounts>
+            <postTransactionAmounts>
+                <sharesOwnedFollowingTransaction>
+                    <value>337765</value>
+                </sharesOwnedFollowingTransaction>
+            </postTransactionAmounts>
+            <ownershipNature>
+                <directOrIndirectOwnership>
+                    <value>I</value>
+                </directOrIndirectOwnership>
+                <natureOfOwnership>
+                    <value>See Footnotes</value>
+                    <footnoteId id="F7"/>
+                </natureOfOwnership>
+            </ownershipNature>
+        </nonDerivativeTransaction>
+        <nonDerivativeTransaction>
+            <securityTitle>
+                <value>Class A Common Stock, par value $0.01 per share</value>
+            </securityTitle>
+            <transactionDate>
+                <value>2025-10-06</value>
+            </transactionDate>
+            <transactionCoding>
+                <transactionFormType>4</transactionFormType>
+                <transactionCode>D</transactionCode>
+                <equitySwapInvolved>0</equitySwapInvolved>
+                <footnoteId id="F3"/>
+                <footnoteId id="F4"/>
+            </transactionCoding>
+            <transactionAmounts>
+                <transactionShares>
+                    <value>337765</value>
+                </transactionShares>
+                <transactionPricePerShare>
+                    <value>9.2082</value>
+                    <footnoteId id="F3"/>
+                    <footnoteId id="F4"/>
+                </transactionPricePerShare>
+                <transactionAcquiredDisposedCode>
+                    <value>D</value>
+                </transactionAcquiredDisposedCode>
+            </transactionAmounts>
+            <postTransactionAmounts>
+                <sharesOwnedFollowingTransaction>
+                    <value>0</value>
+                </sharesOwnedFollowingTransaction>
+            </postTransactionAmounts>
+            <ownershipNature>
+                <directOrIndirectOwnership>
+                    <value>I</value>
+                </directOrIndirectOwnership>
+                <natureOfOwnership>
+                    <value>See Footnotes</value>
+                    <footnoteId id="F3"/>
+                    <footnoteId id="F4"/>
+                </natureOfOwnership>
+            </ownershipNature>
+        </nonDerivativeTransaction>
+        <nonDerivativeTransaction>
+            <securityTitle>
+                <value>Class B Common Stock, par value $0.01 per share</value>
+            </securityTitle>
+            <transactionDate>
+                <value>2025-10-06</value>
+            </transactionDate>
+            <transactionCoding>
+                <transactionFormType>4</transactionFormType>
+                <transactionCode>S</transactionCode>
+                <equitySwapInvolved>0</equitySwapInvolved>
+            </transactionCoding>
+            <transactionAmounts>
+                <transactionShares>
+                    <value>8973721</value>
+                </transactionShares>
+                <transactionPricePerShare>
+                    <value>9.2082</value>
+                    <footnoteId id="F5"/>
+                </transactionPricePerShare>
+                <transactionAcquiredDisposedCode>
+                    <value>D</value>
+                </transactionAcquiredDisposedCode>
+            </transactionAmounts>
+            <postTransactionAmounts>
+                <sharesOwnedFollowingTransaction>
+                    <value>0</value>
+                    <footnoteId id="F6"/>
+                </sharesOwnedFollowingTransaction>
+            </postTransactionAmounts>
+            <ownershipNature>
+                <directOrIndirectOwnership>
+                    <value>D</value>
+                </directOrIndirectOwnership>
+            </ownershipNature>
+        </nonDerivativeTransaction>
+    </nonDerivativeTable>
+
+    <footnotes>
+        <footnote id="F1">On October 6, 2025, the reporting person, in his capacity as trustee of a trust, closed the sale to trusts controlled by Brandon G. Lutnick of all of the voting shares of CF Group Management, Inc. (&quot;CFGM&quot;), which is the Managing General Partner of Cantor Fitzgerald, L.P. (&quot;CFLP&quot;). Following the close of the transaction, the reporting person no longer has beneficial ownership of the 93,340,477 shares of Class B Common Stock, par value $0.01 per share (&quot;Class B Common Stock&quot;), of BGC Group, Inc. (the &quot;Company&quot;) held by CFLP or the 2,972,524 shares of Class B Common Stock held by CFGM. The aggregate sale price of the voting shares of CFGM was $200,000.</footnote>
+        <footnote id="F2">On October 6, 2025, the reporting person, in his capacity as trustee of a trust, in a transaction effective concurrently with the transaction described in footnote (1), closed the sale to certain other trusts controlled by Brandon G. Lutnick of all of the outstanding equity interests in KBCR Management Partners, LLC (&quot;KBCR&quot;) and Tangible Benefits, LLC (&quot;Tangible Benefits&quot;). Following the close of the transaction, the reporting person no longer has beneficial ownership of the 2,335,967 shares of Class B Common Stock held by KBCR, 600,938 shares of Class A Common Stock, par value $0.01 per share (&quot;Class A Common Stock&quot;), of the Company held by KBCR, or the 1,610,182 shares of Class B Common Stock held by Tangible Benefits. The aggregate sale price of the equity interests in KBCR and Tangible Benefits was $13,096,795.70.</footnote>
+        <footnote id="F3">On October 6, 2025, in a transaction effective immediately after the transaction described in footnote (1), the Company repurchased an aggregate of 337,765 shares of Class A Common Stock beneficially owned by the reporting person and originating from retirement accounts, including certain shares held by his spouse, in transactions exempt pursuant to Rule 16b-3 of the Securities Exchange Act of 1934, as amended consisting of (i) 293,049 shares held in a Keogh retirement account, (ii) 34,921 shares held in other retirement accounts, and (iii) 9,795 shares held in retirement accounts for the reporting person's spouse. The price per share for the sale was $9.2082, which is equal to the 3-day volume weighted average price of the Company's Class A Common Stock on the Nasdaq Global Select Market on May 14, May 15 and May 16, 2025, reduced by $0.04 per share,</footnote>
+        <footnote id="F4">(Continued from Footnote 3) which is equal to the amount of the after-tax portion of the (i) dividends declared on such shares of Class A Common Stock but unpaid and with record dates between May 16, 2025 and the transaction date that are payable to Howard W. Lutnick and his spouse, as applicable, and (ii) dividends paid on such shares of Class A Common Stock to the reporting person and his spouse, as applicable, between May 16, 2025 and the transaction date. The transactions were approved by the Audit Committee of the Company and were made pursuant to the Company's existing stock repurchase authorization.</footnote>
+        <footnote id="F5">On October 6, 2025, in a transaction effective immediately after the transaction described in footnote (1), the reporting person closed the sale of 8,973,721 shares of Class B Common Stock held directly by the reporting person to CFLP. The price per share for the sale was $9.2082, which is equal to the 3-day volume weighted average price of the Company's Class A Common Stock on the Nasdaq Global Select Market on May 14, May 15 and May 16, 2025, reduced by $0.032 per share, which is equal to the amount of the after-tax portion of the (i) dividends declared on such shares of Class B Common Stock but unpaid and with record dates between May 16, 2025 and the transaction date that are payable to the reporting person and (ii) dividends paid on such shares of Class B Common Stock to the reporting person between May 16, 2025 and the transaction date.</footnote>
+        <footnote id="F6">The shares of Class B Common Stock are convertible at any time on a one-for-one basis (subject to adjustment) into shares of Class A Common Stock.</footnote>
+        <footnote id="F7">CFGM is the Managing General Partner of CFLP and KBCR is a non-managing General Partner of CFLP. The reporting person was the sole voting member of KBCR and Tangible Benefits, through trusts, prior to the transactions described in footnote (2). The reporting person disclaims beneficial ownership of all securities held by CFLP, CFGM, KBCR, and Tangible Benefits in excess of his pecuniary interest, if any, and this report shall not be deemed an admission that he was the beneficial owner of, or had pecuniary interest in, any such excess securities for purposes of Section 16 of the Securities Exchange Act of 1934, as amended, or for any other purpose.</footnote>
+    </footnotes>
+
+    <ownerSignature>
+        <signatureName>/s/ Howard W. Lutnick</signatureName>
+        <signatureDate>2025-10-06</signatureDate>
+    </ownerSignature>
+</ownershipDocument>

@@ -60,3 +60,24 @@ def test_as_known_on_2012_03_30_includes_the_10ka_with_restated_value():
     # The caller's rule: the value filed latest on or before the date is the restated one.
     latest = rows.sort_values("filing_date").iloc[-1]
     assert latest["value"] == -37823000.0
+
+
+def test_latest_filed_per_period_on_ies_company_facts_gives_one_restated_row():
+    # Real company facts for IES (CIK 1048268), NetIncomeLoss only. The opt-in collapses
+    # the 10-K and 10-K/A for FY2011 into one row carrying the restated value.
+    ef = _ies_facts()
+    rows = _fy2011_rows(
+        ef.query().by_concept("NetIncomeLoss", exact=True).as_of(date(2012, 3, 30)).latest_filed_per_period()
+    )
+    assert len(rows) == 1
+    assert rows.iloc[0]["accession"] == "0001193125-12-143671"
+    assert rows.iloc[0]["value"] == -37823000.0
+
+
+def test_latest_filed_per_period_before_amendment_keeps_original_on_ies_facts():
+    ef = _ies_facts()
+    rows = _fy2011_rows(
+        ef.query().by_concept("NetIncomeLoss", exact=True).as_of(date(2012, 3, 29)).latest_filed_per_period()
+    )
+    assert list(rows["accession"]) == ["0001193125-11-346104"]
+    assert rows.iloc[0]["value"] == -37693000.0

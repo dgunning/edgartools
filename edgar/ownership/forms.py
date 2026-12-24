@@ -8,17 +8,18 @@ in ``text_render``/``html_render``.
 """
 import itertools
 from functools import cached_property
-from typing import List, Optional, Union
+from typing import List, Optional, Tuple, Union
 
 import pandas as pd
 
-from edgar.ownership.core import safe_numeric
+from edgar.ownership.core import describe_ownership, safe_numeric
 from edgar.ownership.html_render import ownership_to_html
 from edgar.ownership.models import (
     Footnotes,
     Issuer,
     OwnerSignature,
     OwnerSignatures,
+    TransactionCode,
 )
 from edgar.ownership.owners import ReportingOwners
 from edgar.ownership.summary import InitialOwnershipSummary, TransactionSummary
@@ -214,7 +215,9 @@ class Ownership:
             if not derivative_trans.empty:
                 for _, row in derivative_trans.iterrows():
                     transaction_type = "derivative_purchase" if row.AcquiredDisposed == 'A' else "derivative_sale"
-                    underlying, price = safe_numeric(row.UnderlyingShares), safe_numeric(row.Price)
+                    # Form 4 column 8 is the price of one derivative security, so the value is that
+                    # price times the derivative securities traded (column 5), not the underlying shares
+                    derivative_shares, price = safe_numeric(row.Shares), safe_numeric(row.Price)
 
                     row_underlying_shares = int("0" + "".join(itertools.takewhile(str.isdigit, row.UnderlyingShares))) \
                         if isinstance(row.UnderlyingShares, str) else row.UnderlyingShares
@@ -224,7 +227,7 @@ class Ownership:
                         code=row.Code,
                         shares=row_underlying_shares,
                         price_per_share=row.ExercisePrice if pd.notna(row.ExercisePrice) else None,
-                        value=row_underlying_shares * row.Price if price and underlying else 0,
+                        value=derivative_shares * price if price and derivative_shares else 0,
                         security_type="derivative",
                         security_title=row.Security,
                         underlying_security=row.Underlying,
@@ -260,6 +263,48 @@ class Ownership:
             return pd.DataFrame()
         return self.non_derivative_table.exercised_trades
 
+    def _closing_position(self) -> Tuple[Optional[Union[int, float]], str, int]:
+        """The balance the traded holding is left with after all transactions.
+
+        Form 4 reports a balance per line, for one holding: a security held directly,
+        or through one indirect owner. The holding is the one in the last open-market
+        trade, or in the last transaction when there is no such trade. Its closing
+        balance is on its last line, which is often not the trade: a gift or a tax
+        withholding can follow the sale.
+
+        Returns:
+            (balance, ownership description, number of other non-derivative holdings
+            the form reports). The balance is None when no line has one.
+        """
+        reported = len(self.non_derivative_table.holdings)
+        rows = self.non_derivative_table.transactions.data
+        if rows is None or rows.empty:
+            return None, "", reported
+
+        rows = rows[rows.Remaining.map(safe_numeric).notna()]
+        if rows.empty:
+            return None, "", reported
+
+        direct = rows.DirectIndirect == 'D'
+        holding = pd.DataFrame({
+            # A title can carry a footnote on one line and not on the next: "Common Stock [F1]"
+            'security': rows.Security.fillna('').str.replace(r'\s*\[[^\]]*\]$', '', regex=True).str.casefold(),
+            'direct': direct,
+            'nature': rows.NatureOfOwnership.fillna('').str.casefold().mask(direct, ''),
+            'footnotes': rows.NatureFootnotes.mask(direct, ''),
+        })
+        trades = holding[rows.Code.isin(TransactionCode.TRADES)]
+        traded = trades.iloc[-1] if not trades.empty else holding.iloc[-1]
+        lines = rows[(holding == traded).all(axis=1)]
+
+        # Some filers list the newest transaction first, so the date decides before the
+        # order on the form. A date can carry a footnote: "2026-06-13 [F1]".
+        dates = lines.Date.fillna('').str[:10]
+        closing = lines[dates == dates.max()].iloc[-1]
+        return (safe_numeric(closing.Remaining),
+                describe_ownership(closing.DirectIndirect, closing.NatureOfOwnership),
+                reported + len(holding.drop_duplicates()) - 1)
+
     def get_ownership_summary(self) -> Union[InitialOwnershipSummary, TransactionSummary]:
         """Get the appropriate summary based on form type"""
         if self.form == "3":
@@ -279,17 +324,7 @@ class Ownership:
             # Form 4/5 - Transaction report
             activities = self.get_transaction_activities()
 
-            # Get remaining shares
-            remaining = None
-            if self.market_trades is not None and not self.market_trades.empty:
-                if 'Remaining' in self.market_trades.columns and not self.market_trades.Remaining.isna().all():
-                    remaining = self.market_trades.Remaining.iloc[-1]
-
-            # Alternative sources for remaining shares
-            if remaining is None and self.non_derivative_table.has_transactions:
-                all_transactions = self.non_derivative_table.transactions.data
-                if 'Remaining' in all_transactions.columns and not all_transactions.Remaining.isna().all():
-                    remaining = all_transactions.Remaining.iloc[-1]
+            remaining, remaining_ownership, other_holdings = self._closing_position()
 
             # Detect derivative transactions
             has_derivative = self.derivative_table and self.derivative_table.has_transactions
@@ -303,6 +338,8 @@ class Ownership:
                 form_type=self.form,
                 transactions=activities,
                 remaining_shares=remaining,
+                remaining_ownership=remaining_ownership,
+                other_holdings=other_holdings,
                 has_derivative_transactions=has_derivative,
                 aff10b5_one=self.aff10b5_one,
                 all_footnotes_text=self.footnotes.text if self.footnotes else "",
