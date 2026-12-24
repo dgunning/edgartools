@@ -252,6 +252,11 @@ def _per_share_input(label: str, parent_context: str) -> Optional[RowType]:
     if len(label) > 200 or len(parent_context or '') > 200:
         return None  # not a caption, and the patterns backtrack over long text
     m = _PER_SHARE_INPUT.search(label)
+    # Other ratios have one too: Palomar's "Denominator: Net earned premiums" is an amount
+    if m and m.group(0).lower() in ('numerator', 'denominator') and not (
+            _PER_SHARE.search(label) or _PER_SHARE.search(parent_context or '')
+            or _SHARES_WORD.search(label[:m.start()] + label[m.end():])):
+        m = None
     if m:
         what = label[:m.start()] or m.group(0)
         # "Net cash provided by (used in) operating activities per share" is a per-share figure

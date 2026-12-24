@@ -50,6 +50,8 @@ pytestmark = pytest.mark.fast
     ("Earnings per share for the year", RowType.PER_SHARE),
     ("Cash provided by operations per share", RowType.PER_SHARE),
     ("Cash used in investing activities", RowType.AMOUNT),
+    # The denominator of a loss ratio: $286,951 thousand in Palomar's 8-K 0001193125-26-332846
+    ("Denominator: Net earned premiums", RowType.AMOUNT),
 ])
 def test_an_input_of_a_per_share_figure_is_not_one(label, row_type):
     assert _classify_row_type(label) == row_type
@@ -63,6 +65,7 @@ def test_an_input_of_a_per_share_figure_is_not_one(label, row_type):
     ("Diluted", "Earnings per share calculation:", RowType.PER_SHARE),
     ("Net income", "Earnings per share:", RowType.PER_SHARE),  # a per-share figure by its heading
     ("Basic", "Shares used in computing earnings per share:", RowType.SHARES),
+    ("Denominator", "Diluted earnings per share:", RowType.SHARES),
 ])
 def test_income_under_the_working_of_a_per_share_figure(label, heading, row_type):
     assert _classify_row_type(label, heading) == row_type
