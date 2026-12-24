@@ -428,7 +428,7 @@ def test_unsupported_aliases_say_why(unh, alias, reason):
     with pytest.raises(ValidationError, match="is not supported") as err:
         Financials(unh).breakdown("Revenue", by=alias)
     assert reason in str(err.value)
-    assert err.value.suggestions == ["segment", "geography", "product"]
+    assert err.value.suggestions == ["segment", "geography", "product", "industry"]
 
 
 def test_cross_cut_is_not_supported_yet(unh):
@@ -462,6 +462,7 @@ def test_concept_without_facts_raises(unh):
 def test_documented_example_runs(unh):
     doc = inspect.getdoc(Financials.breakdown)
     block = doc.split("Example (UnitedHealth FY2025 10-K, 0000731766-26-000062):", 1)[1]
+    block = block.split("Example (Accenture", 1)[0]
     code = textwrap.dedent("\n".join(line for line in block.splitlines() if line.strip()))
     namespace = {"fin": Financials(unh)}
     exec(compile(code, "<Financials.breakdown docstring>", "exec"), namespace)  # noqa: S102

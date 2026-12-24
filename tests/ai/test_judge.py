@@ -9,8 +9,10 @@ from edgar.ai.evaluation.judge import (
     build_judge_prompt,
     format_judge_report,
     parse_judge_response,
+    sign_test_p_value,
 )
 from edgar.ai.evaluation.test_cases import get_test_by_id
+from edgar.exceptions import ValidationError
 
 
 class TestJudgeScore:
@@ -181,6 +183,244 @@ class TestParseJudgeResponse:
         assert score.api_usage == 3  # 3.5 is valid (1<=3.5<=5), truncated to int 3
         assert score.conciseness == 5
         assert score.efficiency == 2
+
+
+ALL_FIVES = '"correctness": 5, "api_usage": 5, "conciseness": 5, "efficiency": 5'
+
+
+class TestReadableReplies:
+    """A score says whether the judge gave it or the parser filled it in."""
+
+    @pytest.mark.parametrize("reply", [
+        '{%s, "notes": {"a": 1}}' % ALL_FIVES,
+        '{"notes": {"a": 1}, %s}' % ALL_FIVES,
+        '{%s, "previous": {"correctness": 1}}' % ALL_FIVES,
+        'The code prints {name: cik}, then {}. Scores: {%s, "rationale": "ok"} Done {x}.' % ALL_FIVES,
+        '{%s, "rationale": "the f-string {company.cik} and a lone } are fine"}' % ALL_FIVES,
+        '{%s, "rationale": "use ```print(x)``` instead"}' % ALL_FIVES,
+        '```python\nrow = {"a": 1}\n```\n```json\n{%s}\n```' % ALL_FIVES,
+        '{"scores": {%s}, "rationale": "wrapped"}' % ALL_FIVES,
+        '{%s, "rationale": "draft"} Final: {%s, "rationale": "same scores"}' % (ALL_FIVES, ALL_FIVES),
+    ])
+    def test_finds_the_scores_in_the_reply(self, reply):
+        score = parse_judge_response(reply, "TC001", "with_skills")
+        assert score.overall == 1.0
+        assert score.readable
+
+    @pytest.mark.parametrize("reply", [
+        '{%s} ... a weaker answer would be {"correctness": 2}' % ALL_FIVES,
+        'A weaker answer would be {"correctness": 2}. Mine: {%s}' % ALL_FIVES,
+        '{%s} Nearly: {"correctness": 1, "api_usage": 1, "conciseness": 1}' % ALL_FIVES,
+    ])
+    def test_a_fragment_does_not_conflict_with_the_scores(self, reply):
+        score = parse_judge_response(reply, "TC001", "with_skills")
+        assert score.overall == 1.0
+        assert score.readable
+
+    def test_copies_that_are_stored_the_same_do_not_conflict(self):
+        reply = (
+            '{"correctness": 4.5, "api_usage": 4, "conciseness": 4, "efficiency": 4}'
+            ' Rounded: {"correctness": 4, "api_usage": 4.0, "conciseness": 4, "efficiency": 4}'
+        )
+        score = parse_judge_response(reply, "TC001", "with_skills")
+        assert (score.correctness, score.api_usage, score.conciseness, score.efficiency) == (4, 4, 4, 4)
+        assert score.readable
+
+    @pytest.mark.parametrize("reply, rationale", [
+        ('{"scores": {%s}, "rationale": "outside"}', "outside"),
+        ('{"rationale": "outside", "scores": {%s}}', "outside"),
+        ('{"rationale": "outside", "result": [{"scores": {%s}}]}', "outside"),
+        ('{"scores": {%s, "rationale": "inside"}, "rationale": "outside"}', "inside"),
+        ('{"scores": {%s}}', ""),
+    ])
+    def test_keeps_the_rationale_around_wrapped_scores(self, reply, rationale):
+        score = parse_judge_response(reply % ALL_FIVES, "TC001", "with_skills")
+        assert score.readable
+        assert score.rationale == rationale
+
+    def test_keeps_the_rationale_of_a_reply_with_nested_json(self):
+        reply = 'Here: {%s, "notes": {"a": 1}, "rationale": "clean"}' % ALL_FIVES
+        assert parse_judge_response(reply, "TC001", "with_skills").rationale == "clean"
+
+    @pytest.mark.parametrize("value", ["0", "6", "-1", "true", "false", "NaN", "Infinity", "null", '"5"', "[5]", '{"score": 5}'])
+    def test_a_value_that_is_not_a_score_is_unreadable(self, value):
+        reply = '{"correctness": %s, "api_usage": 5, "conciseness": 5, "efficiency": 5, "rationale": "ok"}' % value
+        score = parse_judge_response(reply, "TC001", "with_skills")
+        assert score.correctness == 3
+        assert not score.readable
+        assert score.rationale == "[parse error] No valid score for correctness. ok"
+
+    @pytest.mark.parametrize("reply", [
+        "",
+        "Sorry, I cannot score this.",
+        '{"correctness": 5}',
+        '{%s, "rationale": "cut off he' % ALL_FIVES,
+        '{"status": "refused", "details": {"code": 1}}',
+        '{%s} On reflection: {"correctness": 1, "api_usage": 1, "conciseness": 1, "efficiency": 1}' % ALL_FIVES,
+        '{%s} Or: {"correctness": 9, "api_usage": 5, "conciseness": 5, "efficiency": 5}' % ALL_FIVES,
+        '{"correctness": 5, "api_usage": 5} {"conciseness": 5, "efficiency": 5}',
+        '{"a":' * 100_000,
+        '{"a":' * 2_000 + '1' + '}' * 2_000,
+    ])
+    def test_an_incomplete_or_ambiguous_reply_is_unreadable(self, reply):
+        score = parse_judge_response(reply, "TC001", "with_skills")
+        assert not score.readable
+        assert score.rationale.startswith("[parse error]")
+
+
+class TestUnreadablePairsAreLeftOut:
+    """An unreadable reply must not move the means or pick the winner."""
+
+    FAIR = '{"correctness": 4, "api_usage": 3, "conciseness": 4, "efficiency": 4}'  # 0.72
+    GOOD = '{"correctness": 4, "api_usage": 4, "conciseness": 4, "efficiency": 4}'  # 0.80
+
+    def compare(self, with_replies, without_replies):
+        def parse(replies, condition):
+            return {test_id: parse_judge_response(reply, test_id, condition) for test_id, reply in replies.items()}
+        return build_judge_comparison(parse(with_replies, "with_skills"), parse(without_replies, "without_skills"))
+
+    @pytest.mark.parametrize("bad_side", ["with", "without", "both"])
+    def test_does_not_change_the_winner(self, bad_side):
+        refusal = "Sorry, I cannot score this."
+        comp = self.compare(
+            {"TC001": self.GOOD, "TC002": self.FAIR if bad_side == "without" else refusal},
+            {"TC001": self.FAIR, "TC002": self.FAIR if bad_side == "with" else refusal},
+        )
+        # TC001 alone: 0.80 - 0.72
+        assert comp.winner == "with_skills"
+        assert comp.mean_deltas["overall"] == 0.08
+        assert comp.mean_deltas["api_usage"] == 1.0
+        assert list(comp.per_test_deltas) == ["TC001"]
+        assert comp.unreadable_tests == ["TC002"]
+
+    def test_report_names_the_test_left_out(self):
+        comp = self.compare({"TC001": self.GOOD, "TC002": "No."}, {"TC001": self.FAIR, "TC002": self.FAIR})
+        report = format_judge_report(comp)
+        assert "Compared 1 of 2 tests. Left out: TC002" in report
+        assert "with_skills: [parse error] No JSON scores found in response: No." in report
+        assert "Winner: WITH SKILLS (+0.080 mean delta)" in report
+
+    def test_no_readable_pair_is_inconclusive_not_a_tie(self):
+        comp = self.compare({"TC001": "No."}, {"TC001": self.FAIR})
+        assert comp.winner == "inconclusive"
+        assert comp.mean_deltas == {}
+        assert comp.unreadable_tests == ["TC001"]
+        report = format_judge_report(comp)
+        assert "Winner: INCONCLUSIVE" in report
+        assert "TIE" not in report
+
+    def test_readable_replies_are_all_compared(self):
+        comp = self.compare({"TC001": self.FAIR}, {"TC001": self.FAIR})
+        assert comp.winner == "tie"
+        assert comp.unreadable_tests == []
+        assert "Left out" not in format_judge_report(comp)
+
+
+class TestSignTest:
+    """How sure a winner is: wins and losses per test, and an exact two-sided sign test.
+
+    Every expected p-value is worked by hand from the binomial counts in the comment.
+    """
+
+    @pytest.mark.parametrize(
+        "better, worse, expected",
+        [
+            (0, 0, 1.0),  # no untied test, no evidence
+            (1, 0, 1.0),  # 2 * 1/2 = 1
+            (5, 0, 0.0625),  # 2 * 1/32: five of five still misses 0.05
+            (0, 5, 0.0625),  # the same split the other way
+            (6, 0, 0.03125),  # 2 * 1/64
+            (8, 0, 0.0078125),  # 2 * 1/256
+            (7, 1, 0.0703125),  # 2 * (1 + 8)/256 = 18/256
+            (6, 1, 0.125),  # 2 * (1 + 7)/128 = 16/128
+            (1, 4, 0.375),  # 2 * (1 + 5)/32 = 12/32
+            (10, 2, 0.03857421875),  # 2 * (1 + 12 + 66)/4096 = 158/4096
+            (5, 5, 1.0),  # 2 * 638/1024 is 1.246, capped at 1
+        ],
+    )
+    def test_p_value_matches_the_hand_count(self, better, worse, expected):
+        assert sign_test_p_value(better, worse) == pytest.approx(expected, abs=1e-12)
+
+    @pytest.mark.parametrize("bad", [-1, 2.0, True, "3", None])
+    def test_a_count_that_is_not_a_count_is_rejected(self, bad):
+        with pytest.raises(ValidationError):
+            sign_test_p_value(bad, 1)
+        with pytest.raises(ValidationError):
+            sign_test_p_value(1, bad)
+
+    @staticmethod
+    def compare(pairs):
+        """pairs: test_id -> (with scores, without scores), each a 4-tuple."""
+        return build_judge_comparison(
+            {t: JudgeScore(t, "with_skills", *w) for t, (w, _) in pairs.items()},
+            {t: JudgeScore(t, "without_skills", *wo) for t, (_, wo) in pairs.items()},
+        )
+
+    def test_one_large_win_does_not_make_the_winner_significant(self):
+        # Must-fail control: the mean says with_skills, but four of five tests got worse
+        comp = self.compare({
+            "TC001": ((5, 5, 5, 5), (1, 1, 1, 1)),  # 1.00 - 0.20 = +0.80
+            "TC002": ((4, 4, 4, 4), (4, 5, 4, 4)),  # 0.80 - 0.88 = -0.08
+            "TC003": ((4, 4, 4, 4), (4, 5, 4, 4)),
+            "TC004": ((4, 4, 4, 4), (4, 5, 4, 4)),
+            "TC005": ((4, 4, 4, 4), (4, 5, 4, 4)),
+        })
+        assert comp.mean_deltas["overall"] == 0.096  # (0.80 - 4 * 0.08) / 5
+        assert comp.winner == "with_skills"
+        assert (comp.tests_better, comp.tests_worse, comp.tests_same) == (1, 4, 0)
+        assert comp.p_value == 0.375
+        report = format_judge_report(comp)
+        assert "Sign test: with skills better on 1, worse on 4, same on 0 (two-sided p = 0.375)" in report
+        assert "Not significant at the 5% level" in report
+
+    def test_ties_are_counted_apart_and_left_out_of_the_test(self):
+        comp = self.compare({
+            "TC001": ((5, 5, 5, 5), (1, 1, 1, 1)),
+            **{f"TC00{i}": ((3, 3, 3, 3), (3, 3, 3, 3)) for i in range(2, 6)},
+        })
+        assert (comp.tests_better, comp.tests_worse, comp.tests_same) == (1, 0, 4)
+        assert comp.p_value == 1.0  # one untied test
+
+    def test_a_consistent_win_is_significant(self):
+        comp = self.compare({
+            **{f"TC00{i}": ((5, 5, 5, 5), (4, 4, 4, 4)) for i in range(1, 7)},  # +0.20 each
+            "TC007": ((3, 3, 3, 3), (3, 3, 3, 3)),
+        })
+        assert (comp.tests_better, comp.tests_worse, comp.tests_same) == (6, 0, 1)
+        assert comp.p_value == 0.03125
+        report = format_judge_report(comp)
+        assert "Sign test: with skills better on 6, worse on 0, same on 1 (two-sided p = 0.031)" in report
+        assert "Not significant" not in report
+
+    def test_counts_follow_the_overall_score_not_one_dimension(self):
+        # api_usage drops by 1, but the other three gain 4: 0.76 - 0.36 = +0.40 overall
+        comp = self.compare({"TC001": ((5, 2, 5, 5), (1, 3, 1, 1))})
+        assert comp.per_test_deltas["TC001"]["api_usage"] == -1
+        assert (comp.tests_better, comp.tests_worse, comp.tests_same) == (1, 0, 0)
+
+    def test_unreadable_pairs_are_not_counted(self):
+        good = '{"correctness": 4, "api_usage": 4, "conciseness": 4, "efficiency": 4}'  # 0.80
+        fair = '{"correctness": 4, "api_usage": 3, "conciseness": 4, "efficiency": 4}'  # 0.72
+        comp = build_judge_comparison(
+            {"TC001": parse_judge_response(good, "TC001", "with_skills"),
+             "TC002": parse_judge_response("No.", "TC002", "with_skills")},  # default 0.60 if counted
+            {"TC001": parse_judge_response(fair, "TC001", "without_skills"),
+             "TC002": parse_judge_response(fair, "TC002", "without_skills")},
+        )
+        assert comp.unreadable_tests == ["TC002"]
+        assert (comp.tests_better, comp.tests_worse, comp.tests_same) == (1, 0, 0)
+        assert comp.p_value == 1.0
+
+    def test_no_compared_test_has_no_p_value(self):
+        refused = parse_judge_response("No.", "TC001", "with_skills")
+        comp = build_judge_comparison({"TC001": refused}, {"TC001": JudgeScore("TC001", "without_skills", 4, 4, 4, 4)})
+        assert comp.winner == "inconclusive"
+        assert comp.p_value is None
+        assert "Sign test" not in format_judge_report(comp)
+
+        no_overlap = self.compare({})
+        assert no_overlap.p_value is None
+        assert (no_overlap.tests_better, no_overlap.tests_worse, no_overlap.tests_same) == (0, 0, 0)
 
 
 class TestBuildJudgeComparison:

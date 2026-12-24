@@ -26,7 +26,14 @@ from edgar.xbrl.segments.axes import (
     local_name,
     resolve_axis,
 )
-from edgar.xbrl.segments.discovery import REVENUE_FAMILY, element_id, resolve_concept, segment_role, segment_roles
+from edgar.xbrl.segments.discovery import (
+    REVENUE_FAMILY,
+    element_id,
+    resolve_concept,
+    segment_role,
+    segment_roles,
+    suggest_views,
+)
 from edgar.xbrl.segments.hierarchy import _is_member, classify_tops, member_tree
 from edgar.xbrl.segments.models import Breakdown, BreakdownRow, Reconciliation, _frozen
 from edgar.xbrl.segments.periods import ReportingPeriod, document_context, reporting_periods
@@ -53,8 +60,8 @@ def breakdown(xbrl, concept: str = "Revenue", by="segment",
         xbrl: the filing's XBRL object.
         concept: a QName such as 'us-gaap:Revenues', 'Revenue' for the first revenue
             concept the filing tags on the axis, or a ProfitMeasure from `segments()`.
-        by: 'segment', 'geography' or 'product', or an axis QName such as
-            'us-gaap:StatementBusinessSegmentsAxis'. For geography and product the rows are
+        by: 'segment', 'geography', 'product' or 'industry', or the QName of one of their
+            axes, such as 'us-gaap:StatementBusinessSegmentsAxis'. For all but segment the rows are
             the members of one presentation table that add up (`Breakdown.classification`).
         period: None for every reporting period (the fiscal years of a 10-K, the quarters
             of a 10-Q); 'YTD' for a 10-Q's year-to-date periods; one period as a label
@@ -74,7 +81,7 @@ def breakdown(xbrl, concept: str = "Revenue", by="segment",
     filing_name = filing or doc.describe()
     frame = xbrl.facts.query().with_dimensions().to_dataframe()
     dim_cols = [c for c in frame.columns if c.startswith("dim_")]
-    axis, alias = resolve_axis(by, [axis_from_column(c) for c in dim_cols])
+    axis, alias = resolve_axis(by)
     seg_col = dim_column(axis)
     if frame.empty:
         raise SegmentDataNotFoundError(filing=filing_name, reason="the filing has no XBRL facts")
@@ -86,7 +93,7 @@ def breakdown(xbrl, concept: str = "Revenue", by="segment",
         revenue = frame[frame.concept.isin(REVENUE_FAMILY)]
         views = sorted({axis_from_column(c) for c in dim_cols if revenue[c].notna().any()})
         raise SegmentDataNotFoundError(
-            filing=filing_name, views=views,
+            filing=filing_name, views=views, suggestions=suggest_views(xbrl, frame, concept, axis),
             reason=f"no revenue concept is tagged on the {alias} axis ({axis}) "
                    f"with a consolidated total")
     numeric = frame.numeric_value.notna()
@@ -97,7 +104,7 @@ def breakdown(xbrl, concept: str = "Revenue", by="segment",
     if seg_col not in cf or cf[seg_col].isna().all():
         views = sorted({axis_from_column(c) for c in dim_cols if cf[c].notna().any()})
         raise SegmentDataNotFoundError(
-            filing=filing_name, views=views,
+            filing=filing_name, views=views, suggestions=suggest_views(xbrl, frame, qname, axis),
             reason=f"{qname} is not tagged on the {alias} axis ({axis})")
 
     cf = cf.copy()

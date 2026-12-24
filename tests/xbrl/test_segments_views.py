@@ -1,4 +1,4 @@
-"""Breakdown by geography and by product (design section 4, step 1; section 5.3).
+"""Breakdown by geography, by product and by industry (design section 4, step 1; section 5.3).
 
 Every amount asserted here was read from the filing's own XBRL instance on SEC (verbatim,
 gzipped under tests/fixtures/xbrl_gz; see its README for accession numbers):
@@ -10,6 +10,7 @@ gzipped under tests/fixtures/xbrl_gz; see its README for accession numbers):
     BSX  10-K FY2025   0000885725-26-000010   Emerging Markets 2,985M overlaps the regions
     JNJ  10-K FY2025   0000200406-26-000016   United States 53,752M ("U.S. Plans" in its pension note)
     JNJ  10-Q Q3 2026  0000200406-26-000197   United States 14,959M for the quarter
+    ACN  10-K FY2026   0001467373-26-000049   five industry groups, Products 22,450,767K of 74,183,445K
 """
 import functools
 import gzip
@@ -53,6 +54,7 @@ bsx = _fixture("bsx/10k_2025")
 jnj = _fixture("jnj/10k_2025")
 jnj_q = _fixture("jnj/10q_202609")
 unh = _fixture("unh/10k_2025")
+acn = _fixture("acn/10k_2026")
 
 
 def _row(bd, member):
@@ -150,6 +152,30 @@ def test_table_tagged_only_for_earlier_years_does_not_drop_the_latest_year(msft,
     assert bd.total("2026-06-30") == 331_839 * M
 
 
+def test_industry_groups(acn):
+    """ACN tags revenue by industry group on us-gaap:EquitySecuritiesByIndustryAxis."""
+    bd = breakdown(acn(), "Revenue", by="industry")
+    assert bd.by == "industry" and bd.axis == "us-gaap:EquitySecuritiesByIndustryAxis"
+    assert bd.classification == "SEGMENT REPORTING - Schedule of Revenues by Industry Group and Type of Work"
+    assert {r.label: r.amounts["2026-08-31"] for r in _segments(bd)} == {
+        "Communications, Media & Technology": 12_673_550_000,
+        "Financial Services": 13_959_208_000,
+        "Health & Public Service": 15_170_696_000,
+        "Products": 22_450_767_000,
+        "Resources": 9_929_224_000}
+    assert [bd.total(p) for p in ("FY2026", "FY2025", "FY2024")] == [
+        74_183_445_000, 69_672_977_000, 64_896_464_000]
+    assert {r.status for r in bd.reconciliation.values()} == {"tie"}
+    assert "FY2026: industry groups tie to the consolidated total." in str(bd.validate())
+
+
+def test_industry_by_axis_qname_and_from_a_statement_line(acn):
+    by_name = breakdown(acn(), "Revenue", by="us-gaap:EquitySecuritiesByIndustryAxis")
+    assert by_name.by == "industry" and by_name.total("FY2026") == 74_183_445_000
+    line = acn().statements.income_statement().search("revenue")[0].breakdown("industry")
+    assert _row(line, "acn:ProductsMember").amounts["2026-08-31"] == 22_450_767_000
+
+
 # ---------------------------------------------------------------------------
 # Labels and members
 # ---------------------------------------------------------------------------
@@ -227,3 +253,13 @@ def test_documented_example_runs(msft):
     assert namespace["lines"] == 10
     assert namespace["table"] == "Revenue Classified by Significant Product and Service Offerings"
     assert namespace["us_revenue"] == 170_794_000_000
+
+
+def test_documented_industry_example_runs(acn):
+    doc = inspect.getdoc(Financials.breakdown)
+    block = doc.split("Example (Accenture FY2026 10-K, 0001467373-26-000049):", 1)[1]
+    code = textwrap.dedent("\n".join(line for line in block.splitlines() if line.strip()))
+    namespace = {"fin": Financials(acn())}
+    exec(compile(code, "<Financials.breakdown docstring>", "exec"), namespace)  # noqa: S102
+    assert len(namespace["groups"]) == 5
+    assert namespace["largest"] == "Products"

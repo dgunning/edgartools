@@ -55,6 +55,12 @@ def _ensure_coding_columns(transaction_df: pd.DataFrame) -> pd.DataFrame:
     return transaction_df
 
 
+def _nature_footnotes(ownership_nature_tag: XmlNode) -> str:
+    """The footnote ids on <natureOfOwnership>, newline-separated, or ''."""
+    nature_tag = find_element(ownership_nature_tag, "natureOfOwnership")
+    return get_footnotes(nature_tag) if nature_tag is not None else ""
+
+
 class NonDerivativeTable:
     """
     Contains non-derivative holdings and transactions
@@ -173,6 +179,8 @@ class NonDerivativeTable:
                     ('AcquiredDisposed', child_text(transaction_amt_tag, 'transactionAcquiredDisposedCode')),
                     ('DirectIndirect', child_text(ownership_nature_tag, 'directOrIndirectOwnership')),
                     ('NatureOfOwnership', child_text(ownership_nature_tag, 'natureOfOwnership')),
+                    # Two trusts can both read "By Trust" and differ only in the footnote
+                    ('NatureFootnotes', _nature_footnotes(ownership_nature_tag)),
                     # Collect footnoteId references from the whole transaction, not just
                     # <transactionCoding>: footnotes attach to securityTitle, transaction
                     # date, shares, price, etc. (edgartools-t043).

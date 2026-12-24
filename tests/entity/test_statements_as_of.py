@@ -47,9 +47,8 @@ def _facts():
 
     The restating filing is modelled as an amendment with the same fiscal-year label, the
     case where the statement builder keeps the later filing for a period. (SEC company facts
-    usually label a later filing's comparatives with that filing's own fiscal year, which the
-    annual builder already skips; there the cutoff mostly matters for quarterly views and
-    for which periods exist at all.)
+    usually label a later filing's comparatives with that filing's own fiscal year; the annual
+    builder applies those line by line as well, see GH #2184 and its regression test.)
 
     Both carry the same fiscal year, so a builder that keeps the latest filing for a
     period shows the restated value unless the cutoff removes the amendment first.

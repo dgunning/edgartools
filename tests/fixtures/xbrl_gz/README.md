@@ -26,6 +26,9 @@ MSFT, JNJ, UNH, CAT, XOM, PGR, WFC, SO, CSX and HLT (and PBHC, as a filing with 
 `tests/xbrl/test_segments_breakdown.py`. MSFT embeds its linkbases in the schema, like SLB. For these
 eight, `Financials.breakdown("Revenue")` on the fixture gave the same rows and reconciliation as on
 `filing.xbrl()` of the live filing, checked on 2026-12-02.
+ACN is used by `tests/xbrl/test_segments_views.py` and `tests/issues/regression/test_issue_2154.py`.
+It was fetched on 2026-12-17 as raw bytes from SEC and compressed with Python's `gzip.compress`, as below;
+`Financials.breakdown("Revenue", by="industry")` on it equals that of `filing.xbrl()` on the live filing.
 CI, USB and PNC (with UNH, MSFT, XOM and PBHC) are used by `tests/xbrl/test_segments_profit.py`.
 AAPL, PHM, DELL, SNDK and AMD are used by the `Note.text` tests,
 `tests/issues/regression/test_issue_2123.py`, `test_issue_2124.py` and `test_issue_2125.py`.
@@ -39,6 +42,7 @@ Python's `gzip.compress(data, compresslevel=9, mtime=0)`, which is reproducible 
 
 | Ticker | Company | Form | Filed | Accession | Directory |
 |---|---|---|---|---|---|
+| ACN | Accenture plc | 10-K | 2026-10-16 | `0001467373-26-000049` | `acn/10k_2026` |
 | BA | BOEING CO | 10-K | 2026-01-30 | `0001628280-26-004357` | `ba/10k_2025` |
 | BXP | BXP, Inc. | 10-K | 2026-02-27 | `0001037540-26-000006` | `bxp/10k_2025` |
 | BSX | BOSTON SCIENTIFIC CORP | 10-K | 2026-02-17 | `0000885725-26-000010` | `bsx/10k_2025` |
@@ -48,6 +52,8 @@ Python's `gzip.compress(data, compresslevel=9, mtime=0)`, which is reproducible 
 | HII | HUNTINGTON INGALLS INDUSTRIES, INC. | 10-K | 2026-02-05 | `0001501585-26-000006` | `hii/10k_2025` |
 | HLT | Hilton Worldwide Holdings Inc. | 10-K | 2026-02-11 | `0001585689-26-000007` | `hlt/10k_2025` |
 | IBM | INTERNATIONAL BUSINESS MACHINES CORP | 10-K | 2026-02-24 | `0000051143-26-000010` | `ibm/10k_2025` |
+| IESC | INTEGRATED ELECTRICAL SERVICES INC | 10-K | 2011-12-20 | `0001193125-11-346104` | `ies/10k_fy2011` |
+| IESC | INTEGRATED ELECTRICAL SERVICES INC | 10-K/A | 2012-03-30 | `0001193125-12-143671` | `ies/10ka_fy2011` |
 | INTU | INTUIT INC. | 10-K | 2026-09-09 | `0000896878-26-000037` | `intu/10k_2026` |
 | JKHY | JACK HENRY & ASSOCIATES INC | 10-K | 2026-08-28 | `0000779152-26-000067` | `jkhy/10k_2026` |
 | NOC | NORTHROP GRUMMAN CORP /DE/ | 10-K | 2026-01-27 | `0001133421-26-000003` | `noc/10k_2025` |
@@ -290,4 +296,10 @@ d1a829a28c167e0eba310bb638ec814fb6a6a06e7bf479a9a227c83fed947d41  amd/10q_202609
 13242d9d2801f2168047f6bc588baef42dc7500b9c1a4eb7ddf4796829409f5e  amd/10q_202609/amd-20260926_lab.xml
 85c1d243d8f18a676ebab80a1f8791293240fcd201ebfd625051a0d469d1c677  amd/10q_202609/amd-20260926_pre.xml
 f7cb532cd42ba24351d99a0af09072d5f62c718d1c7b91e52e31a2250a29fb9e  amd/10q_202609/FilingSummary.xml
+a3303f9e9e146ee239eb1283ab8cb4b02de1da7f66f3fab963079ac2ffe21f22  acn/10k_2026/acn-20260831.xsd
+4e498e9a7a2454ba113700d43317598de45eebd3b577244700688b5d8a167788  acn/10k_2026/acn-20260831_cal.xml
+6cc5a0a8a84eef262b33b37c3f2c0f78538a6d4382848b5f29e84271275372f1  acn/10k_2026/acn-20260831_def.xml
+2e4800f77c69d0fae4558986a98714c5e93f52ca1cc970ba2041696b9d395a95  acn/10k_2026/acn-20260831_htm.xml
+6c08cbd9811303e5e4316e41498672b1789b19f5a6fda6b0b668e75a649bff70  acn/10k_2026/acn-20260831_lab.xml
+2891fd7884cec3325a7cb711b073096501a5668ea20aa637c2b8e6342e3d2e7a  acn/10k_2026/acn-20260831_pre.xml
 ```

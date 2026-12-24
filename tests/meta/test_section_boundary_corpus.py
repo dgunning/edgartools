@@ -53,16 +53,21 @@ pytestmark = pytest.mark.slow
 # Form 10-K | NN" footer line (34 or 37 chars); nothing else moved.
 GROUND_TRUTH = {
     ("aapl", "10-K"): {"1": 15767, "1A": 68887, "7": 15529, "8": 60987},
-    ("ko",   "10-K"): {"1": 54971, "1A": 90883, "7": 115072, "8": 237859},
+    # KO 10-K Items 7 and 8, Meta Item 8, Union Pacific Item 7 and NVIDIA 10-Q Item 2 grew
+    # for GH #2140: figure columns that ran together ("5 % 1%") keep their gap; whitespace only.
+    ("ko",   "10-K"): {"1": 54971, "1A": 90883, "7": 115105, "8": 237869},
     ("msft", "10-K"): {"1": 48674, "1A": 68824, "7": 48069, "8": 102166},
-    ("meta", "10-K"): {"1": 40273, "1A": 188447, "7": 61483, "8": 125822},
+    ("meta", "10-K"): {"1": 40273, "1A": 188447, "7": 61483, "8": 125826},
     # Item 7 was 104421 before #1904 aligned the header over the "$" column; the +4 is
     # "$  11,437" from a latent currency-merge bug (bead edgartools-k7mi8.4). Restore when fixed.
     ("cat",  "10-K"): {"1": 39269, "1A": 53487, "7": 104425, "8": 185337},
-    ("unp",  "10-K"): {"1": 27521, "1A": 32791, "7": 57241, "8": 97003},
+    ("unp",  "10-K"): {"1": 27521, "1A": 32791, "7": 57280, "8": 97003},
     ("aapl", "10-Q"): {"1": 25807, "2": 20053},
-    ("nvda", "10-Q"): {"1": 53892, "2": 32956},
-    ("ko",   "10-Q"): {"1": 103213, "2": 77610},
+    ("nvda", "10-Q"): {"1": 53892, "2": 32996},
+    # KO 10-Q Item 1 103,213 -> 103,212 for GH #1485, as in test_xhmd_size_bands_by_part.
+    # KO 10-Q Item 2 77,610 -> 77,648 for GH #2140: its date headers print as four aligned
+    # columns instead of a scrambled "2024 June 27," row; the only content change is word order.
+    ("ko",   "10-Q"): {"1": 103212, "2": 77648},
 }
 
 # Filings whose detected sections size-anomalously today (oversize >300k, or an

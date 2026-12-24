@@ -52,7 +52,7 @@ class TransactionActivity:
     transaction_type: str
     code: str
     shares: Any = 0  # Handle footnote references
-    value: Any = 0
+    value: Any = 0  # For a derivative: price of one derivative x derivatives traded
     price_per_share: Any = None  # Add explicit price per share field
     description: str = ""
     security_type: str = "non-derivative"  # "non-derivative" or "derivative"

@@ -19,9 +19,9 @@ them was dropped from the column name, so Apple's quarterly sales were reported 
 Nike's had no period. That row is now part of the column label.
 
 A fiscal label carries fiscal_year and fiscal_period but no dates: turning "Q4 - 2024" into
-dates needs the company's fiscal calendar (GH #2074). Month-based start dates and calendar-month
-fiscal periods are #2074's too, so these tests pin period ends, durations and values, and pin a
-start date only where the header gives it exactly (a week count).
+dates needs the company's fiscal calendar (GH #2074). Calendar-month fiscal periods are #2074's
+too. Starts are pinned where the header or the release gives them exactly: a week count, a
+month-end period, or a 52/53-week period anchored by a balance-sheet date (GH #2166).
 
 Ground truth: each release's EX-99.1, committed verbatim under tests/fixtures/html_gz/<ticker>/
 8k_2025 (accessions and SHA-256 in that README). Across 19 releases (11,056 numeric facts), no
@@ -64,25 +64,26 @@ def _fact(facts, label, value):
 
 # --- headers with a date, from the filings ------------------------------------
 
-@pytest.mark.parametrize("ticker, label, value, period_end, months", [
-    # Apple 0000320193-25-000007: "Three Months Ended" is a header row above the date row
-    ("aapl", "Total net sales (1)", 124_300_000_000, date(2024, 12, 28), 3),
+@pytest.mark.parametrize("ticker, label, value, period_start, period_end", [
+    # Apple 0000320193-25-000007: a 13-week quarter, started the day after the 2024-09-28 balance sheet
+    ("aapl", "Total net sales (1)", 124_300_000_000, date(2024, 9, 29), date(2024, 12, 28)),
     # Nike 0000320187-24-000069: "THREE/SIX MONTHS ENDED" above "11/30/2024"
-    ("nke", "Revenues", 12_354_000_000, date(2024, 11, 30), 3),
-    ("nke", "Revenues", 23_943_000_000, date(2024, 11, 30), 6),
-    # Home Depot 0000354950-25-000030: "Three Months Ended (1)", "Fiscal Year Ended (2)"
-    ("hd", "Net sales", 39_704_000_000, date(2025, 2, 2), 3),
-    ("hd", "Net sales", 159_514_000_000, date(2025, 2, 2), 12),
+    ("nke", "Revenues", 12_354_000_000, date(2024, 9, 1), date(2024, 11, 30)),
+    ("nke", "Revenues", 23_943_000_000, date(2024, 6, 1), date(2024, 11, 30)),
+    # Home Depot 0000354950-25-000030: the year started the day after the 2024-01-28 balance sheet
+    ("hd", "Net sales", 159_514_000_000, date(2024, 1, 29), date(2025, 2, 2)),
+    # Home Depot's 13-week quarter: no 2024-10-27 balance sheet date in the release, so no start is
+    # inferred from a calendar month (the start is None, not Nov 1 or Oct 1)
+    ("hd", "Net sales", 39_704_000_000, None, date(2025, 2, 2)),
     # McDonald's 0000063908-25-000006: "Quarters Ended December 31,", "Years Ended December 31,"
-    ("mcd", "Revenues", 6_388_000_000, date(2024, 12, 31), 3),
-    ("mcd", "Revenues", 25_920_000_000, date(2024, 12, 31), 12),
+    ("mcd", "Revenues", 6_388_000_000, date(2024, 10, 1), date(2024, 12, 31)),
+    ("mcd", "Revenues", 25_920_000_000, date(2024, 1, 1), date(2024, 12, 31)),
 ])
-def test_dated_headers_give_the_period(facts, ticker, label, value, period_end, months):
+def test_dated_headers_give_the_period(facts, ticker, label, value, period_start, period_end):
     fact = _fact(facts[ticker], label, value)
     assert fact["period_type"] == "duration"
     assert fact["period_end"] == period_end
-    assert (fact["period_end"].year - fact["period_start"].year) * 12 \
-        + fact["period_end"].month - fact["period_start"].month + 1 == months
+    assert fact["period_start"] == period_start
 
 
 def test_apple_quarter_is_no_longer_an_instant(facts):

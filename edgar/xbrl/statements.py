@@ -28,6 +28,28 @@ from edgar.xbrl.parsers.instance import _quarter_for_date
 CURRENT_ASSETS_CONCEPTS = ('us-gaap_AssetsCurrent',)
 CURRENT_LIABILITIES_CONCEPTS = ('us-gaap_LiabilitiesCurrent',)
 INVENTORY_CONCEPTS = ('us-gaap_InventoryNet', 'us-gaap_InventoryGross')
+# Inventory lines a filer puts on the face of its balance sheet in place of an
+# InventoryNet total: Nike reports "Inventories" as finished goods, American
+# Airlines as airline-related inventory, and ExxonMobil as two lines (crude oil,
+# products and merchandise; materials and supplies) with no total. With no
+# total present, these face-statement lines together are the inventory the
+# quick ratio takes out of current assets.
+INVENTORY_LINE_CONCEPTS = (
+    'us-gaap_InventoryFinishedGoodsNetOfReserves',
+    'us-gaap_InventoryFinishedGoods',
+    'us-gaap_InventoryWorkInProcessNetOfReserves',
+    'us-gaap_InventoryWorkInProcess',
+    'us-gaap_InventoryRawMaterialsNetOfReserves',
+    'us-gaap_InventoryRawMaterials',
+    'us-gaap_InventoryPartsAndComponentsNetOfReserves',
+    'us-gaap_InventoryPartsAndComponentsGross',
+    'us-gaap_InventorySuppliesNetOfReserves',
+    'us-gaap_EnergyRelatedInventory',
+    'us-gaap_InventoryCrudeOilProductsAndMerchandise',
+    'us-gaap_AirlineRelatedInventoryNet',
+    'us-gaap_RetailRelatedInventoryMerchandise',
+    'us-gaap_OtherInventory',
+)
 # us-gaap:Revenues leads: where a filer reports both, it is the grand total and
 # the contract-revenue tag is one component of it (an insurer files contract
 # revenue beside investment income). Filers that report no Revenues total —
@@ -2109,6 +2131,8 @@ class Statement:
 
         # Quick ratio
         inventory = self._get_concept_value(data, INVENTORY_CONCEPTS)
+        if inventory is None:
+            inventory = self._sum_face_lines(data, INVENTORY_LINE_CONCEPTS)
         if current_assets and current_liabilities and inventory:
             ratios['quick_ratio'] = (current_assets - inventory) / current_liabilities
 
@@ -2150,6 +2174,26 @@ class Statement:
                     if values:
                         return float(next(iter(values.values())))
         return None
+
+    def _sum_face_lines(self, data: List[Dict[str, Any]],
+                        concepts: Sequence[str]) -> Optional[float]:
+        """Sum the face-statement lines tagged with any of ``concepts``.
+
+        Each concept counts once, from its total row: dimensional rows are
+        breakdowns of a line (Nike's inventories by operating segment) and
+        would count it again. A line filed as nil carries no number and is left
+        out. Returns None when no line has a value.
+        """
+        total = None
+        for concept in concepts:
+            for item in data:
+                if item.get('is_dimension') or concept not in item.get('all_names', []):
+                    continue
+                values = [v for v in item.get('values', {}).values() if v not in (None, '')]
+                if values:
+                    total = (total or 0.0) + float(values[0])
+                break
+        return total
 
     def analyze_trends(self, periods: int = 4) -> Dict[str, List[float]]:
         """Analyze trends in key metrics over time."""
@@ -2468,14 +2512,14 @@ class StatementLineItem:
         return get_notes_for_concept(self.concept, xbrl)
 
     def breakdown(self, by: str = "segment", period=None):
-        """Break this line down by segment, geography or product, reconciled to the line's own value.
+        """Break this line down by segment, geography, product or industry, reconciled to the line's own value.
 
         Uses the line's own concept, never a related one, and checks it against the number on
         the statement: the rows add up to it, or the gap is shown. By default it covers the periods the
         statement shows: a 10-K's fiscal years, or a 10-Q's quarters and year to date.
 
         Args:
-            by: 'segment', 'geography' or 'product' (or an axis QName).
+            by: 'segment', 'geography', 'product' or 'industry' (or the QName of one of their axes).
             period: None for the statement's periods; otherwise as `Financials.breakdown()`.
 
         Returns:

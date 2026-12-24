@@ -15,9 +15,10 @@ the caller asked for.
 
 This change removes 18 group members that are a part of the concept the group is named
 for, a larger total that contains it, or a different measure, plus 3 tags from legacy
-display labels in ``concept_mappings.json``. The tests below pin the removals, the
-members that must survive, and the one place a user can see a legacy label
-(``_label_to_concept``).
+display labels in ``concept_mappings.json``. The tests below pin the removals and the
+members that must survive. Earnings releases used to read the first tag under a legacy
+label through ``_label_to_concept``. Since GH #2073 that function reads its own table in
+``edgar/earnings.py``, so the last two tests pin what it returns for the touched labels.
 
 Ground truth is the tracked fixture ``tests/fixtures/entity/snow_facts.json``, so this
 runs offline.
@@ -207,14 +208,19 @@ def test_legacy_label_lost_exactly_one_tag_and_kept_its_siblings(label_map, labe
 
 
 def test_intangible_assets_label_no_longer_resolves_to_goodwill_plus_intangibles():
-    """The one user-visible effect: earnings uses the FIRST tag listed under a label.
-    "Intangible Assets" used to resolve to IntangibleAssetsNetIncludingGoodwill, which
-    includes goodwill. Goodwill has its own label."""
+    """"Intangible Assets" used to resolve to IntangibleAssetsNetIncludingGoodwill, the
+    first tag under the legacy label, which includes goodwill. Goodwill has its own label.
+    Since GH #2073 the earnings table maps both captions directly."""
     assert earnings._label_to_concept("Intangible Assets") == "us-gaap:IntangibleAssetsNetExcludingGoodwill"
     assert earnings._label_to_concept("Goodwill") == "us-gaap:Goodwill"
 
 
-def test_first_tag_for_the_other_two_touched_labels_is_unchanged():
-    """The two removals that sat behind the first tag change nothing a caller can see."""
-    assert earnings._label_to_concept("Interest Expense") == "us-gaap:InterestAndDebtExpense"
-    assert earnings._label_to_concept("Total Stockholders' Equity") == "us-gaap:EquityAttributableToParent"
+def test_the_other_two_touched_labels_resolve_to_real_elements():
+    """The two labels whose removals sat behind the first tag in concept_mappings.json.
+
+    Since GH #2073, _label_to_concept() reads its own table rather than that first tag,
+    so these values come from the table and not from the legacy labels: EquityAttributableToParent
+    is not a us-gaap element, and InterestExpense is used by 4,458 companies against 193
+    for InterestAndDebtExpense (company_count in gaap_mappings.json)."""
+    assert earnings._label_to_concept("Interest Expense") == "us-gaap:InterestExpense"
+    assert earnings._label_to_concept("Total Stockholders' Equity") == "us-gaap:StockholdersEquity"

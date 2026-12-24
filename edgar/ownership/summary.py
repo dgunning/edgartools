@@ -30,6 +30,20 @@ __all__ = [
 ]
 
 
+def _average_price(transactions: List[TransactionActivity]) -> Optional[float]:
+    """
+    Average price per share, weighted by shares, over the transactions that state a price.
+
+    A price can be missing, or given only in a footnote. The shares of such a
+    transaction are left out, because counting them would treat the price as $0.
+    A reported price of 0 is a price and counts. Returns None if nothing is priced.
+    """
+    priced = [(t.price_numeric, t.shares_numeric or 0) for t in transactions if t.price_numeric is not None]
+    shares = sum(count for _, count in priced)
+    if not shares:
+        return None
+    return sum(price * count for price, count in priced) / shares
+
 
 @dataclass
 class OwnershipSummary:
@@ -232,10 +246,13 @@ class InitialOwnershipSummary(OwnershipSummary):
 class TransactionSummary(OwnershipSummary):
     """Summary for Form 4/5 (Transaction Report)"""
     transactions: List[TransactionActivity] = field(default_factory=list)
-    remaining_shares: Optional[int] = None
+    # Balance of the traded holding only, after all transactions
+    remaining_shares: Optional[Union[int, float]] = None
     has_derivative_transactions: bool = False
     aff10b5_one: Optional[bool] = None
     all_footnotes_text: str = ""
+    remaining_ownership: str = ""  # How that holding is owned, e.g. "Direct"
+    other_holdings: int = 0  # Other non-derivative holdings the form reports
 
     @property
     def transaction_types(self) -> List[str]:
@@ -282,6 +299,19 @@ class TransactionSummary(OwnershipSummary):
 
         # No checkbox and no footnote evidence.
         return None
+
+    @property
+    def remaining_description(self) -> str:
+        """The remaining position in words, naming the holdings it leaves out."""
+        if self.remaining_shares is None:
+            return "Not reported"
+        text = f"{format_numeric(self.remaining_shares)} shares"
+        if self.remaining_ownership:
+            text += f", {self.remaining_ownership}"
+        if self.other_holdings:
+            noun = "holding" if self.other_holdings == 1 else "holdings"
+            text += f"; {self.other_holdings} other {noun} not included"
+        return text
 
     @property
     def net_change(self) -> int:
@@ -404,13 +434,9 @@ class TransactionSummary(OwnershipSummary):
                     df[f'{trans_type.title()} Value'] = type_value
 
                     # Add average price
-                    valid_price_transactions = [t for t in type_transactions if t.price_numeric]
-                    if valid_price_transactions:
-                        weighted_price_sum = sum((t.price_numeric or 0) * (t.shares_numeric or 0)
-                                                 for t in valid_price_transactions)
-                        weighted_shares = sum(t.shares_numeric or 0 for t in valid_price_transactions)
-                        if weighted_shares > 0:
-                            df[f'Avg {trans_type.title()} Price'] = weighted_price_sum / weighted_shares
+                    average_price = _average_price(type_transactions)
+                    if average_price is not None:
+                        df[f'Avg {trans_type.title()} Price'] = average_price
 
             return df
 
@@ -485,8 +511,7 @@ class TransactionSummary(OwnershipSummary):
                     if purchase_transactions:
                         total_purchase_shares = sum(t.shares_numeric or 0 for t in purchase_transactions)
                         if total_purchase_shares > 0:
-                            avg_purchase_price = sum((t.price_numeric or 0) * (t.shares_numeric or 0)
-                                                     for t in purchase_transactions) / total_purchase_shares
+                            avg_purchase_price = _average_price(purchase_transactions)
                             transaction_table.add_row(
                                 Text("AVG BUY PRICE", style="green dim"),
                                 "", "", "",
@@ -497,8 +522,7 @@ class TransactionSummary(OwnershipSummary):
                     if sale_transactions:
                         total_sale_shares = sum(t.shares_numeric or 0 for t in sale_transactions)
                         if total_sale_shares > 0:
-                            avg_sale_price = sum((t.price_numeric or 0) * (t.shares_numeric or 0)
-                                                 for t in sale_transactions) / total_sale_shares
+                            avg_sale_price = _average_price(sale_transactions)
                             transaction_table.add_row(
                                 Text("AVG SELL PRICE", style="red dim"),
                                 "", "", "",
@@ -548,7 +572,7 @@ class TransactionSummary(OwnershipSummary):
         if self.remaining_shares is not None:
             position_table.add_row(
                 "REMAINING POSITION:",
-                f"{self.remaining_shares:,} shares"
+                self.remaining_description
             )
 
         elements.append(position_table)
