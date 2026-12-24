@@ -51,6 +51,7 @@ def _is_change_column(label: str) -> bool:
 _SCALE_BILLIONS = re.compile(r'\b(in\s+)?billions?\b', re.IGNORECASE)
 _SCALE_MILLIONS = re.compile(r'\b(in\s+)?millions?\b', re.IGNORECASE)
 _SCALE_THOUSANDS = re.compile(r'\b(in\s+)?thousands?\b', re.IGNORECASE)
+_DOLLAR_SCALE = re.compile(r'(?:\$|\bdollars?\b|\busd\b)\s*,?\s*in\s+(billions?|millions?|thousands?)\b', re.IGNORECASE)
 
 if TYPE_CHECKING:
     from edgar.attachments import Attachment, Attachments
@@ -81,7 +82,14 @@ class Scale(Enum):
 
         Uses word boundary matching to avoid false positives.
         Prioritizes larger units (billions > millions > thousands).
+        A dollar declaration ("$ in thousands") wins over other units in the same text, so
+        "$ in thousands, shares in millions" is thousands for the dollar amounts.
         """
+        dollar = _DOLLAR_SCALE.search(text)
+        if dollar:
+            unit = dollar.group(1).lower()
+            return cls.BILLIONS if unit.startswith('billion') else (
+                cls.MILLIONS if unit.startswith('million') else cls.THOUSANDS)
         if _SCALE_BILLIONS.search(text):
             return cls.BILLIONS
         elif _SCALE_MILLIONS.search(text):
