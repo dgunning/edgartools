@@ -9,6 +9,8 @@ three columns (Shares, Amount, Treasury Stock), with more columns after them. Si
 grouped lost their group name. The title becomes a caption only when it reaches the
 table's last column. Offline.
 """
+from pathlib import Path
+
 import pytest
 
 from edgar.documents import HTMLParser, ParserConfig
@@ -106,3 +108,22 @@ def test_unaudited_title_keeps_the_date_row_in_the_headers():
     )
     headers = _header_texts(table)
     assert all(date in headers for date in dates)
+
+
+AMAZON_10K = Path(__file__).resolve().parents[2] / "fixtures" / "html" / "amzn" / "10k" / "amzn-10-k-2025-02-07.html"
+
+
+def test_amazon_stockholders_equity_keeps_its_header_rows():
+    # The filed statement of stockholders' equity in the committed Amazon 10-K: "Common Stock"
+    # heads Shares, Amount and Treasury Stock. It must be a header, not the table caption,
+    # and the labels must stay in the header rows, not become body rows.
+    document = HTMLParser(ParserConfig(enable_parallel=False, max_workers=1)).parse(AMAZON_10K.read_bytes())
+    # The filing breaks labels over lines ("Treasury\n\n\nStock"), so compare with whitespace collapsed.
+    def words(table):
+        return [" ".join(text.split()) for text in _header_texts(table)]
+
+    table = next(t for t in document.tables if "Treasury Stock" in words(t))
+    assert table.caption is None
+    headers = words(table)
+    for label in ("Common Stock", "Shares", "Amount", "Treasury Stock"):
+        assert label in headers
