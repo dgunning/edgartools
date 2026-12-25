@@ -229,8 +229,15 @@ class TableProcessor:
 
     @classmethod
     def _grid_width(cls, row: HtmlElement) -> int:
-        """Columns a row covers: the sum of its cells' colspans."""
-        return sum(cls._cell_span(cell) for cell in cls._own_cells(row))
+        """Columns a row covers: its cells' colspans, up to the last cell
+        with text. Trailing empty padding cells do not widen the row."""
+        width = 0
+        covered = 0
+        for cell in cls._own_cells(row):
+            covered += cls._cell_span(cell)
+            if (cell.text_content() or '').strip():
+                width = covered
+        return width
 
     @classmethod
     def _own_section(cls, container: HtmlElement, name: str) -> Optional[HtmlElement]:
