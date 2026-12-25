@@ -26,3 +26,36 @@ def test_share_unit_does_not_scale_dollars():
     assert _amount_scale('($ in thousands, shares in millions)') == Scale.THOUSANDS
     # A text that names only a share unit keeps it (the "Dollars and shares in millions" case)
     assert _amount_scale('Dollars and shares in millions') == Scale.MILLIONS
+
+
+
+def _table_after(preceding_text_nodes):
+    """A table whose parent holds the given text nodes right before it, as a parsed page would."""
+    from types import SimpleNamespace as Node
+    table = Node(caption=None, headers=[], footer=[], rows=[], children=[], parent=None)
+    parent = Node(children=[Node(content=t, children=[], parent=None) for t in preceding_text_nodes] + [table],
+                  parent=None)
+    for child in parent.children:
+        child.parent = parent
+    return table
+
+
+def test_unit_declared_about_2000_characters_above_the_table_sets_the_scale():
+    # Four nodes above the table: the unit line sits outside the 3-sibling window, about 2,100
+    # characters back, inside the 3,000-character reading limit (foreign-issuer footnote case).
+    import pandas as pd
+    from edgar.earnings import _detect_table_scale
+    table = _table_after(['(in millions)', 'Notes to the statements. ' * 40,
+                          'Notes to the statements. ' * 40, 'Notes to the statements.'])
+    df = pd.DataFrame({'2025': [1234.0]}, index=['Revenues'])
+    assert _detect_table_scale(table, df, Scale.UNITS) == Scale.MILLIONS
+
+
+def test_unit_declared_beyond_the_reading_limit_is_not_used():
+    # Same shape, but the unit line is about 4,500 characters back: past the reading limit.
+    import pandas as pd
+    from edgar.earnings import _detect_table_scale
+    table = _table_after(['(in millions)', 'Notes to the statements. ' * 60,
+                          'Notes to the statements. ' * 60, 'Notes to the statements.'])
+    df = pd.DataFrame({'2025': [1234.0]}, index=['Revenues'])
+    assert _detect_table_scale(table, df, Scale.UNITS) == Scale.UNITS
