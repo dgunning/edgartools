@@ -8,18 +8,18 @@
     "url": "https://github.com/dgunning/edgartools",
     "source": "github"
   },
-  "version": "6.7.0",
+  "version": "6.8.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "edgartools",
-      "version": "6.7.0",
+      "version": "6.8.0",
       "runtimeHint": "uvx",
       "runtimeArguments": [
         {
           "type": "named",
           "name": "--with",
-          "value": "edgartools[ai]==6.7.0",
+          "value": "edgartools[ai]==6.8.0",
           "description": "Install the [ai] extra, which carries the MCP SDK"
         }
       ],

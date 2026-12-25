@@ -1,1 +1,0 @@
-- **The bundled content skill no longer tells agents to follow files that are not shipped.** Two lines in `edgar/ai/skills/content/skill.yaml` pointed at guides under `docs-internal/`, which exists only in the maintainer's checkout. The rules they referred to are now stated inline.
