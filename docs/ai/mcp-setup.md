@@ -125,7 +125,7 @@ python3 -m edgar.ai --test
 ```
 ✓ EdgarTools v5.26.1 imports successfully
 ✓ MCP framework available
-✓ 13 tools registered
+✓ 14 tools registered
 ✓ EDGAR_IDENTITY configured
 ✓ All checks passed — MCP server is ready to run
 ```

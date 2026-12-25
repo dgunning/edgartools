@@ -16,6 +16,7 @@ from edgar.ai.mcp.server import list_tools
 from edgar.ai.mcp.tools.base import TOOLS, tool
 
 READ_ONLY_TOOLS = {
+    "edgar_breakdown",
     "edgar_company",
     "edgar_compare",
     "edgar_filing",

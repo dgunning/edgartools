@@ -391,6 +391,17 @@ Drill into financial statement notes and disclosures — the detail behind the n
 - `form` (default: "10-K"): Filing form type. Use "10-Q" for quarterly notes.
 - `detail` (default: "standard"): `minimal` (titles only), `standard` (context + tables), or `full` (includes DataFrame data)
 
+#### 14. edgar_breakdown
+Get revenue by segment, geography, product or industry for each year in the latest 10-K.
+
+**Example prompt**
+- "How much revenue came from each Microsoft business segment, and do they add up to the reported total?"
+
+**Parameters**
+- `identifier` (required) accepts a ticker, CIK or name.
+- `by` defaults to `segment`. Other options are `geography`, `product` and `industry`.
+- `period` selects one fiscal year such as `FY2025`. Omit it to return all years in the filing.
+
 ## Environment Variables
 
 ### EDGAR_IDENTITY (Recommended)

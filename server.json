@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.dgunning/edgartools",
-  "description": "Local open-source SEC EDGAR toolkit: 13 tools, 7 prompts, every filing type. No account or API key.",
+  "description": "Local open-source SEC EDGAR toolkit: 14 tools, 7 prompts, every filing type. No account or API key.",
   "title": "EdgarTools (Python library)",
   "websiteUrl": "https://edgartools.readthedocs.io/en/latest/ai/mcp-setup/",
   "repository": {

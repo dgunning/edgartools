@@ -81,13 +81,13 @@ Claude drills into the notes behind the balance sheet -- which line items the no
 
 ### MCP Server
 
-The [Model Context Protocol](https://modelcontextprotocol.io/) server gives Claude (and any MCP-compatible client) 13 tools for SEC data -- organized around what you actually want to do, not how APIs are structured. No code required.
+The [Model Context Protocol](https://modelcontextprotocol.io/) server gives Claude (and any MCP-compatible client) 14 tools for working with SEC filings. No code required.
 
 - **Discover**: Find companies, screen by industry, monitor live filings
 - **Examine**: Parse any filing into structured data, extract specific sections, drill into notes
 - **Analyze**: Financial trends, peer comparisons, insider transactions, fund portfolios
 
-[Set up the MCP Server →](mcp-setup.md){ .md-button } [Browse all 13 tools →](mcp-tools.md){ .md-button }
+[Set up the MCP Server →](mcp-setup.md){ .md-button } [Browse all 14 tools →](mcp-tools.md){ .md-button }
 
 ### Skills
 
