@@ -285,7 +285,7 @@ This systematic approach will provide coverage for the majority of institutional
 
 **Current Status**: As of January 2025, this database covers 21 companies with verified CIKs (53.8% by count, 63.5% by AUM).
 
-**Enhancement Roadmap**: See `docs-internal/features/FEAT-021-portfolio-manager-enhancement-followup.md` for:
+**Enhancement Roadmap**:
 - Systematic expansion plans to reach 85% AUM coverage
 - Quarterly maintenance automation
 - International firm integration strategy
