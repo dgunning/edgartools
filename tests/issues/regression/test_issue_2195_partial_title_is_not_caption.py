@@ -93,3 +93,16 @@ def test_group_header_over_right_hand_columns_heads_them():
     table = _parse(f"<tr>{GAP * 3}<td colspan='18'>Retained</td>{GAP * 3}</tr>" + _row("", *LABELS) + _figure_rows())
     assert table.caption is None
     assert "Retained" in _header_texts(table)
+
+
+def test_unaudited_title_keeps_the_date_row_in_the_headers():
+    # Earnings releases put "(Unaudited)" above the period-end dates (General Dynamics,
+    # 0000040533-26-000036). The dates are the column periods and must stay in headers.
+    dates = ("October 4, 2026", "December 31, 2025")
+    table = _parse(
+        f"<tr>{GAP}<td colspan='9'>(Unaudited)</td></tr>"
+        + _row("", *dates)
+        + _row("Revenue", "14,566", "12,907")
+    )
+    headers = _header_texts(table)
+    assert all(date in headers for date in dates)
