@@ -1,1 +1,0 @@
-**Broader BDC investment identifier support.** Recognize additional issuer and security formats and exclude repeated schedule totals. Saratoga's February 2026 10-K now reconciles to its filed investment total of $1,109,133,812. (GH #2153)
