@@ -324,6 +324,10 @@ investments.unfunded_commitments_fair_value  # e.g. -1,448.1M for FSK, or None
 
 Some filers report each holding's funded fair value but net unfunded commitments out of the balance-sheet total, tagged only as totals by investment type. FSK's 2025 rows sum to $14.5 billion against a reported $13.0 billion for that reason. `reconciliation_gap` adds the netting back, which puts FSK at +0.3%. Use `reported_total_fair_value` for the portfolio's size.
 
+Check `investments.period` before using the holdings as of a particular date. A filing may tag its detailed schedule at an earlier instant than its balance-sheet totals. For example, Oxford Square's September 2026 10-Q (0001213900-26-115688) tags its individual holdings at June 30, 2026. The default extraction uses that June schedule. Pass `period='2026-09-30'` to `PortfolioInvestments.from_xbrl()` to request the September instant explicitly, where the filing has no individual holding facts.
+
+An investment with `company_name_inferred=True` has an issuer name recovered from a uniquely matching comparative holding in the same filing. The original filed label remains available in `investment.identifier`.
+
 ## Cross-BDC Analysis
 
 Use SEC DERA bulk datasets for analysis across all BDCs.

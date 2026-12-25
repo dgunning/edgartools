@@ -1,0 +1,798 @@
+[
+  {
+    "ticker": "ARCC",
+    "accession": "0001628280-26-067383",
+    "period": "2026-09-30",
+    "identifier": "Ivy Hill Asset Management, L.P. | Subordinated revolving loan | Affiliated Issuer",
+    "company_name": "Ivy Hill Asset Management, L.P.",
+    "investment_type": "Subordinated revolving loan",
+    "fair_value": 1000000000
+  },
+  {
+    "ticker": "BXSL",
+    "accession": "0001736035-26-000020",
+    "period": "2026-09-30",
+    "identifier": "Snoopy Bidco, Inc. | Non-Affiliated Issuer",
+    "company_name": "Snoopy Bidco, Inc.",
+    "investment_type": "Debt",
+    "fair_value": 349430000,
+    "principal_amount": 369767000
+  },
+  {
+    "ticker": "BXSL",
+    "accession": "0001736035-26-000020",
+    "period": "2026-09-30",
+    "identifier": "TPG IX Newark CI, LP - LP Interest | Non-Affiliated Issuer",
+    "company_name": "TPG IX Newark CI, LP",
+    "investment_type": "LP Interest",
+    "fair_value": 1577000
+  },
+  {
+    "ticker": "BXSL",
+    "accession": "0001736035-26-000020",
+    "period": "2026-09-30",
+    "identifier": "Other Cash and Cash Equivalents | Non-Affiliated Issuer",
+    "company_name": "Other Cash and Cash Equivalents",
+    "investment_type": "Cash and Cash Equivalents",
+    "fair_value": 123942000
+  },
+  {
+    "ticker": "OBDC",
+    "accession": "0001655888-26-000069",
+    "period": "2026-09-30",
+    "identifier": "Wingspire Capital Holdings LLC | Specialty finance equity investment | Affiliated",
+    "company_name": "Wingspire Capital Holdings LLC",
+    "investment_type": "Equity",
+    "fair_value": 606180000
+  },
+  {
+    "ticker": "OTF",
+    "accession": "0001747777-26-000036",
+    "period": "2026-09-30",
+    "identifier": "LSI Financing LLC | Specialty finance equity investment | Affiliated Issuer",
+    "company_name": "LSI Financing LLC",
+    "investment_type": "Equity",
+    "fair_value": 230950000
+  },
+  {
+    "ticker": "GBDC",
+    "accession": "0001476765-26-000048",
+    "period": "2026-06-30",
+    "identifier": "Bayshore Intermediate #2, L.P. | One stop 2 | Non-Affiliated Issuer",
+    "company_name": "Bayshore Intermediate #2, L.P.",
+    "investment_type": "One stop",
+    "fair_value": 125131000
+  },
+  {
+    "ticker": "FSK",
+    "accession": "0001628280-26-070499",
+    "period": "2026-09-30",
+    "identifier": "Solera LLC | Software & Services",
+    "company_name": "Solera LLC",
+    "investment_type": "Debt",
+    "fair_value": 234000000,
+    "principal_amount": 280200000
+  },
+  {
+    "ticker": "FSK",
+    "accession": "0001628280-26-070499",
+    "period": "2026-09-30",
+    "identifier": "Sallie Mae Levered, Bond 1",
+    "company_name": "Sallie Mae Levered",
+    "investment_type": "Bond",
+    "fair_value": 0
+  },
+  {
+    "ticker": "TSLX",
+    "accession": "0001193125-26-445299",
+    "period": "2026-09-30",
+    "identifier": "Debt Investments Oil, Gas and Consumable Fuels TRP Assets, LLC First-lien loan ($59,369 par, due 12/2029) Initial Acquisition Date 12/20/2024 Reference Rate and Spread SOFR + 7.00% Interest Rate 11.07%",
+    "company_name": "TRP Assets, LLC",
+    "investment_type": "First-lien loan",
+    "fair_value": 59517000,
+    "member_labels": [
+      "trp asset llc",
+      "oil gas and consumable fuel"
+    ]
+  },
+  {
+    "ticker": "MSDL",
+    "accession": "0001193125-26-449886",
+    "period": "2026-09-30",
+    "identifier": "Investments- controlled/affiliated Equity Investments Investments in Joint Ventures Capstone Lending, LLC Investment Common Equity Acquisition Date 2/19/2026",
+    "company_name": "Capstone Lending, LLC",
+    "investment_type": "Common Equity",
+    "fair_value": 127490000,
+    "member_labels": [
+      "capstone lending llc"
+    ]
+  },
+  {
+    "ticker": "PSEC",
+    "accession": "0001287032-26-000309",
+    "period": "2026-09-30",
+    "identifier": "First Tower Finance Company LLC | Consumer Finance | Class A Units",
+    "company_name": "First Tower Finance Company LLC",
+    "investment_type": "Class A Units",
+    "fair_value": 514270000
+  },
+  {
+    "ticker": "PSEC",
+    "accession": "0001287032-26-000309",
+    "period": "2026-09-30",
+    "identifier": "National Property REIT Corp. | Residential Real Estate Investment Trusts (REITs) / Consumer Finance / Structured Finance | First Lien Term Loan A",
+    "company_name": "National Property REIT Corp.",
+    "investment_type": "First Lien Term Loan A",
+    "fair_value": 891876000
+  },
+  {
+    "ticker": "GSBD",
+    "accession": "0001193125-26-450076",
+    "period": "2026-09-30",
+    "identifier": "Non-Controlled Affiliates Goldman Sachs Central Government Fund - Institutional Shares",
+    "company_name": "Goldman Sachs Central Government Fund",
+    "investment_type": "Institutional Shares",
+    "fair_value": 74878000
+  },
+  {
+    "ticker": "OCSL",
+    "accession": "0001414932-26-000017",
+    "period": "2026-06-30",
+    "identifier": "Aurelia Netherlands B.V., Interactive Media & Services, First Lien Term Loan",
+    "company_name": "Aurelia Netherlands B.V.",
+    "investment_type": "First Lien Term Loan",
+    "fair_value": 53877000,
+    "member_labels": [
+      "interactive media service"
+    ]
+  },
+  {
+    "ticker": "OCSL",
+    "accession": "0001414932-26-000017",
+    "period": "2026-06-30",
+    "identifier": "Grove Hotel Parcel Owner, LLC, Hotels, Resorts & Cruise Lines, First Lien Term Loan 2",
+    "company_name": "Grove Hotel Parcel Owner, LLC",
+    "investment_type": "First Lien Term Loan",
+    "fair_value": 15995000,
+    "member_labels": [
+      "hotel resort cruise line"
+    ]
+  },
+  {
+    "ticker": "KBDC",
+    "accession": "0001193125-26-449830",
+    "period": "2026-09-30",
+    "identifier": "Debt Investments - Financial services - SGCP Intermediate, Inc. (SG Credit) - First lien senior secured loan - Interest Rate 11.00% - Spread 11.00% - Reference FIXED - Maturity Date 7/15/2030",
+    "company_name": "SGCP Intermediate, Inc. (SG Credit)",
+    "investment_type": "First lien senior secured loan",
+    "fair_value": 80000000
+  },
+  {
+    "ticker": "KBDC",
+    "accession": "0001193125-26-449830",
+    "period": "2026-09-30",
+    "identifier": "Equity Investments - Food products - WPP Fairway Aggregator A, L.P. (IF&P Foods, LLC - FreshEdge) - Class A preferred - Acquisition Date 10/3/2022",
+    "company_name": "WPP Fairway Aggregator A, L.P. (IF&P Foods, LLC - FreshEdge)",
+    "investment_type": "Class A preferred",
+    "fair_value": 597000
+  },
+  {
+    "ticker": "KBDC",
+    "accession": "0001193125-26-449830",
+    "period": "2026-09-30",
+    "identifier": "Debt Investments - Containers & packaging - FCA, LLC - First lien senior secured loan -Interest Rate 8.84% - Spread 5.00% - Reference SOFR(S) - Maturity Date 7/18/2028",
+    "company_name": "FCA, LLC",
+    "investment_type": "First lien senior secured loan",
+    "fair_value": 18626000
+  },
+  {
+    "ticker": "BBDC",
+    "accession": "0001379785-26-000040",
+    "period": "2026-09-30",
+    "identifier": "Screenvision, LLC | Second Lien Senior Secured Term Loan",
+    "company_name": "Screenvision, LLC",
+    "investment_type": "Second Lien Senior Secured Term Loan",
+    "fair_value": 32487000
+  },
+  {
+    "ticker": "MFIC",
+    "accession": "0001193125-26-447829",
+    "period": "2026-09-30",
+    "identifier": "Media ChyronHego Corporation ChyronHego US Holding Corporation First Lien Secured Debt - Term Loan SOFR+350, 1.75% Floor Maturity Date 6/30/29",
+    "company_name": "ChyronHego US Holding Corporation",
+    "investment_type": "First Lien Secured Debt - Term Loan",
+    "fair_value": 60721000,
+    "member_labels": [
+      "chyronhego us holding corporation"
+    ]
+  },
+  {
+    "ticker": "BCSF",
+    "accession": "0001193125-26-453699",
+    "period": "2026-09-30",
+    "identifier": "Controlled Affiliate Investments Investment Vehicles International Senior Loan Program, LLC Subordinated Note Investment Vehicles SOFR Spread 8.00% Interest Rate 11.73% Maturity Date 2/22/2028",
+    "company_name": "International Senior Loan Program, LLC",
+    "investment_type": "Subordinated Note",
+    "fair_value": 190729000,
+    "member_labels": [
+      "investment vehicle"
+    ]
+  },
+  {
+    "ticker": "CGBD",
+    "accession": "0001544206-26-000068",
+    "period": "2026-09-30",
+    "identifier": "Investment | Affiliated Issuer | Investment Funds | Middle Market Credit Fund, LLC, Subordinated Loan and Member's Interest | Investment Funds",
+    "company_name": "Middle Market Credit Fund, LLC",
+    "investment_type": "Subordinated Loan and Member's Interest",
+    "fair_value": 124314000
+  },
+  {
+    "ticker": "PFLT",
+    "accession": "0001193125-26-342352",
+    "period": "2026-06-30",
+    "identifier": "Inv in NCNA Prtfl Comp FLSD Harris & Co. LLC Acquisition 8/9/2024 Maturity 8/9/2030 Industry Professional Services Current Coupon 8.89% Basis Point Spread Above Index 3M SOFR+ 525",
+    "company_name": "Harris & Co. LLC",
+    "investment_type": "First Lien Secured Debt",
+    "fair_value": 77375000
+  },
+  {
+    "ticker": "PFLT",
+    "accession": "0001193125-26-472327",
+    "period": "2026-09-30",
+    "identifier": "Inv in NCNA Prtfl Comp Common Equity/Warrants Municipal Emergency Services, Inc. - Common Equity Acquisition 9/28/2021 Industry Trading Companies & Distributors",
+    "company_name": "Municipal Emergency Services, Inc.",
+    "investment_type": "Common Equity",
+    "fair_value": 3039000
+  },
+  {
+    "ticker": "PFLT",
+    "accession": "0001193125-26-472327",
+    "period": "2026-09-30",
+    "identifier": "Investments in Controlled, Affiliated Portfolio Companies Equity Interests PennantPark Senior Secured Loan Fund I LLC - Common Equity Acquisition 8/10/2020 Industry Financial Services",
+    "company_name": "PennantPark Senior Secured Loan Fund I LLC",
+    "investment_type": "Equity Interests - Common Equity",
+    "fair_value": 39496000,
+    "member_labels": [
+      "loan fund i llc"
+    ]
+  },
+  {
+    "ticker": "PFLT",
+    "accession": "0001193125-26-472327",
+    "period": "2026-09-30",
+    "identifier": "Inv in NCNA Prtfl Comp Common Equity/Warrants Aechelon InvestCo, LP Acquisition 8/16/2024 Industry Software",
+    "company_name": "Aechelon InvestCo, LP",
+    "investment_type": "Common Equity/Warrants",
+    "fair_value": 5535000
+  },
+  {
+    "ticker": "FDUS",
+    "accession": "0001193125-26-449784",
+    "period": "2026-09-30",
+    "identifier": "Non-control/Non-affiliate Investments American AllWaste LLC (dba WasteWater Transport Services) Environmental Industries First Lien Debt Rate Cash 10.00% Rate PIK 2.00% Investment date 3/27/2026 Maturity 6/30/2027",
+    "company_name": "American AllWaste LLC (dba WasteWater Transport Services)",
+    "investment_type": "First Lien Debt",
+    "fair_value": 49009000
+  },
+  {
+    "ticker": "SLRC",
+    "accession": "0001193125-26-445328",
+    "period": "2026-09-30",
+    "identifier": "Common Equity/Equity Interests/Warrants | SLR Credit Solutions | Financial Services | 12/2012",
+    "company_name": "SLR Credit Solutions",
+    "investment_type": "Common Equity/Equity Interests/Warrants",
+    "fair_value": 281000000
+  },
+  {
+    "ticker": "NMFC",
+    "accession": "0001496099-26-000034",
+    "period": "2026-09-30",
+    "identifier": "Model N, Inc. | First lien 1",
+    "company_name": "Model N, Inc.",
+    "investment_type": "First lien",
+    "fair_value": 43442000
+  },
+  {
+    "ticker": "NCDL",
+    "accession": "0001737924-26-000089",
+    "period": "2026-09-30",
+    "identifier": "Matador US Buyer, LLC (Insulation Technology Group) | First Lien Debt |  Non-Affiliated Issuer",
+    "company_name": "Matador US Buyer, LLC (Insulation Technology Group)",
+    "investment_type": "First Lien Debt",
+    "fair_value": 21961000
+  },
+  {
+    "ticker": "GAIN",
+    "accession": "0001321741-26-000022",
+    "period": "2026-09-30",
+    "identifier": "SFEG Holdings, Inc. – Common Stock",
+    "company_name": "SFEG Holdings, Inc.",
+    "investment_type": "Common Stock",
+    "fair_value": 167445000
+  },
+  {
+    "ticker": "GAIN",
+    "accession": "0001321741-26-000022",
+    "period": "2026-09-30",
+    "identifier": "Detroit Defense, Inc. – Term Debt",
+    "company_name": "Detroit Defense, Inc.",
+    "investment_type": "Term Debt",
+    "fair_value": 75680000
+  },
+  {
+    "ticker": "MSIF",
+    "accession": "0001535778-26-000109",
+    "period": "2026-09-30",
+    "identifier": "Gamber-Johnson Holdings, LLC | Member Units 1",
+    "company_name": "Gamber-Johnson Holdings, LLC",
+    "investment_type": "Member Units",
+    "fair_value": 30270000
+  },
+  {
+    "ticker": "GLAD",
+    "accession": "0001143513-26-000012",
+    "period": "2026-06-30",
+    "identifier": "RPM Freight Systems, LLC  – Term Debt",
+    "company_name": "RPM Freight Systems, LLC",
+    "investment_type": "Term Debt",
+    "fair_value": 50000000
+  },
+  {
+    "ticker": "CCAP",
+    "accession": "0001193125-26-453562",
+    "period": "2026-09-30",
+    "identifier": "Investments United States Debt Investments Software & Services Right Networks, LLC Investment Type Unitranche First Lien Term Loan Interest Term S + 500, 100 Floor Interest Rate 8.90% Maturity/ Dissolution Date 05/2029",
+    "company_name": "Right Networks, LLC",
+    "investment_type": "Unitranche First Lien Term Loan",
+    "fair_value": 23697000,
+    "member_labels": [
+      "software service"
+    ]
+  },
+  {
+    "ticker": "CCAP",
+    "accession": "0001193125-26-453562",
+    "period": "2026-09-30",
+    "identifier": "Investments United States Debt Investments Software & Services Medicus IT Investment Type Unitranche First Lien Term Loan One Interest Term S + 500, 75 Floor Interest Rate 9.07% Maturity/ Dissolution Date 06/2032",
+    "company_name": "Medicus IT",
+    "investment_type": "Unitranche First Lien Term Loan One",
+    "fair_value": 6826000,
+    "member_labels": [
+      "software service"
+    ]
+  },
+  {
+    "ticker": "CCAP",
+    "accession": "0001193125-26-453562",
+    "period": "2026-09-30",
+    "identifier": "Debt Investments Commercial & Professional Services Flow Service Partners Intermediate Holdco LLC Investment Type Senior Secured First Lien Term Loan Interest Term S + 500, 100 Floor Interest Rate 9.07% Maturity/ Dissolution Date 11/2030",
+    "company_name": "Flow Service Partners Intermediate Holdco LLC",
+    "investment_type": "Senior Secured First Lien Term Loan",
+    "fair_value": 2505000,
+    "member_labels": [
+      "commercial professional service"
+    ]
+  },
+  {
+    "ticker": "SAR",
+    "accession": "0001213900-26-107187",
+    "period": "2026-08-31",
+    "identifier": "Non-control/Non-affiliate investments - 299.4% - ComForCare Health Care - Healthcare Services - First Lien Term Loan (3M USD TERM SOFR+6.25%), 10.05% Cash, 12/31/2028",
+    "company_name": "ComForCare Health Care",
+    "investment_type": "Term Loan",
+    "fair_value": 93500000
+  },
+  {
+    "ticker": "PSBD",
+    "accession": "0001193125-26-446165",
+    "period": "2026-09-30",
+    "identifier": "Portfolio Company Debt Investments Construction and Engineering Northstar Group Services, Inc. Investment First Lien Senior Secured Loan Interest Rate 8.57% (S + 4.75%) Maturity Date 5/31/2030",
+    "company_name": "Northstar Group Services, Inc.",
+    "investment_type": "First Lien Senior Secured Loan",
+    "fair_value": 11208529,
+    "member_labels": [
+      "construction and engineering"
+    ]
+  },
+  {
+    "ticker": "PSBD",
+    "accession": "0001193125-26-446165",
+    "period": "2026-09-30",
+    "identifier": "Portfolio Company Short-Term Investments Morgan Stanley Liquidity Funds US Dollar Treasury Liquidity Fund - Institutional Class, 3.74%",
+    "company_name": "Morgan Stanley Liquidity Funds US Dollar Treasury Liquidity Fund - Institutional Class",
+    "investment_type": "Short-Term Investments",
+    "fair_value": 35422381
+  },
+  {
+    "ticker": "PSBD",
+    "accession": "0001193125-26-446165",
+    "period": "2026-09-30",
+    "identifier": "Portfolio Company Debt Investments Electronic Equipment, Instruments and Components PVKG Investment Holdings Inc. Investment First Lien Senior Secured Loan Interest Rate 9.59% (S + 5.75%) Maturity Date 06/04/2030",
+    "company_name": "PVKG Investment Holdings Inc.",
+    "investment_type": "First Lien Senior Secured Loan",
+    "fair_value": 416919,
+    "member_labels": [
+      "electronic equipment instrument and component"
+    ]
+  },
+  {
+    "ticker": "CION",
+    "accession": "0001534254-26-000013",
+    "period": "2026-09-30",
+    "identifier": "Equity  | Senior Loan Fund Partners, LLC, Common LLC Interests (80% ownership)",
+    "company_name": "Senior Loan Fund Partners, LLC",
+    "investment_type": "Common LLC Interests (80% ownership)",
+    "fair_value": 47523000
+  },
+  {
+    "ticker": "HRZN",
+    "accession": "0001437749-26-035289",
+    "period": "2026-09-30",
+    "identifier": "NonaffiliateDebtInvestmentsTechnologyKodiakRoboticsIncSoftwareTermLoanOneMember",
+    "company_name": "Kodiak Robotics Inc",
+    "investment_type": "Term Loan",
+    "fair_value": 14674000
+  },
+  {
+    "ticker": "HRZN",
+    "accession": "0001437749-26-035289",
+    "period": "2026-09-30",
+    "identifier": "NonaffiliateDebtInvestmentsLifeScienceLongGrovePharmaceuticalsBiotechnologyTermLoanMember",
+    "company_name": "Long Grove Pharmaceuticals",
+    "investment_type": "Term Loan",
+    "fair_value": 10638000
+  },
+  {
+    "ticker": "HRZN",
+    "accession": "0001437749-26-006636",
+    "period": "2025-12-31",
+    "identifier": "NonControlledAffiliateDebtInvestmentsHoundLabsIILLCDiagnosticsTermLoanOneMember",
+    "company_name": "Hound Labs II LLC",
+    "investment_type": "Term Loan",
+    "fair_value": 6605000
+  },
+  {
+    "ticker": "HRZN",
+    "accession": "0001437749-26-006636",
+    "period": "2025-12-31",
+    "identifier": "NonControlledAffiliateDebtInvestmentsShengrowIncOtherSustainabilityRevolverOneMember",
+    "company_name": "Shengrow Inc",
+    "investment_type": "Revolver",
+    "fair_value": 5000000
+  },
+  {
+    "ticker": "HRZN",
+    "accession": "0001437749-26-006636",
+    "period": "2025-12-31",
+    "identifier": "NonControlledAffiliateDebtInvestmentsNextcarHoldingCompanyIncConsumerRelatedTechnologiesTermLoanOneMember",
+    "company_name": "Nextcar Holding Company Inc",
+    "investment_type": "Term Loan",
+    "fair_value": 1079000
+  },
+  {
+    "ticker": "HRZN",
+    "accession": "0001437749-26-035289",
+    "period": "2026-09-30",
+    "identifier": "NoncontrolledAffiliateDebtInvestmentsHoundLabsIILLCDiagnosticsTermLoanOneMember",
+    "company_name": "Hound Labs II LLC",
+    "investment_type": "Term Loan",
+    "fair_value": 0
+  },
+  {
+    "ticker": "TCPC",
+    "accession": "0001193125-26-448640",
+    "period": "2026-09-30",
+    "identifier": "Debt Investments IT Services Madison Logic Holdings, Inc. First Lien Term Loan Ref SOFR(Q) Floor 1.00% Spread 7.00% Total Coupon 10.76% Maturity 12/29/2028",
+    "company_name": "Madison Logic Holdings, Inc.",
+    "investment_type": "First Lien Term Loan",
+    "fair_value": 15249144,
+    "member_labels": [
+      "it service",
+      "madison logic holding inc"
+    ]
+  },
+  {
+    "ticker": "TCPC",
+    "accession": "0001193125-26-448640",
+    "period": "2026-09-30",
+    "identifier": "Debt Investments Diversified Financial Services 36th Street Capital Partners Holdings, LLC Senior Note Ref Fixed Floor 0.00% Spread 0.00% Total Coupon 12.00% Maturity 11/30/2030",
+    "company_name": "36th Street Capital Partners Holdings, LLC",
+    "investment_type": "Senior Note",
+    "fair_value": 48756438,
+    "member_labels": [
+      "diversified financial service"
+    ]
+  },
+  {
+    "ticker": "SCM",
+    "accession": "0001104659-26-124557",
+    "period": "2026-09-30",
+    "identifier": "Ad.Net Acquisition, LLC Term Loan (SBIC II)",
+    "company_name": "Ad.Net Acquisition, LLC",
+    "investment_type": "Term Loan",
+    "fair_value": 16397745,
+    "member_labels": [
+      "ad net acquisition llc"
+    ]
+  },
+  {
+    "ticker": "RWAY",
+    "accession": "0001193125-26-449773",
+    "period": "2026-09-30",
+    "identifier": "Non-Control/Non-Affiliate Investments Debt Investments Application Software Airship Group, Inc. Investment Type Senior Secured Interest Rate SOFR+3.75%, 9.08% floor, 3.00% PIK, 3.25% ETP Initial Acquisition Date 6/28/2024 Maturity Date 6/15/2028",
+    "company_name": "Airship Group, Inc.",
+    "investment_type": "Senior Secured",
+    "fair_value": 52668000,
+    "member_labels": [
+      "airship group inc"
+    ]
+  },
+  {
+    "ticker": "LIEN",
+    "accession": "0001193125-26-456876",
+    "period": "2026-09-30",
+    "identifier": "US Corporate Debt First Lien Senior Secured U.S. Debt Cannabis Stiiizy, Inc. Facility Type Term Loan All in Rate 14.80% Benchmark S Spread 10.88% PIK 0.00% Floor 3.50% Initial Acquisition Date 9/4/2026 Maturity 9/4/2030",
+    "company_name": "Stiiizy, Inc.",
+    "investment_type": "Term Loan",
+    "fair_value": 44000000,
+    "member_labels": [
+      "cannabi"
+    ]
+  },
+  {
+    "ticker": "PNNT",
+    "accession": "0001193125-26-342350",
+    "period": "2026-06-30",
+    "identifier": "Investments in Non-Controlled, Non-Affiliated Portfolio Companies US Government Securities of Net Assets Issuer Name U.S. Treasury Bill Acquisition 06/30/2026 Maturity 07/28/2026 Industry Short-Term U.S. Government Securities Current Coupon 3.61%",
+    "company_name": "U.S. Treasury Bill",
+    "investment_type": "US Government Securities",
+    "fair_value": 269266000
+  },
+  {
+    "ticker": "TPVG",
+    "accession": "0001580345-26-000038",
+    "period": "2026-09-30",
+    "identifier": "Outfittery GMBH | Growth Capital Loan",
+    "company_name": "Outfittery GMBH",
+    "investment_type": "Growth Capital Loan",
+    "fair_value": 25930000
+  },
+  {
+    "ticker": "TPVG",
+    "accession": "0001580345-26-000038",
+    "period": "2026-09-30",
+    "identifier": "Total Expert Inc. | Growth Capital Loan",
+    "company_name": "Total Expert Inc.",
+    "investment_type": "Growth Capital Loan",
+    "fair_value": 22192000
+  },
+  {
+    "ticker": "WHF",
+    "accession": "0001104659-26-124203",
+    "period": "2026-09-30",
+    "identifier": "WHF STRS Ohio Senior Loan Fund LLC Subordinated Note",
+    "company_name": "WHF STRS Ohio Senior Loan Fund LLC",
+    "investment_type": "Subordinated Note",
+    "fair_value": 92000000
+  },
+  {
+    "ticker": "WHF",
+    "accession": "0001104659-26-124203",
+    "period": "2026-09-30",
+    "identifier": "ABB/Con-cise Optical Group LLC First Lien Secured Term Loan",
+    "company_name": "ABB/Con-cise Optical Group LLC",
+    "investment_type": "First Lien Secured Term Loan",
+    "fair_value": 20409000
+  },
+  {
+    "ticker": "BCIC",
+    "accession": "0001193125-26-456879",
+    "period": "2026-09-30",
+    "identifier": "First Lien/Senior Secured Debt VBC Spine Opco LLC (DxTx Pain and Spine LLC) Health Care Providers & Services Interest Rate 9.89% Reference Rate and Spread SOFR + 6.00% Floor 2.00% Maturity 06/14/29",
+    "company_name": "VBC Spine Opco LLC (DxTx Pain and Spine LLC)",
+    "investment_type": "First Lien/Senior Secured Debt",
+    "fair_value": 9897000,
+    "member_labels": [
+      "health care provider service"
+    ]
+  },
+  {
+    "ticker": "GECC",
+    "accession": "0001193125-26-443697",
+    "period": "2026-09-30",
+    "identifier": "Great Elm Specialty Finance, LLC Industry Specialty Finance Security Subordinated Note Interest Rate 13.00% Initial Acquisition Date 09/01/2023 Maturity 06/30/2029",
+    "company_name": "Great Elm Specialty Finance, LLC",
+    "investment_type": "Subordinated Note",
+    "fair_value": 30875000
+  },
+  {
+    "ticker": "OFS",
+    "accession": "0001487918-26-000091",
+    "period": "2026-09-30",
+    "identifier": "Portfolio Company Investment Type AI Pfanstiehl Holdings, Inc CE (400 Class A shares) Industry Pharmaceutical Preparation Manufacturing IAD 1/1/2014",
+    "company_name": "Pfanstiehl Holdings, Inc",
+    "investment_type": "Common Equity",
+    "fair_value": 87710000
+  },
+  {
+    "ticker": "OFS",
+    "accession": "0001487918-26-000091",
+    "period": "2026-09-30",
+    "identifier": "Portfolio Company Investment Type NCNA Inv. Debt and Equity Inv. Planet Bingo, LLC (F/K/A 3rd Rock Gaming Holdings, LLC) FLD Industry Software Publishers IR 6.50% IAD 3/13/2018 Maturity 12/31/2027",
+    "company_name": "Planet Bingo, LLC (F/K/A 3rd Rock Gaming Holdings, LLC)",
+    "investment_type": "First Lien Debt",
+    "fair_value": 8574000
+  },
+  {
+    "ticker": "OFS",
+    "accession": "0001487918-26-000091",
+    "period": "2026-09-30",
+    "identifier": "Portfolio Company Investment Type AI Contract Datascan Holdings, Inc. Warrants (warrants to purchase 224 Series A preferred equity shares) Industry Office Machinery and Equipment Rental and Leasing IAD 8/21/2025 Maturity 8/20/2035",
+    "company_name": "Contract Datascan Holdings, Inc.",
+    "investment_type": "Warrants",
+    "fair_value": 202000
+  },
+  {
+    "ticker": "OFS",
+    "accession": "0001487918-26-000091",
+    "period": "2026-09-30",
+    "identifier": "Portfolio Company Investment Type NCNA Inv. Debt and Equity Inv. RideNow Group, Inc. (F/K/A. RumbleOn, Inc.) Warrants (warrants to purchase up to $73 in common stock) IAD 8/31/2021 Maturity 8/10/2030",
+    "company_name": "RideNow Group, Inc. (F/K/A. RumbleOn, Inc.)",
+    "investment_type": "Warrants",
+    "fair_value": 60000
+  },
+  {
+    "ticker": "RAND",
+    "accession": "0001193125-26-446291",
+    "period": "2026-09-30",
+    "identifier": "Feature Healthcare, LLC d/b/a 4 Seasons Home Care - $4,500,000 Term Note",
+    "company_name": "Feature Healthcare, LLC d/b/a 4 Seasons Home Care",
+    "investment_type": "Term Note",
+    "fair_value": 4700000
+  },
+  {
+    "ticker": "MAIN",
+    "accession": "0001396440-26-000159",
+    "period": "2026-09-30",
+    "identifier": "Gamber-Johnson Holdings, LLC | Member Units 1",
+    "company_name": "Gamber-Johnson Holdings, LLC",
+    "investment_type": "Member Units",
+    "fair_value": 121070000
+  },
+  {
+    "ticker": "HTGC",
+    "accession": "0001280784-26-000054",
+    "period": "2026-09-30",
+    "identifier": "Debt Investments, Drug Discovery & Development, Phathom Pharmaceuticals, Inc., Senior Secured, February 2029, Prime + 3.10%, Floor rate 9.85%, 2.00% Exit Fee",
+    "company_name": "Phathom Pharmaceuticals, Inc.",
+    "investment_type": "Senior Secured",
+    "fair_value": 133179000,
+    "member_labels": [
+      "phathom pharmaceutical inc"
+    ]
+  },
+  {
+    "ticker": "TRIN",
+    "accession": "0001193125-26-446245",
+    "period": "2026-09-30",
+    "identifier": "United States AI Infrastructure Boost Run Equipment Financing Investment Date September 29, 2026 Maturity Date August 1, 2029 Interest Rate Fixed interest rate 8.7%; EOT 0.0%",
+    "company_name": "Boost Run",
+    "investment_type": "Equipment Financing",
+    "fair_value": 67423000,
+    "member_labels": [
+      "ai infrastructure"
+    ]
+  },
+  {
+    "ticker": "TRIN",
+    "accession": "0001193125-26-446245",
+    "period": "2026-09-30",
+    "identifier": "United States Software as a Service (\"SaaS\") Axosoft, LLC (dba GitKraken) Secured Loan Investment Date September 3, 2026 Maturity Date September 3, 2031 Interest Rate Variable interest rate SOFR 3 Month Term + 5.8%; EOT 0.0%",
+    "company_name": "Axosoft, LLC (dba GitKraken)",
+    "investment_type": "Secured Loan",
+    "fair_value": 54706000,
+    "member_labels": [
+      "saa"
+    ]
+  },
+  {
+    "ticker": "CSWC",
+    "accession": "0000017313-26-000168",
+    "period": "2026-09-30",
+    "identifier": "CITYVET INC. | First Lien",
+    "company_name": "CITYVET INC.",
+    "investment_type": "First Lien",
+    "fair_value": 44505000
+  },
+  {
+    "ticker": "PFX",
+    "accession": "0001213900-26-085667",
+    "period": "2026-06-30",
+    "identifier": "Controlled Investments - NSG Captive, Inc. - Insurance - Preferred Equity",
+    "company_name": "NSG Captive, Inc.",
+    "investment_type": "Preferred Equity",
+    "fair_value": 58515918
+  },
+  {
+    "ticker": "PFX",
+    "accession": "0001213900-26-128651",
+    "period": "2026-09-30",
+    "identifier": "Controlled Investments - ECC Capital Corp.- Real Estate - Equity - Common Shares",
+    "company_name": "ECC Capital Corp.",
+    "investment_type": "Equity - Common Shares",
+    "fair_value": 7980000
+  },
+  {
+    "ticker": "ICMB",
+    "accession": "0001193125-26-456667",
+    "period": "2026-09-30",
+    "identifier": "Non-Controlled/Non-Affiliated Investments, Senior Secured First Lien Debt Investments, Professional Services, Klein Hersh, LLC Term Loan - Last Out, Interest Rate 3M S + 0.76%, Maturity Date 4/27/2028",
+    "company_name": "Klein Hersh, LLC",
+    "investment_type": "Term Loan - Last Out",
+    "fair_value": 11388045
+  },
+  {
+    "ticker": "OXSQ",
+    "accession": "0001213900-26-115688",
+    "period": "2026-06-30",
+    "identifier": "Senior Secured Notes - United States - Aerospace and Defense - Vantor, Inc.- first lien senior secured notes",
+    "company_name": "Vantor, Inc.",
+    "investment_type": "first lien senior secured notes",
+    "fair_value": 9999938
+  },
+  {
+    "ticker": "OXSQ",
+    "accession": "0001213900-26-115688",
+    "period": "2026-06-30",
+    "identifier": "Collateralized Loan Obligation - Equity Investments - United States - Structured Finance - Generate CLO 10, Ltd. - CLO subordinated notes",
+    "company_name": "Generate CLO 10, Ltd.",
+    "investment_type": "CLO subordinated notes",
+    "fair_value": 15600000
+  },
+  {
+    "ticker": "OXSQ",
+    "accession": "0001213900-26-024280",
+    "period": "2025-12-31",
+    "identifier": "Cash Equivalents - First American Government Obligations Fund",
+    "company_name": "First American Government Obligations Fund",
+    "investment_type": "Cash Equivalents",
+    "fair_value": 51236068
+  },
+  {
+    "ticker": "OXSQ",
+    "accession": "0001213900-26-024280",
+    "period": "2025-12-31",
+    "identifier": "Senior Secured Notes - Software - Dodge Construction Network LLC (f/k/a Dodge Data & Analytics, LLC) -second lien senior secured notes",
+    "company_name": "Dodge Construction Network LLC (f/k/a Dodge Data & Analytics, LLC)",
+    "investment_type": "second lien senior secured notes",
+    "fair_value": 6806049
+  },
+  {
+    "ticker": "OXSQ",
+    "accession": "0001213900-26-024280",
+    "period": "2025-12-31",
+    "identifier": "Preferred Stock - IT Consulting UniTek Global Services, Inc. - Series B Super Senior Preferred Stock",
+    "company_name": "UniTek Global Services, Inc.",
+    "investment_type": "Series B Super Senior Preferred Stock",
+    "fair_value": 5006790
+  },
+  {
+    "ticker": "OXSQ",
+    "accession": "0001213900-26-024280",
+    "period": "2025-12-31",
+    "identifier": "Common Stock - Simple Agreements for Future Equity (\"SAFE\") - Artificial Intelligence - Infinity Constellation Inc.",
+    "company_name": "Infinity Constellation Inc.",
+    "investment_type": "SAFE Investment",
+    "fair_value": 4000000
+  },
+  {
+    "ticker": "OXSQ",
+    "accession": "0001213900-26-024280",
+    "period": "2025-12-31",
+    "identifier": "Common Stock - Telecommunication Services - ConvergeOne Holdings, Inc",
+    "company_name": "ConvergeOne Holdings, Inc",
+    "investment_type": "Common Stock",
+    "fair_value": 359156
+  }
+]
