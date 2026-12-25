@@ -113,7 +113,6 @@ ALL_FORM_TYPES = COMPANY_FORMS | FUND_FORMS | INDIVIDUAL_FORMS
 
 # Filer type classification form sets (used by Company.filer_type fallback)
 # Priority order: Foreign signals first, then Domestic signals
-# See docs-internal/research/sec-filings/data-structures/filer-type-gap-analysis.md
 
 FILER_TYPE_FOREIGN_FORMS = frozenset({
     # ADR deposit registrations (100% confidence foreign)
