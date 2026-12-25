@@ -1025,6 +1025,24 @@ def _preceding_text(table_node, limit=3000):
     return collected
 
 
+def _following_text(table_node, limit=3000, max_siblings=4):
+    """Text of the few nodes right after a table in its container, nearest first (footers and notes)."""
+    parent = getattr(table_node, 'parent', None)
+    siblings = list(getattr(parent, 'children', None) or []) if parent is not None else []
+    position = next((i for i, sibling in enumerate(siblings) if sibling is table_node), None)
+    if position is None:
+        return []
+    collected, total = [], 0
+    for sibling in siblings[position + 1:position + 1 + max_siblings]:
+        text = _node_text(sibling)
+        if text:
+            collected.append(text)
+            total += len(text)
+            if total >= limit:
+                break
+    return collected
+
+
 def _declared_share_scale(table_node, context):
     """Scale of a share unit the table states ('shares in thousands'), else None.
 
@@ -2670,6 +2688,13 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     # ("($ in thousands, shares in millions, ...)" above a supplemental table, Expedia GH #2226).
     # Only a unit declaration counts here, nearest first, not loose prose.
     for text in _preceding_text(table_node):
+        declaration = _declared_table_units([text])
+        if declaration and declaration[2] is not None:
+            return declaration[2]
+
+    # 8. A unit line in a footer or note just after the table ("($ in thousands ...)" below
+    # the rows). Read last, so it only decides tables that no other source scaled.
+    for text in _following_text(table_node):
         declaration = _declared_table_units([text])
         if declaration and declaration[2] is not None:
             return declaration[2]
