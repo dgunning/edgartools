@@ -628,3 +628,20 @@ def test_install_skill_fallback_to_copy():
         # But content should still be there
         content = skill_md.read_text()
         assert "---" in content, "SKILL.md should have YAML frontmatter"
+
+
+@pytest.mark.fast
+def test_shipped_skills_do_not_point_at_unshipped_docs():
+    """Skill files are installed with the package and read by users' agents, so an instruction
+    to follow a file under docs-internal/ (gitignored, never shipped) cannot be followed."""
+    import edgar.ai.skills as skills
+
+    root = Path(skills.__file__).parent
+    offenders = [
+        f"{path.relative_to(root)}:{number}"
+        for path in sorted(root.rglob("*"))
+        if path.suffix in {".yaml", ".yml", ".md"}
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if "docs-internal" in line
+    ]
+    assert offenders == []
