@@ -67,7 +67,8 @@ def test_deleting_or_skipping_tests_is_reported():
 @pytest.mark.fast
 def test_regression_test_is_matched_to_the_issue_number():
     fix = Change("edgar/a.py", "M")
-    found = levels(pre_pr.check_tests([fix, Change("tests/issues/regression/test_issue_2236.py", "A")], 2236))
+    cited = ['"""Tyson 10-K 0000100493-20-000132."""']
+    found = levels(pre_pr.check_tests([fix, Change("tests/issues/regression/test_issue_2236.py", "A", added=cited)], 2236))
     assert found == {"regression test for #2236": pre_pr.OK}
     # test_issue_22360.py is a different issue
     missing = levels(pre_pr.check_tests([fix, Change("tests/issues/regression/test_issue_22360.py", "A")], 2236))
@@ -158,3 +159,27 @@ def test_tests_do_not_run_when_a_changed_cassette_is_unsafe_or_unchecked():
     assert "could not be checked" in pre_pr.tests_blocked_by(unchecked)
     assert pre_pr.tests_blocked_by([Result(pre_pr.OK, pre_pr.CASSETTE_RULE)]) is None
     assert pre_pr.tests_blocked_by([Result(pre_pr.FAIL, "CHANGELOG.md is not edited in a PR")]) is None
+
+
+@pytest.mark.fast
+def test_a_new_regression_test_with_no_accession_number_is_flagged():
+    fix = Change("edgar/a.py", "M")
+    bare = Change("tests/issues/regression/test_issue_2236.py", "A", added=["def test_it():", "    assert total == 34741000000"])
+    cited = Change("tests/issues/regression/test_issue_2236.py", "A", added=['"""Tyson 10-K 0000100493-20-000132."""', "    assert total == 34741000000"])
+    assert levels(pre_pr.check_tests([fix, bare], 2236))["a new regression test names no filing"] == pre_pr.WARN
+    assert "a new regression test names no filing" not in levels(pre_pr.check_tests([fix, cited], 2236))
+    # an existing regression test that is only modified is not asked to cite again
+    modified = Change("tests/issues/regression/test_issue_2236.py", "M", added=["    assert x == 1"])
+    assert "a new regression test names no filing" not in levels(pre_pr.check_tests([fix, modified], 2236))
+
+
+@pytest.mark.fast
+def test_verify_fix_refuses_an_unsafe_cassette(tmp_path):
+    bad = tmp_path / "planted.yaml"
+    bad.write_text("interactions:\n- request: !!python/object/apply:os.getpid []\n")
+    plain = tmp_path / "plain.yaml"
+    plain.write_text("interactions: []\nversion: 1\n")
+    assert "failed the safety check" in verify_fix.cassette_problem([str(bad)])
+    assert verify_fix.cassette_problem([str(plain)]) is None
+    assert verify_fix.cassette_problem(["tests/meta/test_pre_pr_checks.py"]) is None
+    assert verify_fix.cassette_problem(["tests/does_not_exist.yaml"]) is None

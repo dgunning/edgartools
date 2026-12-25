@@ -25,6 +25,10 @@ machine. It is for your own work. To look at someone else's branch, read the
 diff and run ``hatch run check-cassettes`` first; a cassette is loaded with an
 unsafe YAML loader and can run code when a test touches it.
 
+As a backstop, the branch's changed cassettes are put through the cassette
+safety check first, and nothing is run if one fails. That check lives in the
+branch too, so it protects you from a mistake and not from a hostile branch.
+
 Exit code 0 means every selected test passes on the branch and at least one
 fails on the base.
 """
@@ -58,6 +62,23 @@ def changed_under_tests(merge_base: str) -> tuple[list[str], list[str]]:
         (deleted if status == "D" else present).append(path)
     present += git("ls-files", "--others", "--exclude-standard", "--", "tests").splitlines()
     return sorted(set(present)), deleted
+
+
+def cassette_problem(paths: list[str]) -> str | None:
+    """Why the branch's changed cassettes must not be loaded, or None. vcrpy reads a cassette with an unsafe YAML loader,
+    so one carrying an executable tag runs it when a test touches the file. This must be settled before pytest starts."""
+    cassettes = [p for p in paths if p.endswith((".yaml", ".yml")) and (ROOT / p).is_file()]
+    if not cassettes:
+        return None
+    try:
+        import yaml  # noqa: F401  (check_cassettes.py needs it)
+    except ImportError:
+        return (f"{len(cassettes)} changed YAML file(s) under tests/ could not be checked because PyYAML is not installed. "
+                "Run this through `hatch run verify-fix`.")
+    done = subprocess.run([sys.executable, "scripts/check_cassettes.py", "--", *cassettes], cwd=ROOT, capture_output=True, text=True)
+    if done.returncode:
+        return "a changed cassette failed the safety check:\n" + "\n".join((done.stdout + done.stderr).strip().splitlines()[:6])
+    return None
 
 
 def is_test_file(path: str) -> bool:
@@ -122,6 +143,10 @@ def main(argv: list[str] | None = None) -> int:
     targets = args.tests or [p for p in overlay if is_test_file(p)]
     if not targets:
         print("This branch adds or changes no test file under tests/. Name the tests to run.", file=sys.stderr)
+        return 2
+    problem = cassette_problem(overlay)
+    if problem:
+        print(f"Not running anything: {problem}", file=sys.stderr)
         return 2
     extra = ["-k", args.keyword] if args.keyword else []
     print("This runs the branch's tests and code on this machine. Use it on your own branch, not one you have not read.\n")

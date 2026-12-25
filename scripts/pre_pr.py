@@ -51,6 +51,7 @@ CASSETTE_RULE = "cassettes contain only plain data"
 SENSITIVE = re.compile(r"(^|/)\.claude/|(^|/)(CLAUDE|AGENTS|GEMINI)\.md$|^\.github/|^edgar/ai/skills/|^\.cursor|^\.vscode/|^\.mcp\.json$")
 SKIP_ADDED = re.compile(r"pytest\.skip\(|pytest\.mark\.skip|pytest\.mark\.xfail|pytest\.importorskip\(|unittest\.skip")
 ASSERT = re.compile(r"^\s*assert\b")
+ACCESSION = re.compile(r"(?<!\d)\d{10}-?\d{2}-?\d{6}(?!\d)")
 STRING = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 # A bead ID, or a Jira/Linear-style key. The lookahead drops standards that share the shape (ISO-8601, SHA-256).
 TRACKER_ID = re.compile(r"\b(?:edgartools-[a-z0-9]{4,5}(?:\.\d+)?|(?!(?:ISO|SHA|UTF|RFC|PEP|CVE|COVID|AES|RSA|MD|GH|HTTP|TLS|IAS|IFRS|ASC|ASU|SFAS|FAS)-)[A-Z]{2,6}-\d{2,6})\b")
@@ -177,6 +178,11 @@ def check_tests(changes: list[Change], issue: int | None) -> list[Result]:
         out.append(Result(WARN, "library code changed with no test changed", "a bug fix needs a regression test"))
     elif new_regression:
         out.append(Result(OK, "regression test added", ", ".join(new_regression)))
+    uncited = [c.path for c in changes if c.path in new_regression and not any(ACCESSION.search(line) for line in c.added)]
+    if uncited:
+        out.append(Result(WARN, "a new regression test names no filing",
+                          ", ".join(uncited) + "; if the bug shows in filing data, assert a value from a real filing and "
+                          "put its accession number in the test (`hatch run ground-truth` looks one up)"))
     return out
 
 

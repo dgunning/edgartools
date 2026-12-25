@@ -9,7 +9,7 @@ Fixes #
 <!-- Check what applies and delete what does not. -->
 
 - [ ] **Ground truth**: at least one assertion checks a specific value against a real SEC filing I verified by hand. Filing and accession:
-- [ ] **Regression test** for a bug is in `tests/issues/regression/`, and its docstring links the issue or bead
+- [ ] **Regression test** for a bug is in `tests/issues/regression/`, its docstring links the GitHub issue, and it fails on `main` (`hatch run verify-fix`)
 - [ ] **Cassettes** were recorded from live SEC and not edited afterwards (see CONTRIBUTING.md). Recorded on:
 - [ ] **Silence check**: bad or missing input produces a useful error, not `None`
 - [ ] **Docs**: any documented example this touches still runs
