@@ -339,7 +339,7 @@ class TableProcessor:
                 if (not is_header_row and not headers_found
                         and not any(c.text().strip() for row in table.rows for c in row.cells)
                         and self._is_title_over_headers(tr, ordered_rows, row_index)):
-                    if self._title_reaches_last_column(tr, ordered_rows):
+                    if self._title_is_caption(tr, ordered_rows, row_index):
                         title_cell = next(c for c in self._own_cells(tr) if _text_content(c).strip())
                         title = ' '.join(self._extract_text(title_cell).split())
                         table.caption = f"{table.caption}\n{title}" if table.caption else title
@@ -828,17 +828,23 @@ class TableProcessor:
             return False
         return any(self._is_figure_row(row) for row in rows[index + 1:])
 
-    def _title_reaches_last_column(self, tr: HtmlElement, rows: list) -> bool:
-        """True when a spanning title runs to the table's right edge (#1485, #2195).
+    def _title_is_caption(self, tr: HtmlElement, rows: list, index: int) -> bool:
+        """True when a spanning title is the table's caption rather than a column header (#1485, #2195).
 
-        Amazon's "Common Stock" covers three columns with three more after it, so it
-        heads those columns rather than the table (#2195). Goldman's "As of" covers
+        It is a caption when it starts at the label column, or when it spans every
+        labelled column below it. Amazon's "Common Stock" covers three of the
+        columns below it and heads those three (#2195). Goldman's "As of" covers
         the value columns to the right edge and stays a caption.
         """
         cells = self._own_cells(tr)
         title = next(c for c in cells if _text_content(c).strip())
         start = sum(self._cell_span(c) for c in cells[:cells.index(title)])
-        return start + self._cell_span(title) >= max(self._grid_width(row) for row in rows)
+        if start == 0:
+            return True
+        below = [row for row in rows[index + 1:] if _text_content(row).strip()]
+        if not below:
+            return False
+        return start + self._cell_span(title) >= max(self._grid_width(row) for row in below)
 
     def _is_header_row(self, tr: HtmlElement) -> bool:
         """Detect if row is likely a header row in SEC filings."""

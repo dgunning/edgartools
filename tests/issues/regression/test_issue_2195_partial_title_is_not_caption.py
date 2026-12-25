@@ -49,3 +49,40 @@ def test_partial_header_is_not_printed_as_a_table_title(table):
     assert "Table: Common Stock" not in text
     assert "Common Stock" in text
     assert text.index("Common Stock") < text.index("Shares") < text.index("Net income")
+
+
+
+def _parse(rows_html):
+    html = "<html><body><table>" + rows_html + "</table></body></html>"
+    document = HTMLParser(ParserConfig(enable_parallel=False, max_workers=1)).parse(html.encode())
+    return document.tables[0]
+
+
+def _header_texts(table):
+    return [cell.content for row in table.headers for cell in row]
+
+
+LABELS = ("Shares", "Amount", "Treasury Stock", "Additional Paid-In Capital", "Retained Earnings", "Total")
+
+
+def _figure_rows():
+    return (
+        _row("Balance as of January 1, 2023", "10,242", "108", "(7,837)", "75,066", "83,193", "146,043")
+        + _row("Net income", "—", "—", "—", "—", "30,425", "30,425")
+    )
+
+
+def test_title_at_label_column_stays_caption():
+    table = _parse(f"<tr><td colspan='39'>Loans</td></tr>" + _row("", *LABELS) + _figure_rows())
+    assert table.caption == "Loans"
+
+
+def test_title_over_every_labelled_column_stays_caption():
+    table = _parse(f"<tr>{GAP}<td colspan='36'>Equity</td></tr>" + _row("", *LABELS) + _figure_rows())
+    assert table.caption == "Equity"
+
+
+def test_title_over_some_columns_heads_them_and_is_not_caption():
+    table = _parse(f"<tr>{GAP}<td colspan='12'>Common Stock</td>{GAP * 8}</tr>" + _row("", *LABELS) + _figure_rows())
+    assert table.caption is None
+    assert "Common Stock" in _header_texts(table)
