@@ -985,11 +985,24 @@ def _declared_table_units(context):
 _SHARE_UNIT = re.compile(r'\bshares\s+in\s+(billions|millions|thousands)\b', re.I)
 
 
+# A unit phrase: 'in millions', '(thousands)'. A bare word in prose ('US$1 billion', '$10.7 million')
+# is not one, so it must not set a table's scale.
+_UNIT_PHRASE = re.compile(r'\bin\s+(billions|millions|thousands)\b|\((billions|millions|thousands)\)', re.I)
+
+
 def _amount_scale(text):
-    """Scale a declaration gives amounts. A share unit ('shares in millions') does not scale dollars,
-    so '$ in thousands, shares in millions' is thousands; a text that names only a share unit keeps it."""
-    amounts = Scale.detect(_SHARE_UNIT.sub(' ', text))
-    return amounts if amounts != Scale.UNITS else Scale.detect(text)
+    """Scale a declaration gives amounts, from a unit phrase only.
+
+    A share unit ('shares in millions') does not scale dollars, so '$ in thousands, shares in
+    millions' is thousands; a text that names only a share unit keeps it. Prose such as
+    'US$1 billion' or 'a $10.7 million charge' sets no scale (GH #2226 follow-up: it had set
+    BILLIONS and MILLIONS on a buyback notice and a note table).
+    """
+    for candidate in (_SHARE_UNIT.sub(' ', text), text):
+        match = _UNIT_PHRASE.search(candidate)
+        if match:
+            return Scale.detect(f'in {(match[1] or match[2]).lower()}')
+    return Scale.UNITS
 
 
 def _node_text(node, depth=0):
