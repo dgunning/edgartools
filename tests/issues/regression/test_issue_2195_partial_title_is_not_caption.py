@@ -42,6 +42,7 @@ def table():
 
 def test_partial_header_is_not_the_caption(table):
     assert table.caption is None
+    assert "Common Stock" in [cell.content for row in table.headers for cell in row]
 
 
 def test_partial_header_is_not_printed_as_a_table_title(table):
@@ -86,3 +87,9 @@ def test_title_over_some_columns_heads_them_and_is_not_caption():
     table = _parse(f"<tr>{GAP}<td colspan='12'>Common Stock</td>{GAP * 8}</tr>" + _row("", *LABELS) + _figure_rows())
     assert table.caption is None
     assert "Common Stock" in _header_texts(table)
+
+
+def test_group_header_over_right_hand_columns_heads_them():
+    table = _parse(f"<tr>{GAP * 3}<td colspan='18'>Retained</td>{GAP * 3}</tr>" + _row("", *LABELS) + _figure_rows())
+    assert table.caption is None
+    assert "Retained" in _header_texts(table)
