@@ -43,6 +43,7 @@ hatch run check-regression-provenance     # CI runs this before tests
 ## Definition of done
 
 - At least one assertion checks a specific value from a real SEC filing that you looked up yourself. Name the filing and accession number in the PR. `assert x is not None` does not count.
+  `hatch run ground-truth <accession> <value>` (`/ground-truth` in Claude Code) finds a value in the filing itself, from SEC and without using this library.
 - A bug fix has a regression test in `tests/issues/regression/test_issue_NNN.py`, and its docstring names its origin (`GitHub Issue: https://github.com/dgunning/edgartools/issues/NNN`).
 - Bad or missing input raises a useful error. It does not return `None`.
 - Any documented example your change touches still runs.
