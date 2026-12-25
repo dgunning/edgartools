@@ -19,6 +19,12 @@ pushed.
 
 A network test with no cassette goes to live SEC twice, once per run.
 
+**Run this only on a branch you trust.** It exists to execute the branch's
+tests, and with them the branch's library code, fixtures and cassettes, on your
+machine. It is for your own work. To look at someone else's branch, read the
+diff and run ``hatch run check-cassettes`` first; a cassette is loaded with an
+unsafe YAML loader and can run code when a test touches it.
+
 Exit code 0 means every selected test passes on the branch and at least one
 fails on the base.
 """
@@ -118,6 +124,7 @@ def main(argv: list[str] | None = None) -> int:
         print("This branch adds or changes no test file under tests/. Name the tests to run.", file=sys.stderr)
         return 2
     extra = ["-k", args.keyword] if args.keyword else []
+    print("This runs the branch's tests and code on this machine. Use it on your own branch, not one you have not read.\n")
     library = git("diff", "--name-only", merge_base, "--", "edgar").split()
     if not library:
         print("Note: nothing under edgar/ differs from the base, so the two runs use the same library code.\n")

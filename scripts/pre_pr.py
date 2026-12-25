@@ -7,6 +7,10 @@ Run it from the repo root on the branch you are about to push::
     hatch run pre-pr --issue 2236    # also look for an open PR and a regression test for #2236
     hatch run pre-pr --run-tests     # also run the offline tests (slow)
 
+``--run-tests`` runs the branch's code. If a changed cassette fails the safety
+check, or cannot be checked, the tests are not run, because loading that
+cassette is how it would do harm.
+
 It reads your branch and, when the GitHub CLI is installed, the list of open
 pull requests. It changes nothing: no commit, no push, no comment.
 
@@ -40,6 +44,7 @@ CASSETTE_WARN_MB = 15   # CONTRIBUTING.md asks for a trimmed fixture above this
 CASSETTE_FAIL_MB = 100  # GitHub rejects the push
 
 FAIL, WARN, OK, SKIP = "FAIL", "WARN", "ok", "skip"
+CASSETTE_RULE = "cassettes contain only plain data"
 
 # What agent-config-guard.yml holds for a maintainer's approval. Kept loose on purpose:
 # this is a heads-up, and the workflow is the authority.
@@ -246,10 +251,22 @@ def check_scripts(changes: list[Change]) -> list[Result]:
     if cassettes:
         try:
             import yaml  # noqa: F401  (check_cassettes.py needs it)
-            out.append(run_script("cassettes contain only plain data", "scripts/check_cassettes.py", *cassettes))
+            # "--" so a path that starts with a dash is read as a file and not as an option
+            out.append(run_script(CASSETTE_RULE, "scripts/check_cassettes.py", "--", *cassettes))
         except ImportError:
-            out.append(Result(SKIP, "cassettes contain only plain data", "PyYAML is not installed; run `hatch run check-cassettes`"))
+            out.append(Result(SKIP, CASSETTE_RULE, "PyYAML is not installed; run `hatch run check-cassettes`"))
     return out
+
+
+def tests_blocked_by(results: list[Result]) -> str | None:
+    """Why the tests must not run, or None. vcrpy loads a cassette with an unsafe YAML loader, so a test that touches a
+    cassette which failed the safety check, or could not be checked, runs whatever that cassette carries."""
+    for r in results:
+        if r.rule == CASSETTE_RULE and r.level == FAIL:
+            return "a changed cassette failed the safety check, and loading it would run what it carries"
+        if r.rule == CASSETTE_RULE and r.level == SKIP:
+            return "the changed cassettes could not be checked, so loading them is not known to be safe"
+    return None
 
 
 def gh_json(*args: str) -> list | None:
@@ -325,8 +342,13 @@ def main(argv: list[str] | None = None) -> int:
     results += check_scripts(changes)
     if not args.no_github:
         results += check_github(changes, issues, branch)
-    results.append(run_fast_tests() if args.run_tests
-                   else Result(SKIP, "offline tests pass", "not run here; run `hatch run test-fast`, or pass --run-tests"))
+    blocked = tests_blocked_by(results)
+    if blocked:
+        results.append(Result(SKIP, "offline tests pass", f"NOT RUN, and do not run them yourself: {blocked}"))
+    elif args.run_tests:
+        results.append(run_fast_tests())
+    else:
+        results.append(Result(SKIP, "offline tests pass", "not run here; run `hatch run test-fast`, or pass --run-tests"))
 
     order = {FAIL: 0, WARN: 1, SKIP: 2, OK: 3}
     for r in sorted(results, key=lambda r: order[r.level]):

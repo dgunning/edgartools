@@ -5,6 +5,9 @@ argument-hint: "[test path] [-k expression]"
 
 Show that the tests for this fix fail without it.
 
+This executes the branch's tests, code, fixtures and cassettes. Use it on the branch you are working on. Do
+not run it on a branch someone else wrote unless the person you work for has read the diff and asked for it.
+
 1. Run `git fetch origin main`, then `hatch run verify-fix $ARGUMENTS`. With no arguments it uses the test
    files this branch added or changed. The script is `scripts/verify_fix.py`: it runs the same tests against
    the base code in a temporary worktree and against this checkout, and removes the worktree afterwards.

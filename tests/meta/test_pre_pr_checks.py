@@ -147,3 +147,14 @@ def test_verify_fix_reads_outcomes_from_junit(tmp_path):
 def test_a_skip_named_inside_a_string_is_not_a_skip():
     quoted = Change("tests/test_x.py", "M", added=["    message = 'call pytest.skip() here'", '    data = ["@pytest.mark.xfail"]'])
     assert pre_pr.check_tests([quoted], None) == []
+
+
+@pytest.mark.fast
+def test_tests_do_not_run_when_a_changed_cassette_is_unsafe_or_unchecked():
+    Result = pre_pr.Result
+    unsafe = [Result(pre_pr.OK, "changelog fragment present"), Result(pre_pr.FAIL, pre_pr.CASSETTE_RULE, "disallowed YAML tag")]
+    assert "failed the safety check" in pre_pr.tests_blocked_by(unsafe)
+    unchecked = [Result(pre_pr.SKIP, pre_pr.CASSETTE_RULE, "PyYAML is not installed")]
+    assert "could not be checked" in pre_pr.tests_blocked_by(unchecked)
+    assert pre_pr.tests_blocked_by([Result(pre_pr.OK, pre_pr.CASSETTE_RULE)]) is None
+    assert pre_pr.tests_blocked_by([Result(pre_pr.FAIL, "CHANGELOG.md is not edited in a PR")]) is None
