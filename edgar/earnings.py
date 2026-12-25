@@ -2666,6 +2666,14 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
         elif 'in billions' in lower or '(billions)' in lower:
             return Scale.BILLIONS
 
+    # 7. A unit line in a page header or title block further up, outside the sibling window
+    # ("($ in thousands, shares in millions, ...)" above a supplemental table, Expedia GH #2226).
+    # Only a unit declaration counts here, nearest first, not loose prose.
+    for text in _preceding_text(table_node):
+        declaration = _declared_table_units([text])
+        if declaration and declaration[2] is not None:
+            return declaration[2]
+
     return _plausible_inherited_scale(df, default_scale, declared_scales, row_types)
 
 
