@@ -44,6 +44,7 @@ def test_unit_declared_about_2000_characters_above_the_table_sets_the_scale():
     # Four nodes above the table: the unit line sits outside the 3-sibling window, about 2,100
     # characters back, inside the 3,000-character reading limit (foreign-issuer footnote case).
     import pandas as pd
+
     from edgar.earnings import _detect_table_scale
     table = _table_after(['(in millions)', 'Notes to the statements. ' * 40,
                           'Notes to the statements. ' * 40, 'Notes to the statements.'])
@@ -54,6 +55,7 @@ def test_unit_declared_about_2000_characters_above_the_table_sets_the_scale():
 def test_unit_declared_beyond_the_reading_limit_is_not_used():
     # Same shape, but the unit line is about 4,500 characters back: past the reading limit.
     import pandas as pd
+
     from edgar.earnings import _detect_table_scale
     table = _table_after(['(in millions)', 'Notes to the statements. ' * 60,
                           'Notes to the statements. ' * 60, 'Notes to the statements.'])
