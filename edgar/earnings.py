@@ -983,6 +983,7 @@ def _declared_table_units(context):
 
 
 _SHARE_UNIT = re.compile(r'\bshares\s+in\s+(billions|millions|thousands)\b', re.I)
+_DOLLAR_UNIT = re.compile(r'\$|\bdollars?\b', re.I)
 _UNIT_WITHOUT_SHARES = re.compile(r'\bin\s+(billions|millions|thousands)\b', re.I)
 _AMOUNT_WORD = re.compile(r'\$|\bdollars?\b|\bamounts?\b', re.I)
 
@@ -1044,8 +1045,16 @@ def _declared_share_scale(table_node, context):
     texts = [getattr(table_node, 'caption', None) or '']
     for row in getattr(table_node, 'headers', None) or []:
         texts.extend(getattr(cell, 'content', '') for cell in row)
-    for row in (getattr(table_node, 'rows', None) or [])[:3]:
+    rows = getattr(table_node, 'rows', None) or []
+    for row in rows[:3]:
         texts.extend(getattr(cell, 'content', '') for cell in getattr(row, 'cells', []))
+    # Later body rows count only when they state dollars too ("Dollars and shares in thousands"):
+    # a share-only line lower down belongs to whatever it sits under, not to this statement.
+    for row in rows[3:]:
+        for cell in getattr(row, 'cells', []):
+            text = getattr(cell, 'content', '') or ''
+            if isinstance(text, str) and _DOLLAR_UNIT.search(text):
+                texts.append(text)
     for text in [*texts, *reversed(context), *_preceding_text(table_node)]:
         match = _SHARE_UNIT.search(text) if isinstance(text, str) else None
         if match:
