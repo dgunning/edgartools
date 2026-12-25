@@ -972,7 +972,7 @@ def _declared_table_units(context):
         for match in _UNIT_DECLARATION.finditer(text):
             declaration, lead = match[0], match['lead']
             if lead and not (re.fullmatch(r'amounts?|dollars?', lead, re.I)
-                             or _names_currency(lead) or _OTHER_CURRENCY.search(lead)):
+                             or lead == '$' or _names_currency(lead) or _OTHER_CURRENCY.search(lead)):
                 continue  # '(Shares in thousands)', '(Decrease in ...)' declare no amount unit.
             scale = _amount_scale(declaration)
             scale = scale if scale != Scale.UNITS else None
@@ -2622,50 +2622,34 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     if table_node.headers:
         for header_row in table_node.headers:
             for cell in header_row:
-                content = cell.content.lower()
-                if 'million' in content:
-                    return Scale.MILLIONS
-                elif 'thousand' in content:
-                    return Scale.THOUSANDS
-                elif 'billion' in content:
-                    return Scale.BILLIONS
+                scale = _amount_scale(cell.content)
+                if scale != Scale.UNITS:
+                    return scale
 
     # 3. Check the title rows: a statement often prints its company name, title,
     # "(Unaudited)" and period rows before "(in millions)" (Mueller Water: row 6;
     # GH #1779). Scanning only the first 3 rows missed it.
     for row in _title_rows(table_node):
         for cell in row.cells:
-            content = cell.content.lower()
-            if 'in millions' in content or '(millions)' in content:
-                return Scale.MILLIONS
-            elif 'in thousands' in content or '(thousands)' in content:
-                return Scale.THOUSANDS
-            elif 'in billions' in content or '(billions)' in content:
-                return Scale.BILLIONS
+            scale = _amount_scale(cell.content)
+            if scale != Scale.UNITS:
+                return scale
 
     # 4. Check footer rows
     if table_node.footer:
         for row in table_node.footer:
             for cell in row.cells:
-                content = cell.content.lower()
-                if 'million' in content:
-                    return Scale.MILLIONS
-                elif 'thousand' in content:
-                    return Scale.THOUSANDS
-                elif 'billion' in content:
-                    return Scale.BILLIONS
+                scale = _amount_scale(cell.content)
+                if scale != Scale.UNITS:
+                    return scale
 
     # 5. Check DataFrame index labels (e.g. "(In millions, except per share data)"), with the
     # labels of repeated header rows that were left out of the index (GH #2177)
     if hasattr(df, 'index'):
         for label in df.attrs.get('_scale_labels', df.index)[:5]:
-            label_lower = str(label).lower()
-            if 'in millions' in label_lower or '(millions)' in label_lower:
-                return Scale.MILLIONS
-            elif 'in thousands' in label_lower or '(thousands)' in label_lower:
-                return Scale.THOUSANDS
-            elif 'in billions' in label_lower or '(billions)' in label_lower:
-                return Scale.BILLIONS
+            scale = _amount_scale(str(label))
+            if scale != Scale.UNITS:
+                return scale
 
     # 6. Check preceding sibling nodes (scale text often in a paragraph before the table).
     # Share wrapper traversal with currency detection (GH #1779, GH #1824).
