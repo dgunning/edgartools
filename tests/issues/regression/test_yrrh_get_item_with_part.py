@@ -145,7 +145,10 @@ def _parser_only(cls):
         # Contents" backlink it ended on (edgartools-llmp.12.1): 19 chars, that line.
         # 170,725 for GH #1485: three tables print their title row as a caption and
         # detect the header below it, with its rule line; the 6,935 words are unchanged.
-        ("xom", "Part I", "Item 1", 170725),
+        # 171,413 for GH #2195: the title over only some columns ("ExxonMobil Share of
+        # Equity" in the equity table) is a header row, so the columns line up under
+        # it. 6,941 words, the same ones, only the column padding differs.
+        ("xom", "Part I", "Item 1", 171413),
         ("pg", "Part II", "Item 1", 975),
         # And the two that closed earlier with the 10-Q Part II boundary fix
         # (dt1f.1 Defect D), kept here so the whole method is covered by one
