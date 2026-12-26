@@ -56,3 +56,16 @@ def test_cash_value_stays_on_its_row_with_its_dates(table):
     assert text.index("October 4, 2026") < text.index("December 31, 2025")
     line = next(line for line in text.splitlines() if "Cash and equivalents" in line)
     assert line.index("4,388") < line.index("2,333")
+
+
+@pytest.mark.parametrize("header", [
+    "(Unaudited) - October 4, 2026",
+    "As of - October 4, 2026",
+])
+def test_a_banner_joined_over_a_date_keeps_the_period(header):
+    """The banner rows over a date are joined into the column label; the period is the date.
+
+    General Dynamics' balance sheet lost 27 facts' periods and ARCC's 8 until the banner
+    was read off the label."""
+    from edgar.earnings import _parse_period_header
+    assert str(_parse_period_header(header)["period_end"]) == "2026-10-04"

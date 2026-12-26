@@ -521,6 +521,9 @@ def _parse_period_header(header: str) -> Dict[str, object]:
     # A header built from stacked rows joins them with " - ": "September 30, - 2025"
     # (the day must start a word, or "Q4 - 2024" would read as "Q4, 2024")
     header = re.sub(r'\b(\d{1,2}),?\s*-\s*((?:19|20)\d{2})\b', r'\1, \2', header)
+    # A banner over the date row ("(Unaudited)", "As of") is joined the same way and says
+    # nothing about the period: "(Unaudited) - October 4, 2026" is October 4, 2026 (GH #2195)
+    header = re.sub(r'^(?:\(\s*unaudited\s*\)|unaudited|as of)\s*-\s*', '', header, flags=re.IGNORECASE)
 
     # Try duration pattern first
     m = _DURATION_HEADER.search(header)
