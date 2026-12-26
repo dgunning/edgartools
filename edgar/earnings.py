@@ -983,6 +983,16 @@ def _declared_table_units(context):
 
 
 _SHARE_UNIT = re.compile(r'\bshares\s+in\s+(billions|millions|thousands)\b', re.I)
+_UNIT_WITHOUT_SHARES = re.compile(r'\bin\s+(billions|millions|thousands)\b', re.I)
+_AMOUNT_WORD = re.compile(r'\$|\bdollars?\b|\bamounts?\b', re.I)
+
+
+def _states_only_share_unit(text):
+    """A line like "(unaudited, shares in millions)": a share unit and no amount unit beside it."""
+    if not _SHARE_UNIT.search(text):
+        return False
+    rest = _SHARE_UNIT.sub('', text)
+    return not (_UNIT_WITHOUT_SHARES.search(rest) or _AMOUNT_WORD.search(rest))
 
 
 def _node_text(node, depth=0):
@@ -1001,19 +1011,28 @@ def _preceding_text(table_node, limit=3000):
     A statement's unit line ("dollars and shares in thousands") often sits in a page
     header several containers above the table, outside the sibling window of
     ``_table_context``.
+
+    A line that states only a share unit ("shares in millions") is left out when both a nearer
+    line stating the table's own unit and another table come between it and this one: it belongs
+    to that other table (GH #2225). With no table between, the two lines are one caption
+    ("(Shares in thousands)" over "(In millions, except per share data)") and it is kept.
     """
     collected, total, node = [], 0, table_node
+    passed_unit = passed_table = False
     while node is not None and total < limit:
         parent = getattr(node, 'parent', None)
         siblings = list(getattr(parent, 'children', None) or []) if parent is not None else []
         position = next((i for i, sibling in enumerate(siblings) if sibling is node), None)
         for sibling in reversed(siblings[:position] if position else []):
             text = _node_text(sibling)
-            if text:
+            if text and not (passed_unit and passed_table and _states_only_share_unit(text)):
                 collected.append(text)
                 total += len(text)
                 if total >= limit:
                     break
+                if _UNIT_WITHOUT_SHARES.search(text) and not re.search(r'\bshares\b', text, re.I):
+                    passed_unit = True
+            passed_table = passed_table or _contains_table(sibling)
         node = parent
     return collected
 
