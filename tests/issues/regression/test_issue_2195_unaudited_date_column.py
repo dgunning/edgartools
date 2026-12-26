@@ -9,8 +9,6 @@ caption, and both dates stay in the header rows. The HTML here is a synthetic
 reduction of that table's layout (colspan cells, first three line items only),
 not the filed markup. Offline.
 """
-from pathlib import Path
-
 import pytest
 
 from edgar.documents import HTMLParser, ParserConfig

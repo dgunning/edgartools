@@ -76,7 +76,7 @@ def _figure_rows():
 
 
 def test_title_at_label_column_stays_caption():
-    table = _parse(f"<tr><td colspan='39'>Loans</td></tr>" + _row("", *LABELS) + _figure_rows())
+    table = _parse("<tr><td colspan='39'>Loans</td></tr>" + _row("", *LABELS) + _figure_rows())
     assert table.caption == "Loans"
 
 
