@@ -244,16 +244,24 @@ Drill into the notes and disclosures behind financial statement numbers. Use thi
 
 ### edgar_breakdown
 
-Break down revenue for all fiscal years reported in the latest 10-K. All figures come from that one filing.
+Break down revenue in the latest 10-K or 10-Q. All figures come from that one filing.
 
 | Parameter | Description |
 |-----------|-------------|
 | `identifier` | Ticker, CIK, or company name (required) |
 | `by` | `segment` (default), `geography`, `product`, or `industry`, when tagged in the filing |
-| `period` | A fiscal year such as `FY2025`. Omit for all years in the filing. |
+| `form` | `10-K` (default) for annual results or `10-Q` for quarterly results |
+| `period` | A fiscal year such as `FY2025`, a quarter such as `Q2 FY2026`, or `YTD`. Omit for all years in a 10-K or all quarters in a 10-Q. |
 
 ```json
 {"identifier": "MSFT", "by": "geography", "period": "FY2025"}
+```
+
+A quarter and the year to date can end on the same day. To get cumulative sales, request
+`YTD` and check `period_labels` for each end date.
+
+```json
+{"identifier": "BWA", "form": "10-Q", "period": "YTD"}
 ```
 
 Each row has a `role` and an `amounts` map keyed by period end. A subtotal can include other rows.
