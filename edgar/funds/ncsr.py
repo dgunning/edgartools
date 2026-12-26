@@ -64,6 +64,11 @@ class ShareClassInfo(BaseModel):
         return f"{self.class_name}{ticker}"
 
 
+def _format_fraction(value) -> str:
+    """Format a stored decimal fraction as a percentage: 0.0094 is "0.94%"."""
+    return f"{value:.2%}" if pd.notna(value) else ""
+
+
 # ---------------------------------------------------------------------------
 # Main class
 # ---------------------------------------------------------------------------
@@ -216,7 +221,7 @@ class FundShareholderReport:
         if self._net_assets is not None:
             table.add_row("Net Assets", moneyfmt(self._net_assets, curr="$", places=0))
         if self._portfolio_turnover is not None:
-            table.add_row("Portfolio Turnover", f"{self._portfolio_turnover}%")
+            table.add_row("Portfolio Turnover", f"{self._portfolio_turnover:.2%}")
         table.add_row("Share Classes", str(self.num_share_classes))
         return table
 
@@ -226,6 +231,7 @@ class FundShareholderReport:
         if df.empty:
             return None
         display = df.copy()
+        display["expense_ratio_pct"] = display["expense_ratio_pct"].map(_format_fraction)
         display = display.rename(columns={
             "class_name": "Class",
             "ticker": "Ticker",
@@ -246,6 +252,7 @@ class FundShareholderReport:
         if df.empty:
             return None
         display = df.copy()
+        display["return_pct"] = display["return_pct"].map(_format_fraction)
         display = display.rename(columns={
             "class_name": "Class",
             "ticker": "Ticker",
@@ -288,7 +295,7 @@ class FundShareholderReport:
         if self.series_id:
             lines.append(f"Series ID: {self.series_id}")
         if self.portfolio_turnover:
-            lines.append(f"Portfolio Turnover: {float(self.portfolio_turnover):.1f}%")
+            lines.append(f"Portfolio Turnover: {self.portfolio_turnover:.1%}")
 
         lines.append("")
         lines.append("AVAILABLE ACTIONS:")
@@ -310,7 +317,7 @@ class FundShareholderReport:
                     if hasattr(sc, 'ticker') and sc.ticker:
                         sc_line += f" ({sc.ticker})"
                     if hasattr(sc, 'expense_ratio_pct') and sc.expense_ratio_pct:
-                        sc_line += f" ER: {float(sc.expense_ratio_pct):.2f}%"
+                        sc_line += f" ER: {sc.expense_ratio_pct:.2%}"
                     lines.append(sc_line)
         except Exception:
             pass
