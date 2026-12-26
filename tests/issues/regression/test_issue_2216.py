@@ -49,3 +49,20 @@ def test_home_bancorp_balance_sheet_is_the_statement_not_tangible_assets():
     assert list(bs.dataframe.index)[0] == "Cash and cash equivalents"
     assert bs.dataframe.loc["Total Assets"].iloc[0] == 3485453.0
     assert bs.dataframe.loc["Total Liabilities"].iloc[0] == 3082622.0
+
+
+ARCC_FIXTURE = FIXTURES / "arcc" / "8k_2026" / "arccq3-2026exhibit991.htm.gz"
+
+
+@pytest.mark.regression
+def test_arcc_balance_sheet_is_the_statement_not_the_nav_kpi_table():
+    # Ares Capital 0001628280-26-067382, Q3 2026 earnings release (fixture from the filing).
+    # The release also has a KPI table typed as a balance sheet (Portfolio investments,
+    # Total assets, NAV per share: 6 rows). The statement is the first table with 26 rows.
+    html = gzip.decompress(ARCC_FIXTURE.read_bytes()).decode("utf-8")
+    release = EarningsRelease(SimpleNamespace(content=html, document=ARCC_FIXTURE.name[:-3]), "1231")
+    bs = release.balance_sheet
+    assert len(bs.dataframe) == 26
+    assert list(bs.dataframe.index)[0] == "Total investments at fair value (amortized cost of $29,478 and $29,250, respectively)"
+    assert bs.dataframe.loc["Total assets"].iloc[0] == 30596.0
+    assert bs.dataframe.loc["Total liabilities"].iloc[0] == 16650.0
