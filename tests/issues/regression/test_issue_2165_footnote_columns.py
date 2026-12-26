@@ -74,9 +74,15 @@ def test_caterpillar_statement_tables_have_four_value_columns(caterpillar_facts)
     # Consolidated, Machinery Energy & Transportation, Financial Products, Consolidating Adjustments
     revenues = caterpillar_facts[(caterpillar_facts.label == "Revenues of Financial Products")
                                  & caterpillar_facts.period_type.isna()]
-    q4_2024 = revenues.numeric_value.tolist()[:4]
-    assert q4_2024[0] == 883_000_000
-    assert q4_2024[2:] == [1_062_000_000, -179_000_000]
+    # The whole row in each of the four tables; Machinery, Energy & Transportation is a dash. The
+    # marker was a fifth value of 1,000,000 at the end of each
+    values = [None if pd.isna(v) else v for v in revenues.numeric_value]
+    assert values == [
+        883_000_000, None, 1_062_000_000, -179_000_000,    # fourth quarter 2024
+        833_000_000, None, 1_020_000_000, -187_000_000,    # fourth quarter 2023
+        3_446_000_000, None, 4_212_000_000, -766_000_000,  # full year 2024
+        3_191_000_000, None, 3_927_000_000, -736_000_000,  # full year 2023
+    ]
 
 
 @pytest.fixture(scope="module")
