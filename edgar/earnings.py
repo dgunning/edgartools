@@ -1919,6 +1919,24 @@ def _income_statement_rank(table: 'FinancialTable') -> tuple:
     return (has_revenue + has_net_income, not reconciliation, not split_by_segment, df.shape[0])
 
 
+def _balance_sheet_rank(table: 'FinancialTable') -> tuple:
+    """
+    Rank a balance-sheet candidate; the highest rank is the primary statement.
+
+    A release can have other tables typed as balance sheets before the statement (a
+    working-capital "Cash Cycle Days" table; a reconciliation of tangible assets). In order:
+    is not a reconciliation (same test as ``_income_statement_rank``); has a total assets row
+    and a total liabilities row. Tables that rank the same keep their order, so the first
+    one is still returned (#2216).
+    """
+    df = table.dataframe
+    labels = [str(label).lower().strip() for label in df.index]
+    reconciliation = sum(bool(_RECONCILIATION_LABEL.search(label)) for label in labels) >= 0.25 * max(len(labels), 1)
+    has_total_assets = any(label.startswith('total assets') for label in labels)
+    has_total_liabilities = any(label.startswith('total liabilities') for label in labels)
+    return (not reconciliation, has_total_assets + has_total_liabilities)
+
+
 def _filing_fiscal_year_end(filing) -> Optional[str]:
     """The filer's fiscal year end ("MMDD") from the filing's SGML header, or None.
 
@@ -2093,10 +2111,10 @@ class EarningsRelease:
 
     @property
     def balance_sheet(self) -> Optional[FinancialTable]:
-        """Get the balance sheet table."""
-        for t in self.tables:
-            if t.statement_type == StatementType.BALANCE_SHEET:
-                return t
+        """Get the primary balance sheet table (see ``_balance_sheet_rank``)."""
+        candidates = [t for t in self.tables if t.statement_type == StatementType.BALANCE_SHEET]
+        if candidates:
+            return max(candidates, key=_balance_sheet_rank)
         return None
 
     @property
