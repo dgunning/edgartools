@@ -66,8 +66,11 @@ def test_phenixfin_subtotals_are_not_holdings():
     from edgar import find
 
     portfolio = PortfolioInvestments.from_xbrl(find('0001213900-26-085667').xbrl(), period='2026-06-30')
-    assert len(portfolio) == 68
-    assert sum(i.fair_value or 0 for i in portfolio) == Decimal('801552171')
+    # The filed total includes $301,637,310 of investments. The previous
+    # count and sum also included the relationship subtotals and combined
+    # company rows, which the identifier parser now recognizes.
+    assert len(portfolio) == 62
+    assert sum(i.fair_value or 0 for i in portfolio) == Decimal('301637310')
     assert 'Non-Controlled/Non-Affiliated Investments - JFL-NGS-WCS Partners, LLC' not in {
         i.identifier for i in portfolio}
 

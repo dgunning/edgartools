@@ -217,7 +217,9 @@ The display includes:
 | Property | Type | Description |
 |----------|------|-------------|
 | `transactions` | List[TransactionActivity] | All transactions |
-| `remaining_shares` | Optional[int] | Shares after transactions |
+| `remaining_shares` | Optional[int or float] | Balance of the traded holding after all transactions |
+| `remaining_ownership` | str | How that holding is owned, e.g. "Direct" |
+| `other_holdings` | int | Other non-derivative holdings on the form, not in `remaining_shares` |
 | `has_derivative_transactions` | bool | Has derivative transactions |
 | `transaction_types` | List[str] | Unique transaction types |
 | `has_only_derivatives` | bool | Only derivative transactions |
@@ -275,9 +277,9 @@ for activity, count in activity_counts.most_common():
 ```python
 summary = form4.get_ownership_summary()
 
-# Get average purchase price
+# Get average purchase price. Purchases with no stated price are left out.
 purchases = [t for t in summary.transactions
-             if t.transaction_type == "purchase" and t.price_numeric]
+             if t.transaction_type == "purchase" and t.price_numeric is not None]
 
 if purchases:
     total_value = sum(t.value_numeric or 0 for t in purchases)

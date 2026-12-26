@@ -37,6 +37,28 @@ if TYPE_CHECKING:
     from edgar.enums import PeriodType
 
 
+
+def _filed_order(fact: 'FinancialFact') -> tuple:
+    """Sort key for 'filed last': filing date, then accession number (same-day tie-break)."""
+    return (fact.filing_date or date.min, fact.accession or '')
+
+
+def _period_identity(fact: 'FinancialFact') -> tuple:
+    """Key for 'one value per period': concept, period, unit and dimensions."""
+    dims = tuple(sorted(fact.dimensions.items())) if fact.dimensions else ()
+    return (fact.concept, fact.period_start, fact.period_end, fact.period_type, fact.unit, dims)
+
+
+def _latest_by_identity(facts: List['FinancialFact']) -> Dict[tuple, 'FinancialFact']:
+    """Map each period identity to the fact filed last; on an exact tie the first wins."""
+    best: Dict[tuple, FinancialFact] = {}
+    for fact in facts:
+        key = _period_identity(fact)
+        if key not in best or _filed_order(fact) > _filed_order(best[key]):
+            best[key] = fact
+    return best
+
+
 class FactQuery:
     """
     Fluent query builder for financial facts with AI-ready features.
@@ -60,6 +82,7 @@ class FactQuery:
         self._sort_field: Optional[str] = None
         self._sort_ascending: bool = True
         self._limit: Optional[int] = None
+        self._latest_filed_per_period: bool = False
 
     # Concept filtering
     def by_concept(self, concept: str, exact: bool = False) -> 'FactQuery':
@@ -327,18 +350,47 @@ class FactQuery:
 
         return self
 
-    def as_of(self, as_of_date: date) -> 'FactQuery':
+    def latest_filed_per_period(self) -> 'FactQuery':
         """
-        Get facts as of a specific date (point-in-time).
+        Keep one fact per (concept, period, unit, dimensions): the one filed last.
 
-        Args:
-            as_of_date: Date to get facts as of
+        Opt-in and off by default. After ``as_of()``, a period restated by a later
+        amendment has one row per filing that reported it; this keeps the row from
+        the most recent of them, so the answer is one value per period. Facts with
+        different dimensions are kept apart, and the default behaviour is unchanged.
+
+        Filings made on the same day are ordered by accession number, so the result
+        does not depend on the order of the facts.
+
+        The collapse runs after every other filter, so filters can still return the
+        superseded value: ``by_fiscal_year(2017)`` returns a restated fact under the
+        fiscal year the SEC labels it, and ``by_form_type("10-K")`` drops a restatement
+        filed as a 10-K/A. Filter by form or year only if that is the filing you want.
+
+        A filing with a scale error is returned as filed until a later amendment
+        corrects it. Example: IES Holdings' 10-K filed 2013-12-17 reported one net loss
+        as -37,823 (a scale error), and a 10-K/A filed 2014-01-06 corrected it. Between
+        those dates the method returns the uncorrected figure, as that filing states it.
 
         Returns:
             Self for method chaining
         """
+        self._latest_filed_per_period = True
+        return self
+
+    def as_of(self, as_of_date: Union[date, str]) -> 'FactQuery':
+        """
+        Get facts as of a specific date (point-in-time).
+
+        Args:
+            as_of_date: Inclusive filing cutoff as a date or an ISO date string (YYYY-MM-DD).
+
+        Returns:
+            Self for method chaining
+        """
+        cutoff = date.fromisoformat(as_of_date) if isinstance(as_of_date, str) else as_of_date
         self._filters.append(
-            lambda f: f.filing_date and f.filing_date <= as_of_date
+            lambda f: f.filing_date and f.filing_date <= cutoff
         )
         return self
 
@@ -1007,7 +1059,21 @@ class FactQuery:
         for filter_func in self._filters:
             results = [f for f in results if filter_func(f)]
 
+        if self._latest_filed_per_period:
+            results = self._collapse_to_latest_filed(results)
+
         return results
+
+    @staticmethod
+    def _collapse_to_latest_filed(facts: List[FinancialFact]) -> List[FinancialFact]:
+        """Keep, for each (concept, period, unit, dimensions), the fact filed last.
+
+        Ties on filing_date are broken by the higher accession number, so the result
+        does not depend on the order of ``facts``. Two facts with the same key, date
+        and accession are the same filing reporting the value twice; the first is kept.
+        """
+        kept = {id(f) for f in _latest_by_identity(facts).values()}
+        return [f for f in facts if id(f) in kept]
 
     def count(self) -> int:
         """

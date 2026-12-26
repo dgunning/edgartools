@@ -15,6 +15,8 @@ hatch run lint                            # ruff
 hatch run test-network tests/path/test_x.py   # network tests: one file at a time, never in parallel (SEC allows 10 req/s)
 hatch run check-cassettes                 # before running tests on a branch you did not write
 hatch run check-regression-provenance     # CI runs this before tests
+hatch run pre-pr --issue 1234             # before opening a PR: checks the branch against the rules below
+hatch run verify-fix                      # shows your regression test fails on main and passes on the branch
 ```
 
 ## Where things are
@@ -38,7 +40,7 @@ hatch run check-regression-provenance     # CI runs this before tests
 - The `Filing.text()`, `Filing.html()` and `Attachment.empty` contracts are frozen. Fix text extraction in `FilingSGML` or `edgar/documents`, never by rerouting `Filing.*`.
 - Test cassettes are recorded from live SEC, against `main`, and never edited afterwards (CONTRIBUTING.md, "Test Cassettes").
 - Never edit `CHANGELOG.md`. Add a fragment instead: `changelog.d/<issue>.<section>.md` (see `changelog.d/README.md`).
-- A deprecation or breaking change needs an entry in the current upgrade guide, `docs/upgrade/6.8.md`. CI fails the PR without one.
+- A deprecation or breaking change needs an entry in the current upgrade guide, `docs/upgrade/6.9.md`. CI fails the PR without one.
 
 ## Definition of done
 
@@ -67,6 +69,10 @@ hatch run check-regression-provenance     # CI runs this before tests
 **Best practice:** keep your own tracker's IDs (beads, Jira, Linear, a local TODO list) out of what you publish on GitHub: issues, PR titles and bodies, review comments, commit messages and changelog fragments. A reader can't open them. Refer to the GitHub issue number, or describe the problem in words.
 
 ## Before opening a pull request
+
+`hatch run pre-pr --issue <number>` runs the mechanical checks on this page (changelog, tests, cassettes, scope, other
+open PRs), and `hatch run verify-fix` shows the regression test fails without your fix. In Claude Code they are also
+`/pre-pr` and `/verify-fix`. Neither replaces the steps below or shows that the fix is right.
 
 1. Check that nobody is already on it:
    ```bash

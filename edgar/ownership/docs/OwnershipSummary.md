@@ -211,7 +211,7 @@ summary.net_change           # int - Net shares bought/sold
 summary.net_value            # float - Net dollar value
 summary.primary_activity     # str - "Purchase", "Sale", etc.
 summary.transactions         # List[TransactionActivity]
-summary.remaining_shares     # Optional[int]
+summary.remaining_shares     # Optional[int or float], one holding only
 summary.transaction_types    # List[str] - Unique types
 ```
 

@@ -175,7 +175,8 @@ summary.net_change             # Total shares bought - sold
 summary.net_value              # Total value bought - sold
 summary.primary_activity       # "Purchase", "Sale", "Mixed", etc.
 summary.transaction_types      # List of unique transaction types
-summary.remaining_shares       # Shares owned after transactions
+summary.remaining_shares       # Balance of the traded holding after all transactions
+summary.other_holdings         # Other holdings on the form, not in remaining_shares
 
 # Transaction checks
 summary.has_derivatives        # True if derivative transactions exist

@@ -290,10 +290,6 @@ if 'Item 7 - MD&A' in sections:
 
 ### High Priority (Next Steps)
 
-**📋 Detailed plans available**:
-- **Performance**: See `docs-internal/planning/active-tasks/2025-10-07-performance-optimization-plan.md`
-- **Testing**: See `docs-internal/planning/active-tasks/2025-10-07-comprehensive-testing-plan.md`
-
 1. **Performance Optimization** (1-2 weeks)
    - [ ] Phase 1: Benchmarking & profiling (2-3 days)
    - [ ] Phase 2: Algorithm optimizations (3-4 days)

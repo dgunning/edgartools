@@ -56,3 +56,8 @@ def test_issue_1776_accenture_ex99_earnings_found():
     earnings = filing.obj().earnings
     assert earnings.attachment.document == "q1fy26earnings8-kexhibit.htm"
     assert earnings.get_key_metrics()["revenue"] == pytest.approx(18_742_125_000)
+    # Net income listed under "CALCULATION OF EARNINGS PER SHARE:" was 2,211,561 USD/shares (GH #2200)
+    facts = earnings.to_facts_dataframe()
+    net_income = facts[facts.label == "Net income attributable to Accenture plc"]
+    assert set(net_income.unit) == {"USD"}
+    assert 2_211_561_000 in set(net_income.numeric_value)

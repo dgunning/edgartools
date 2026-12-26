@@ -233,6 +233,10 @@ smoke-filings = "python scripts/batch/batch_filings.py {args}"
 check-cassettes = "python scripts/check_cassettes.py {args}"
 check-regression-skips = "python scripts/check_regression_skips.py {args}"
 check-regression-provenance = "python scripts/check_regression_provenance.py {args}"
+# Before opening a pull request. pre-pr checks the branch against the rules in
+# AGENTS.md; verify-fix shows its tests fail on main and pass on the branch.
+pre-pr = "python scripts/pre_pr.py {args}"
+verify-fix = "python scripts/verify_fix.py {args}"
 # Test categorization commands (sequential execution)
 test-fast = "pytest -m 'fast' {args}"
 test-slow = "pytest -m 'slow' {args}"

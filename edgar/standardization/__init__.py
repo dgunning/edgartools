@@ -18,10 +18,6 @@ Example:
     >>> tags = synonyms.get_synonyms('revenue')
     >>> print(tags[:2])
     ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues']
-
-See Also:
-    - docs-internal/planning/features/comprehensive-synonym-analysis-solutions.md
-    - docs-internal/research/codebase/2025-12-06-entityfacts-xbrl-standardization-sequencing.md
 """
 
 from edgar.standardization.synonym_groups import (

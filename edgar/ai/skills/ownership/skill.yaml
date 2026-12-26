@@ -20,7 +20,8 @@ patterns:
       summary.net_change                # Net shares: positive=buy, negative=sell
       summary.net_value                 # Net dollar value
       summary.primary_activity          # "Purchase", "Sale", "Mixed", "Grant/Award"
-      summary.remaining_shares          # Shares owned after transaction
+      summary.remaining_shares          # Balance of the traded holding after all transactions
+      summary.other_holdings            # Other holdings on the form, not in remaining_shares
     note: |
       get_ownership_summary() returns a SINGLE TransactionSummary object, NOT a list.
       Do NOT iterate over it. Access properties directly: summary.insider_name, summary.net_value, etc.

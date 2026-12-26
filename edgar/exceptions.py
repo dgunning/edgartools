@@ -1,8 +1,5 @@
 """The one exception vocabulary for edgartools.
 
-Bead: edgartools-07lk.10. Design:
-docs-internal/planning/active-tasks/2026-08-11-07lk10-error-hierarchy-design.md
-
 A root and four branches, which is the whole tree:
 
     EdgarError
