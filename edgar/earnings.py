@@ -983,7 +983,6 @@ def _declared_table_units(context):
 
 
 _SHARE_UNIT = re.compile(r'\bshares\s+in\s+(billions|millions|thousands)\b', re.I)
-_DOLLAR_UNIT = re.compile(r'\$|\bdollars?\b', re.I)
 _UNIT_WITHOUT_SHARES = re.compile(r'\bin\s+(billions|millions|thousands)\b', re.I)
 _AMOUNT_WORD = re.compile(r'\$|\bdollars?\b|\bamounts?\b', re.I)
 
@@ -1012,25 +1011,28 @@ def _preceding_text(table_node, limit=3000):
     A statement's unit line ("dollars and shares in thousands") often sits in a page
     header several containers above the table, outside the sibling window of
     ``_table_context``.
+
+    A line that states only a share unit ("shares in millions") is left out when both a nearer
+    line stating the table's own unit and another table come between it and this one: it belongs
+    to that other table (GH #2225). With no table between, the two lines are one caption
+    ("(Shares in thousands)" over "(In millions, except per share data)") and it is kept.
     """
-    collected, total, node, passed_unit = [], 0, table_node, False
+    collected, total, node = [], 0, table_node
+    passed_unit = passed_table = False
     while node is not None and total < limit:
         parent = getattr(node, 'parent', None)
         siblings = list(getattr(parent, 'children', None) or []) if parent is not None else []
         position = next((i for i, sibling in enumerate(siblings) if sibling is node), None)
         for sibling in reversed(siblings[:position] if position else []):
             text = _node_text(sibling)
-            if text and passed_unit and _states_only_share_unit(text):
-                continue  # A share-only unit line above the statement's own unit line is another table's.
-            if text:
+            if text and not (passed_unit and passed_table and _states_only_share_unit(text)):
                 collected.append(text)
                 total += len(text)
                 if total >= limit:
                     break
                 if _UNIT_WITHOUT_SHARES.search(text) and not re.search(r'\bshares\b', text, re.I):
-                    # The nearest caption states its own unit (in thousands, except per share
-                    # data): a share-only unit line further up belongs to another statement.
                     passed_unit = True
+            passed_table = passed_table or _contains_table(sibling)
         node = parent
     return collected
 
@@ -1045,16 +1047,8 @@ def _declared_share_scale(table_node, context):
     texts = [getattr(table_node, 'caption', None) or '']
     for row in getattr(table_node, 'headers', None) or []:
         texts.extend(getattr(cell, 'content', '') for cell in row)
-    rows = getattr(table_node, 'rows', None) or []
-    for row in rows[:3]:
+    for row in (getattr(table_node, 'rows', None) or [])[:3]:
         texts.extend(getattr(cell, 'content', '') for cell in getattr(row, 'cells', []))
-    # Later body rows count only when they state dollars too ("Dollars and shares in thousands"):
-    # a share-only line lower down belongs to whatever it sits under, not to this statement.
-    for row in rows[3:]:
-        for cell in getattr(row, 'cells', []):
-            text = getattr(cell, 'content', '') or ''
-            if isinstance(text, str) and _DOLLAR_UNIT.search(text):
-                texts.append(text)
     for text in [*texts, *reversed(context), *_preceding_text(table_node)]:
         match = _SHARE_UNIT.search(text) if isinstance(text, str) else None
         if match:
@@ -2322,8 +2316,7 @@ class EarningsRelease:
             title = _extract_title(table_node)
             context, _ = _table_context(table_node, title)
             currency = _table_currency(table_node, context)
-            # Only the title: sibling text before the table is read by _preceding_text
-            share_scale = _declared_share_scale(table_node, context[:1])
+            share_scale = _declared_share_scale(table_node, context)
             # Year columns whose period is written in the caption above the table (GH #2082)
             caption_periods = _caption_periods(table_node, df.columns, statement_type)
             if caption_periods:
