@@ -972,9 +972,9 @@ def _declared_table_units(context):
         for match in _UNIT_DECLARATION.finditer(text):
             declaration, lead = match[0], match['lead']
             if lead and not (re.fullmatch(r'amounts?|dollars?', lead, re.I)
-                             or _names_currency(lead) or _OTHER_CURRENCY.search(lead)):
+                             or lead == '$' or _names_currency(lead) or _OTHER_CURRENCY.search(lead)):
                 continue  # '(Shares in thousands)', '(Decrease in ...)' declare no amount unit.
-            scale = Scale.detect(declaration)
+            scale = _amount_scale(declaration)
             scale = scale if scale != Scale.UNITS else None
             if not _names_currency(declaration) and scale is None and not match[0].lstrip('( ').lower().startswith('unit'):
                 continue  # E.g. '(in constant currency)' is not an amount unit declaration.
@@ -993,6 +993,20 @@ def _states_only_share_unit(text):
         return False
     rest = _SHARE_UNIT.sub('', text)
     return not (_UNIT_WITHOUT_SHARES.search(rest) or _AMOUNT_WORD.search(rest))
+
+
+def _without_share_unit(text):
+    """The text without its share unit, so '($ in thousands, shares in millions)' reads as thousands (GH #2226).
+
+    When no other unit is left ('Dollars and shares in millions'), the text is returned whole.
+    """
+    rest = _SHARE_UNIT.sub(' ', text)
+    return rest if Scale.detect(rest) != Scale.UNITS else text
+
+
+def _amount_scale(text):
+    """The scale a text gives for amounts, ignoring a separate share unit."""
+    return Scale.detect(_without_share_unit(text))
 
 
 def _node_text(node, depth=0):
@@ -2638,7 +2652,7 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     """Detect scale from table caption, headers, early content, footer, or index labels."""
     # 1. Check caption
     if table_node.caption:
-        scale = Scale.detect(table_node.caption)
+        scale = _amount_scale(table_node.caption)
         if scale != Scale.UNITS:
             return scale
 
@@ -2646,7 +2660,7 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     if table_node.headers:
         for header_row in table_node.headers:
             for cell in header_row:
-                content = cell.content.lower()
+                content = _without_share_unit(cell.content).lower()
                 if 'million' in content:
                     return Scale.MILLIONS
                 elif 'thousand' in content:
@@ -2659,7 +2673,7 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     # GH #1779). Scanning only the first 3 rows missed it.
     for row in _title_rows(table_node):
         for cell in row.cells:
-            content = cell.content.lower()
+            content = _without_share_unit(cell.content).lower()
             if 'in millions' in content or '(millions)' in content:
                 return Scale.MILLIONS
             elif 'in thousands' in content or '(thousands)' in content:
@@ -2671,7 +2685,7 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     if table_node.footer:
         for row in table_node.footer:
             for cell in row.cells:
-                content = cell.content.lower()
+                content = _without_share_unit(cell.content).lower()
                 if 'million' in content:
                     return Scale.MILLIONS
                 elif 'thousand' in content:
@@ -2683,7 +2697,7 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     # labels of repeated header rows that were left out of the index (GH #2177)
     if hasattr(df, 'index'):
         for label in df.attrs.get('_scale_labels', df.index)[:5]:
-            label_lower = str(label).lower()
+            label_lower = _without_share_unit(str(label)).lower()
             if 'in millions' in label_lower or '(millions)' in label_lower:
                 return Scale.MILLIONS
             elif 'in thousands' in label_lower or '(thousands)' in label_lower:
@@ -2698,7 +2712,7 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
         declaration = _declared_table_units([text])
         if declaration and declaration[2] is not None:
             return declaration[2]
-        lower = text.lower()
+        lower = _without_share_unit(text).lower()
         if 'in thousands' in lower or '(thousands)' in lower:
             return Scale.THOUSANDS
         elif 'in millions' in lower or '(millions)' in lower:
