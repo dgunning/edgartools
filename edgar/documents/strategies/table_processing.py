@@ -221,6 +221,24 @@ class TableProcessor:
                 cells.extend(cls._own_cells(child))
         return cells
 
+    @staticmethod
+    def _cell_span(cell: HtmlElement) -> int:
+        """Columns one cell covers: its colspan, or 1."""
+        span = (cell.get('colspan') or '1').strip()
+        return int(span) if span.isdigit() else 1
+
+    @classmethod
+    def _grid_width(cls, row: HtmlElement) -> int:
+        """Columns a row covers: its cells' colspans, up to the last cell
+        with text. Trailing empty padding cells do not widen the row."""
+        width = 0
+        covered = 0
+        for cell in cls._own_cells(row):
+            covered += cls._cell_span(cell)
+            if (cell.text_content() or '').strip():
+                width = covered
+        return width
+
     @classmethod
     def _own_section(cls, container: HtmlElement, name: str) -> Optional[HtmlElement]:
         """First `name` element belonging to `container`, ignoring nested tables."""
@@ -328,11 +346,16 @@ class TableProcessor:
                 if (not is_header_row and not headers_found
                         and not any(c.text().strip() for row in table.rows for c in row.cells)
                         and self._is_title_over_headers(tr, ordered_rows, row_index)):
-                    title_cell = next(c for c in self._own_cells(tr) if _text_content(c).strip())
-                    title = ' '.join(self._extract_text(title_cell).split())
-                    table.caption = f"{table.caption}\n{title}" if table.caption else title
+                    if self._title_is_caption(tr, ordered_rows, row_index):
+                        title_cell = next(c for c in self._own_cells(tr) if _text_content(c).strip())
+                        title = ' '.join(self._extract_text(title_cell).split())
+                        table.caption = f"{table.caption}\n{title}" if table.caption else title
+                        under_title = True
+                        continue
+                    # A title that stops short of the last column heads its columns:
+                    # it stays a header row, so the labels below keep their header (#2203).
                     under_title = True
-                    continue
+                    is_header_row = True
                 # _is_header_row also accepts data rows whose amounts are blank or
                 # figures ("Long-Term Notes Payable | $ | $ | $"), which did no harm
                 # while the title row ended detection before reaching them. Under a
@@ -811,6 +834,24 @@ class TableProcessor:
         if follower is None or not self._is_label_row(follower):
             return False
         return any(self._is_figure_row(row) for row in rows[index + 1:])
+
+    def _title_is_caption(self, tr: HtmlElement, rows: list, index: int) -> bool:
+        """True when a spanning title is the table's caption rather than a column header (#1485, #2195).
+
+        It is a caption when it starts at the label column, or when it spans every
+        labelled column below it. Amazon's "Common Stock" covers three of the
+        columns below it and heads those three (#2195). Goldman's "As of" covers
+        the value columns to the right edge and stays a caption.
+        """
+        cells = self._own_cells(tr)
+        title = next(c for c in cells if _text_content(c).strip())
+        start = sum(self._cell_span(c) for c in cells[:cells.index(title)])
+        if start == 0:
+            return True
+        below = [row for row in rows[index + 1:] if _text_content(row).strip()]
+        if not below:
+            return False
+        return start + self._cell_span(title) >= max(self._grid_width(row) for row in below)
 
     def _is_header_row(self, tr: HtmlElement) -> bool:
         """Detect if row is likely a header row in SEC filings."""
