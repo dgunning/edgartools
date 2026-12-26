@@ -21,6 +21,7 @@ Tools:
 - edgar_ownership: Insider transactions, fund portfolios
 - edgar_monitor: Real-time SEC filings feed
 - edgar_trends: Financial time series with growth rates
+- edgar_breakdown: Revenue by segment, geography, product or industry in the latest 10-K
 - edgar_screen: Company discovery by industry, exchange, state
 - edgar_fund: Fund, ETF, BDC, money market data
 - edgar_proxy: Executive compensation and governance (DEF 14A)
@@ -100,11 +101,12 @@ def _import_tools():
     from edgar.ai.mcp.tools import fund  # noqa: F401
     from edgar.ai.mcp.tools import proxy  # noqa: F401
     from edgar.ai.mcp.tools import notes  # noqa: F401
+    from edgar.ai.mcp.tools import breakdown  # noqa: F401
 
 
 # Server instructions — sent to the LLM on first connection, before any tool call.
 # This is the system prompt for the tool suite.
-SERVER_INSTRUCTIONS = """EdgarTools is the local, open-source SEC EDGAR server: it runs on the user's machine and reads all SEC EDGAR filing data directly, with no account. 13 tools organized by intent:
+SERVER_INSTRUCTIONS = """EdgarTools is the local, open-source SEC EDGAR server: it runs on the user's machine and reads all SEC EDGAR filing data directly, with no account. 14 tools organized by intent:
 
 DISCOVER companies and filings:
 - edgar_company: Start here for any company question (profile, financials, filings)
@@ -120,6 +122,7 @@ EXAMINE specific filings:
 
 ANALYZE financial data:
 - edgar_trends: Revenue, income, EPS time series with growth rates
+- edgar_breakdown: Revenue by segment, geography, product or industry, reconciled by year in the latest 10-K
 - edgar_compare: Side-by-side company comparison on financial metrics
 - edgar_ownership: Insider transactions (Form 4) or institutional portfolios (13F)
 - edgar_fund: Mutual fund, ETF, BDC, and money market fund data
@@ -306,6 +309,14 @@ Get latest SEC filings in real-time.
 {}
 {"form": "8-K"}
 {"form": "4", "limit": 50}
+```
+
+### edgar_breakdown
+Break down revenue in the latest 10-K and check each year's consolidated total.
+
+```json
+{"identifier": "MSFT"}
+{"identifier": "MSFT", "by": "geography", "period": "FY2025"}
 ```
 
 ### edgar_trends

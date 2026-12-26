@@ -39,8 +39,6 @@ Architecture:
     4. Foundation for future StandardizationProfile support
 
 See Also:
-    - docs-internal/planning/features/comprehensive-synonym-analysis-solutions.md
-    - docs-internal/research/codebase/2025-12-06-entityfacts-xbrl-standardization-sequencing.md
     - Discussion #495 for user requirements
 """
 

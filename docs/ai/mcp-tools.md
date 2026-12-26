@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-The EdgarTools MCP server provides 13 tools organized by intent -- what you actually want to do, not how APIs are structured.
+The EdgarTools MCP server provides 14 tools organized by intent.
 
 | Tool | What it does |
 |------|-------------|
@@ -12,6 +12,7 @@ The EdgarTools MCP server provides 13 tools organized by intent -- what you actu
 | [edgar_filing](#edgar_filing) | Parse any filing into structured data |
 | [edgar_read](#edgar_read) | Extract specific sections from a filing |
 | [edgar_notes](#edgar_notes) | Drill into notes and disclosures |
+| [edgar_breakdown](#edgar_breakdown) | Revenue by segment, geography, product or industry |
 | [edgar_trends](#edgar_trends) | Financial time series with growth rates |
 | [edgar_compare](#edgar_compare) | Side-by-side company comparison |
 | [edgar_ownership](#edgar_ownership) | Insider transactions and institutional portfolios |
@@ -240,6 +241,25 @@ Drill into the notes and disclosures behind financial statement numbers. Use thi
 ---
 
 ## Analyze
+
+### edgar_breakdown
+
+Break down revenue for all fiscal years reported in the latest 10-K. All figures come from that one filing.
+
+| Parameter | Description |
+|-----------|-------------|
+| `identifier` | Ticker, CIK, or company name (required) |
+| `by` | `segment` (default), `geography`, `product`, or `industry`, when tagged in the filing |
+| `period` | A fiscal year such as `FY2025`. Omit for all years in the filing. |
+
+```json
+{"identifier": "MSFT", "by": "geography", "period": "FY2025"}
+```
+
+Each row has a `role` and an `amounts` map keyed by period end. A subtotal can include other rows.
+Use `reconciliation[period_end].consolidated` for the filed total. The status tells you whether
+segments alone match it (`tie`), additional items close the gap (`tie_with_reconciling`),
+a difference remains (`unexplained`), or the filing lacks a total to compare (`not_checkable`).
 
 ### edgar_trends
 

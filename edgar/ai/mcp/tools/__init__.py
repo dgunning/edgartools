@@ -11,6 +11,7 @@ Intent-based tools for SEC filing analysis:
 - edgar_ownership: Insider transactions, institutional holders, fund portfolios
 - edgar_monitor: Latest SEC filings feed
 - edgar_trends: Financial time series with growth rates
+- edgar_breakdown: Revenue by segment, geography, product or industry in the latest 10-K
 - edgar_screen: Discover companies by industry/exchange/state
 - edgar_fund: Fund, ETF, BDC, money market data
 - edgar_proxy: Executive compensation and governance

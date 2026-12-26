@@ -14,8 +14,6 @@ former single module is re-exported here):
 
 - ``parsing``  pure HTML/text/number parsing of fee tables into dicts
 - ``extract``  attachment resolution + orchestration + dict -> RegistrationFeeTable
-
-See: docs-internal/research/sec-filings/forms/s-3/registration-fee-table-analysis.md
 """
 
 from __future__ import annotations

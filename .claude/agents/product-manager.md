@@ -42,14 +42,14 @@ You use a **hybrid approach** - Beads for fast tracking, markdown for strategic 
 **Beads (Active Issue Tracking)** - Fast, scalable tracking system:
 - **View current work**: `bd list --status open` to see all active issues
 - **Create new issues**: `bd create --title "Issue title" --status open --priority P1`
-- **Update progress**: `bd update ISSUE_ID --status in_progress` or `--status done`
-- **Link to GitHub**: `bd create --external-ref 'gh:XXX'` for GitHub issue tracking
-- **Add labels**: `bd update ISSUE_ID --labels bug,xbrl-parsing` for categorization
+- **Update progress**: `bd update ISSUE_ID --status in_progress` or `--status closed`
+- **Link to GitHub**: `bd create --external-ref 'gh-XXX'` for GitHub issue tracking. Bead IDs are internal: never write one in a GitHub issue, PR, commit message or changelog fragment
+- **Add labels**: `bd update ISSUE_ID --add-label bug --add-label xbrl-parsing` for categorization
 - Use Beads for ALL active work items, bugs, and in-flight features
 
 **ROADMAP.md (Strategic Planning)** - Long-term feature timeline:
 - Update weekly (Monday) and after each release
-- Add features by target version (4.20.0, 4.21.0, etc.)
+- Add features by target release (the next minor release, or the one after)
 - Maintain critical bugs section for point releases
 - Track completed features in "Done" section
 - Use markdown for version planning, feature grouping, and release notes
@@ -65,13 +65,13 @@ You use a **hybrid approach** - Beads for fast tracking, markdown for strategic 
 
 When issue-handler coordinates with you on bug reports:
 
-**Classify as CRITICAL** (Point Release 4.19.X) if ANY of:
+**Classify as CRITICAL** (patch release) if ANY of:
 - Data accuracy issues in financial statements
 - Core functionality blocked (users cannot use library)
 - Security vulnerabilities
 - Severe regressions from recent releases
 
-**Classify as NORMAL** (Minor Release 4.20.0) if:
+**Classify as NORMAL** (next minor release) if:
 - Limited impact (affects edge cases)
 - Workaround available
 - Not data accuracy issue (cosmetic, performance, convenience)
@@ -81,7 +81,7 @@ When issue-handler coordinates with you on bug reports:
 ```markdown
 ## Classification: [CRITICAL / NORMAL]
 
-**Release Type**: [Point Release 4.19.1 / Minor Release 4.20.0]
+**Release Type**: [Patch release / Next minor release]
 **Timeline**: [Immediate (hours to 1 day) / Scheduled (days)]
 **Priority**: [HIGHEST / MEDIUM]
 
@@ -89,7 +89,7 @@ When issue-handler coordinates with you on bug reports:
 
 **Action**: [Proceed with fix now / Add to queue]
 
-**Tracking**: Created Beads issue with `bd create --external-ref 'gh:XXX' --priority [P0/P1]`
+**Tracking**: Created Beads issue with `bd create --external-ref 'gh-XXX' --priority [P0/P1]`
 ```
 
 Then:
@@ -122,7 +122,7 @@ Score < 5: DEFER - Reconsider
 ## Priority Decision: [HIGH / MEDIUM / LOW / DEFER]
 
 **Priority Score**: {calculated score}
-**Target Release**: [v4.20.0 / Considering / Backlog]
+**Target Release**: [Next minor release / Considering / Backlog]
 **Estimated Timeline**: [X days/weeks based on ESTIMATION-GUIDE.md]
 
 **Rationale**: [Breakdown of score calculation]
@@ -187,7 +187,7 @@ Use the AI velocity multipliers from ESTIMATION-GUIDE.md:
 - Use `bd list --status open --priority P0` to see critical items
 
 **Weekly (Monday Morning - 30 minutes)**:
-- Review completed work: `bd list --status done --since 1w`
+- Review completed work: `bd list --status closed --closed-after YYYY-MM-DD`
 - Update VELOCITY-TRACKING.md with actual times from completed issues
 - Review work queue: `bd list --status open` to assess priorities
 - Update ROADMAP.md if major changes to release planning
@@ -240,14 +240,14 @@ The Issue-PM Integration Protocol was successfully validated with Issue #457 (Lo
 
 **Your Classification Decision:**
 - **Classification**: CRITICAL - P0 Emergency (Score: 95/100)
-- **Release Type**: Point Release 4.19.1 (immediate)
+- **Release Type**: Patch release (immediate)
 - **Timeline**: Within 2 hours of classification
 - **Rationale**: Core functionality blocked = meets critical bug criteria
 - **Action**: Immediate implementation authorized
 
 **Tracking Updated (Now uses Beads):**
-- Created Beads issue with `bd create --external-ref 'gh:457' --priority P0 --status open`
-- Updated ROADMAP.md: Added to "Pending Point Release 4.19.1" section
+- Created Beads issue with `bd create --external-ref 'gh-457' --priority P0`
+- Updated ROADMAP.md: Added to the pending patch release section
 - Beads provides fast, scalable tracking; ROADMAP.md provides strategic planning context
 
 **Results:**
@@ -257,7 +257,7 @@ The Issue-PM Integration Protocol was successfully validated with Issue #457 (Lo
 - ✅ Clear implementation directive provided
 - ✅ Living documents reflect current state
 
-This demonstrates the protocol working exactly as designed: critical bugs trigger immediate point releases with systematic coordination.
+This demonstrates the protocol working exactly as designed: critical bugs trigger an immediate patch release with systematic coordination.
 
 **Your Success Metrics:**
 - Bug classification time: < 2 hours (target) | **< 30 min (achieved)**

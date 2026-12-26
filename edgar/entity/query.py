@@ -378,18 +378,19 @@ class FactQuery:
         self._latest_filed_per_period = True
         return self
 
-    def as_of(self, as_of_date: date) -> 'FactQuery':
+    def as_of(self, as_of_date: Union[date, str]) -> 'FactQuery':
         """
         Get facts as of a specific date (point-in-time).
 
         Args:
-            as_of_date: Date to get facts as of
+            as_of_date: Inclusive filing cutoff as a date or an ISO date string (YYYY-MM-DD).
 
         Returns:
             Self for method chaining
         """
+        cutoff = date.fromisoformat(as_of_date) if isinstance(as_of_date, str) else as_of_date
         self._filters.append(
-            lambda f: f.filing_date and f.filing_date <= as_of_date
+            lambda f: f.filing_date and f.filing_date <= cutoff
         )
         return self
 

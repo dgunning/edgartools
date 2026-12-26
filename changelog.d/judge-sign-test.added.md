@@ -1,1 +1,0 @@
-**The skill A/B comparison in `edgar.ai.evaluation` now says how sure its winner is.** `build_judge_comparison()` counts the tests each side won and adds an exact two-sided sign test, and the report prints both. One +0.80 win beside four -0.08 losses still averages to a +0.096 win for skills; the report now shows 1 better, 4 worse, p = 0.375, not significant.

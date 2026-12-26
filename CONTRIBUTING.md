@@ -78,6 +78,7 @@ This project uses [Hatch](https://hatch.pypa.io/) for environment and project ma
     git push origin your-feature-or-fix-branch-name
     ```
 7.  **Open Pull Request:** Go to the original `edgartools` repository on GitHub and open a pull request from your branch to the `main` branch.
+    *   Before you open it, run `hatch run pre-pr --issue <number>`. It checks the branch against the mechanical rules on this page (changelog fragment, regression test, cassettes, scope) and changes nothing. For a bug fix, `hatch run verify-fix` shows that your regression test fails on `main` and passes on your branch; paste its last line into the PR.
     *   Provide a clear title and description for your PR.
     *   Reference any relevant issues (e.g., "Closes #123").
     *   Explain the changes you made and why, and fill in the template's Verification section.
