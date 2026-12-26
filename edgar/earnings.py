@@ -995,24 +995,18 @@ def _states_only_share_unit(text):
     return not (_UNIT_WITHOUT_SHARES.search(rest) or _AMOUNT_WORD.search(rest))
 
 
-# A unit phrase: 'in millions', '(thousands)'. A bare word in prose ('US$1 billion', '$10.7 million')
-# is not one, so it must not set a table's scale.
-_UNIT_PHRASE = re.compile(r'\bin\s+(billions|millions|thousands)\b|\((billions|millions|thousands)\)', re.I)
+def _without_share_unit(text):
+    """The text without its share unit, so '($ in thousands, shares in millions)' reads as thousands (GH #2226).
+
+    When no other unit is left ('Dollars and shares in millions'), the text is returned whole.
+    """
+    rest = _SHARE_UNIT.sub(' ', text)
+    return rest if Scale.detect(rest) != Scale.UNITS else text
 
 
 def _amount_scale(text):
-    """Scale a declaration gives amounts, from a unit phrase only.
-
-    A share unit ('shares in millions') does not scale dollars, so '$ in thousands, shares in
-    millions' is thousands; a text that names only a share unit keeps it. Prose such as
-    'US$1 billion' or 'a $10.7 million charge' sets no scale (GH #2226 follow-up: it had set
-    BILLIONS and MILLIONS on a buyback notice and a note table).
-    """
-    for candidate in (_SHARE_UNIT.sub(' ', text), text):
-        match = _UNIT_PHRASE.search(candidate)
-        if match:
-            return Scale.detect(f'in {(match[1] or match[2]).lower()}')
-    return Scale.UNITS
+    """The scale a text gives for amounts, ignoring a separate share unit."""
+    return Scale.detect(_without_share_unit(text))
 
 
 def _node_text(node, depth=0):
@@ -1054,24 +1048,6 @@ def _preceding_text(table_node, limit=3000):
                     passed_unit = True
             passed_table = passed_table or _contains_table(sibling)
         node = parent
-    return collected
-
-
-def _following_text(table_node, limit=3000, max_siblings=4):
-    """Text of the few nodes right after a table in its container, nearest first (footers and notes)."""
-    parent = getattr(table_node, 'parent', None)
-    siblings = list(getattr(parent, 'children', None) or []) if parent is not None else []
-    position = next((i for i, sibling in enumerate(siblings) if sibling is table_node), None)
-    if position is None:
-        return []
-    collected, total = [], 0
-    for sibling in siblings[position + 1:position + 1 + max_siblings]:
-        text = _node_text(sibling)
-        if text:
-            collected.append(text)
-            total += len(text)
-            if total >= limit:
-                break
     return collected
 
 
@@ -2684,34 +2660,50 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     if table_node.headers:
         for header_row in table_node.headers:
             for cell in header_row:
-                scale = _amount_scale(cell.content)
-                if scale != Scale.UNITS:
-                    return scale
+                content = _without_share_unit(cell.content).lower()
+                if 'million' in content:
+                    return Scale.MILLIONS
+                elif 'thousand' in content:
+                    return Scale.THOUSANDS
+                elif 'billion' in content:
+                    return Scale.BILLIONS
 
     # 3. Check the title rows: a statement often prints its company name, title,
     # "(Unaudited)" and period rows before "(in millions)" (Mueller Water: row 6;
     # GH #1779). Scanning only the first 3 rows missed it.
     for row in _title_rows(table_node):
         for cell in row.cells:
-            scale = _amount_scale(cell.content)
-            if scale != Scale.UNITS:
-                return scale
+            content = _without_share_unit(cell.content).lower()
+            if 'in millions' in content or '(millions)' in content:
+                return Scale.MILLIONS
+            elif 'in thousands' in content or '(thousands)' in content:
+                return Scale.THOUSANDS
+            elif 'in billions' in content or '(billions)' in content:
+                return Scale.BILLIONS
 
     # 4. Check footer rows
     if table_node.footer:
         for row in table_node.footer:
             for cell in row.cells:
-                scale = _amount_scale(cell.content)
-                if scale != Scale.UNITS:
-                    return scale
+                content = _without_share_unit(cell.content).lower()
+                if 'million' in content:
+                    return Scale.MILLIONS
+                elif 'thousand' in content:
+                    return Scale.THOUSANDS
+                elif 'billion' in content:
+                    return Scale.BILLIONS
 
     # 5. Check DataFrame index labels (e.g. "(In millions, except per share data)"), with the
     # labels of repeated header rows that were left out of the index (GH #2177)
     if hasattr(df, 'index'):
         for label in df.attrs.get('_scale_labels', df.index)[:5]:
-            scale = _amount_scale(str(label))
-            if scale != Scale.UNITS:
-                return scale
+            label_lower = _without_share_unit(str(label)).lower()
+            if 'in millions' in label_lower or '(millions)' in label_lower:
+                return Scale.MILLIONS
+            elif 'in thousands' in label_lower or '(thousands)' in label_lower:
+                return Scale.THOUSANDS
+            elif 'in billions' in label_lower or '(billions)' in label_lower:
+                return Scale.BILLIONS
 
     # 6. Check preceding sibling nodes (scale text often in a paragraph before the table).
     # Share wrapper traversal with currency detection (GH #1779, GH #1824).
@@ -2720,25 +2712,13 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
         declaration = _declared_table_units([text])
         if declaration and declaration[2] is not None:
             return declaration[2]
-        # The same helper as the unit rows above: a share unit does not scale dollars.
-        scale = _amount_scale(text)
-        if scale != Scale.UNITS:
-            return scale
-
-    # 7. A unit line in a page header or title block further up, outside the sibling window
-    # ("($ in thousands, shares in millions, ...)" above a supplemental table, Expedia GH #2226).
-    # Only a unit declaration counts here, nearest first, not loose prose.
-    for text in _preceding_text(table_node):
-        declaration = _declared_table_units([text])
-        if declaration and declaration[2] is not None:
-            return declaration[2]
-
-    # 8. A unit line in a footer or note just after the table ("($ in thousands ...)" below
-    # the rows). Read last, so it only decides tables that no other source scaled.
-    for text in _following_text(table_node):
-        declaration = _declared_table_units([text])
-        if declaration and declaration[2] is not None:
-            return declaration[2]
+        lower = _without_share_unit(text).lower()
+        if 'in thousands' in lower or '(thousands)' in lower:
+            return Scale.THOUSANDS
+        elif 'in millions' in lower or '(millions)' in lower:
+            return Scale.MILLIONS
+        elif 'in billions' in lower or '(billions)' in lower:
+            return Scale.BILLIONS
 
     return _plausible_inherited_scale(df, default_scale, declared_scales, row_types)
 

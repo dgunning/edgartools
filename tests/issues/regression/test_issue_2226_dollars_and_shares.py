@@ -52,4 +52,5 @@ def test_dollars_and_shares_in_millions_keeps_millions(position):
 
 @pytest.mark.parametrize("position", sorted(TABLES))
 def test_dollars_and_shares_in_millions_scales_the_dollar_value(position):
-    assert _revenue_table(TABLES[position]).dataframe.loc["Revenue"].iloc[0] == 1234.0, position
+    facts = _revenue_table(TABLES[position]).to_facts_dataframe()
+    assert facts.loc[facts["label"] == "Revenue", "numeric_value"].tolist() == [1_234_000_000, 1_100_000_000]
