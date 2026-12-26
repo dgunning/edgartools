@@ -1,4 +1,4 @@
-"""Revenue breakdowns from a single annual filing."""
+"""Revenue breakdowns from a single annual or quarterly filing."""
 
 from dataclasses import asdict
 
@@ -12,9 +12,9 @@ from edgar.xbrl.segments.axes import SUPPORTED_ALIASES
     name="edgar_breakdown",
     read_only=True,
     description=(
-        "Break down revenue in the latest 10-K by segment, geography, product or industry. "
-        "Returns all years in that filing by default, with row roles and reconciliation "
-        "to consolidated revenue for each year. Use the consolidated figure for totals "
+        "Break down revenue in the latest 10-K or 10-Q by segment, geography, product or industry. "
+        "Returns row roles and reconciliation to consolidated revenue for each period. "
+        "Use the consolidated figure for totals "
         "to avoid double counting subtotals and their children."
     ),
     params={
@@ -27,32 +27,41 @@ from edgar.xbrl.segments.axes import SUPPORTED_ALIASES
         },
         "period": {
             "type": "string",
-            "description": "One fiscal year (e.g. FY2025). Omit for all years in the latest 10-K.",
+            "description": "A fiscal year (FY2025), quarter (Q2 FY2026) or YTD. Omit for all years in a 10-K or quarters in a 10-Q.",
+        },
+        "form": {
+            "type": "string",
+            "enum": ["10-K", "10-Q"],
+            "default": "10-K",
+            "description": "Use the latest annual (10-K) or quarterly (10-Q) filing.",
         },
     },
     required=["identifier"],
 )
-async def edgar_breakdown(identifier: str, by: str = "segment", period: str | None = None) -> ToolResponse:
+async def edgar_breakdown(
+    identifier: str, by: str = "segment", period: str | None = None, form: str = "10-K"
+) -> ToolResponse:
     """Use the same filing for the rows, the totals and the source citation."""
     if not isinstance(identifier, str) or not identifier.strip():
         return error("Provide a company ticker, CIK or name.", error_code="INVALID_ARGUMENTS")
     if by not in SUPPORTED_ALIASES:
         return error(f"Choose by from {', '.join(SUPPORTED_ALIASES)}.", error_code="INVALID_ARGUMENTS")
+    if form not in ("10-K", "10-Q"):
+        return error("Choose 10-K or 10-Q for form.", error_code="INVALID_ARGUMENTS")
     if period is not None and (not isinstance(period, str) or not period.strip()):
-        return error("Pass a fiscal year such as FY2025 or omit period.", error_code="INVALID_ARGUMENTS")
+        return error("Pass a fiscal year, quarter or YTD, or omit period.", error_code="INVALID_ARGUMENTS")
 
     company = resolve_company(identifier)
-    # Most companies have a 10-K in recent submissions. Fetch older pages only
-    # when needed, for example for an issuer that no longer files.
-    filing = company.get_filings(form="10-K", amendments=False, trigger_full_load=False).latest()
+    # Fetch older pages only if the requested form is absent from recent submissions.
+    filing = company.get_filings(form=form, amendments=False, trigger_full_load=False).latest()
     if filing is None:
-        filing = company.get_filings(form="10-K", amendments=False).latest()
+        filing = company.get_filings(form=form, amendments=False).latest()
     if filing is None:
-        return error(f"No 10-K found for {identifier}.", error_code="FILING_NOT_FOUND")
+        return error(f"No {form} found for {identifier}.", error_code="FILING_NOT_FOUND")
 
     financials = Financials.extract(filing)
     if financials is None:
-        return error(f"10-K {filing.accession_number} has no XBRL data.", error_code="NO_XBRL_DATA")
+        return error(f"{form} {filing.accession_number} has no XBRL data.", error_code="NO_XBRL_DATA")
 
     try:
         bd = financials.breakdown("Revenue", by=by, period=period)

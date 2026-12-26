@@ -2,6 +2,7 @@
 
 Microsoft FY2026 10-K, 0001193125-26-323660, segment and geographic revenue.
 UnitedHealth FY2025 10-K, 0000731766-26-000062, Optum subtotal and eliminations.
+BorgWarner Q2 2026 10-Q, 0000908255-26-000051, quarterly and year-to-date net sales.
 """
 
 import gzip
@@ -23,7 +24,7 @@ pytestmark = [pytest.mark.fast, pytest.mark.asyncio]
 
 @pytest.fixture(scope="module")
 def reports(tmp_path_factory):
-    """Parse the same offline 10-K instances used by the breakdown engine tests."""
+    """Parse original XBRL instances without calling the SEC."""
     result = {}
     for directory in ("msft/10k_2026", "unh/10k_2025"):
         source = Path(__file__).parents[1] / "fixtures" / "xbrl_gz" / directory
@@ -33,6 +34,10 @@ def reports(tmp_path_factory):
         for gz in source.glob("*.gz"):
             (dest / gz.stem).write_bytes(gzip.decompress(gz.read_bytes()))
         result[meta["ticker"]] = filing, XBRL.from_directory(dest)
+    result["BWA"] = (
+        Filing(908255, "BORGWARNER INC", "10-Q", "2026-08-05", "0000908255-26-000051"),
+        XBRL.from_directory(Path(__file__).parents[1] / "fixtures/xbrl/bwa/10q_2026q2"),
+    )
     return result
 
 
@@ -60,6 +65,8 @@ async def test_discovery_and_three_years_from_one_filing(company):
     assert tool.annotations.readOnlyHint
     assert tool.inputSchema["required"] == ["identifier"]
     assert tool.inputSchema["properties"]["by"]["default"] == "segment"
+    assert tool.inputSchema["properties"]["form"]["default"] == "10-K"
+    assert tool.inputSchema["properties"]["form"]["enum"] == ["10-K", "10-Q"]
 
     result = await call(identifier="MSFT")
     company.get_filings.assert_called_once_with(form="10-K", amendments=False, trigger_full_load=False)
@@ -74,6 +81,28 @@ async def test_discovery_and_three_years_from_one_filing(company):
     }
     assert data["reconciliation"]["2026-06-30"]["consolidated"] == 331_839_000_000
     assert [data["reconciliation"][p]["status"] for p in data["periods"]] == ["tie"] * 3
+
+
+@pytest.mark.parametrize("selector, label, sales, total", [
+    ({}, "Q2 FY2026", 1_442_000_000, 3_648_000_000),
+    ({"period": "Q2 FY2026"}, "Q2 FY2026", 1_442_000_000, 3_648_000_000),
+    ({"period": "YTD"}, "YTD FY2026", 2_875_000_000, 7_181_000_000),
+])
+async def test_quarter_and_ytd_have_the_same_end_date(company, reports, selector, label, sales, total):
+    # BorgWarner, segment net sales for three and six months ended June 30, 2026.
+    company.get_filings.return_value.latest.return_value = reports["BWA"][0]
+    result = await call(identifier="BWA", form="10-Q", **selector)
+    assert result["success"], result
+    company.get_filings.assert_called_once_with(form="10-Q", amendments=False, trigger_full_load=False)
+    data = result["data"]
+    assert data["filing"]["accession_number"] == "0000908255-26-000051"
+    end = "2026-06-30"
+    assert data["periods"] == ([end] if selector.get("period") == label else [end, "2025-06-30"])
+    assert data["period_labels"][end] == label
+    turbos, = [r for r in data["rows"] if r["member"] == "bwa:TurbosThermalTechnologiesMember"]
+    assert turbos["amounts"][end] == sales
+    assert data["reconciliation"][end]["consolidated"] == total
+    assert data["reconciliation"][end]["status"] == "tie_with_reconciling"
 
 
 async def test_geography_and_period(company):
@@ -99,7 +128,7 @@ async def test_subtotals_and_eliminations_keep_their_roles(company, reports):
     assert rec["consolidated"] == 447_567_000_000
 
 
-@pytest.mark.parametrize("params", [{"by": "segmnt"}, {"period": ""}, {"period": "FY1999"}])
+@pytest.mark.parametrize("params", [{"by": "segmnt"}, {"period": ""}, {"period": "FY1999"}, {"form": "8-K"}])
 async def test_invalid_input(company, params):
     result = await call(identifier="MSFT", **params)
     assert not result["success"]
@@ -114,6 +143,14 @@ async def test_missing_annual_filing_and_missing_xbrl(company, monkeypatch):
     company.get_filings.return_value.latest.return_value = None
     result = await call(identifier="MSFT")
     assert result["error_code"] == "FILING_NOT_FOUND"
+
+
+async def test_missing_quarterly_filing_does_not_fall_back_to_annual(company):
+    company.get_filings.return_value.latest.return_value = None
+    result = await call(identifier="MSFT", form="10-Q")
+    company.get_filings.assert_called_with(form="10-Q", amendments=False)
+    assert result["error_code"] == "FILING_NOT_FOUND"
+    assert "10-Q" in result["error"]
 
 
 async def test_searches_older_pages_only_if_necessary(company, reports):
