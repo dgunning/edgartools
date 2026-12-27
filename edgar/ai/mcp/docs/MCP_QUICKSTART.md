@@ -401,7 +401,7 @@ Get revenue by segment, geography, product or industry in the latest 10-K or 10-
 - `identifier` (required) accepts a ticker, CIK or name.
 - `by` defaults to `segment`. Other options are `geography`, `product` and `industry`.
 - `form` defaults to `10-K`. Use `10-Q` for quarterly results.
-- `period` selects a fiscal year such as `FY2025`, a quarter such as `Q2 FY2026`, or `YTD` for year-to-date figures. Omit it to return all years in a 10-K or all quarters in a 10-Q.
+- `period` selects a fiscal year such as `FY2025`, a quarter such as `Q2 FY2026`, or `YTD` for a 10-Q's year-to-date figures. Omit it to return all years in a 10-K, or the current quarter and the same quarter a year earlier in a 10-Q.
 
 ## Environment Variables
 

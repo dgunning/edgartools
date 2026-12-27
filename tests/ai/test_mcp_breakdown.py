@@ -145,6 +145,21 @@ async def test_missing_annual_filing_and_missing_xbrl(company, monkeypatch):
     assert result["error_code"] == "FILING_NOT_FOUND"
 
 
+async def test_ytd_on_annual_filing_points_to_the_10q(company):
+    # Microsoft does report segments, so "no segment data" would mislead the caller.
+    result = await call(identifier="MSFT", period="YTD")
+    assert result["error_code"] == "INVALID_ARGUMENTS"
+    assert "10-Q" in result["error"]
+    company.get_filings.assert_not_called()
+
+
+async def test_fiscal_year_on_quarterly_filing_lists_valid_periods(company, reports):
+    company.get_filings.return_value.latest.return_value = reports["BWA"][0]
+    result = await call(identifier="BWA", form="10-Q", period="FY2025")
+    assert result["error_code"] == "INVALID_ARGUMENTS"
+    assert result["suggestions"] == ["Q2 FY2026", "Q2 FY2025", "YTD FY2026", "YTD FY2025"]
+
+
 async def test_missing_quarterly_filing_does_not_fall_back_to_annual(company):
     company.get_filings.return_value.latest.return_value = None
     result = await call(identifier="MSFT", form="10-Q")

@@ -27,7 +27,10 @@ from edgar.xbrl.segments.axes import SUPPORTED_ALIASES
         },
         "period": {
             "type": "string",
-            "description": "A fiscal year (FY2025), quarter (Q2 FY2026) or YTD. Omit for all years in a 10-K or quarters in a 10-Q.",
+            "description": (
+                "A fiscal year (FY2025) in a 10-K; a quarter (Q2 FY2026) or YTD in a 10-Q. Omit for all years in "
+                "a 10-K, or the current quarter and the same quarter a year earlier in a 10-Q."
+            ),
         },
         "form": {
             "type": "string",
@@ -50,6 +53,11 @@ async def edgar_breakdown(
         return error("Choose 10-K or 10-Q for form.", error_code="INVALID_ARGUMENTS")
     if period is not None and (not isinstance(period, str) or not period.strip()):
         return error("Pass a fiscal year, quarter or YTD, or omit period.", error_code="INVALID_ARGUMENTS")
+    if form == "10-K" and period is not None and period.strip().upper() == "YTD":
+        return error(
+            "YTD applies only to a 10-Q. Pass form='10-Q', or a fiscal year such as FY2025 for a 10-K.",
+            error_code="INVALID_ARGUMENTS",
+        )
 
     company = resolve_company(identifier)
     # Fetch older pages only if the requested form is absent from recent submissions.

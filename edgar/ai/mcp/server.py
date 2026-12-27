@@ -21,7 +21,7 @@ Tools:
 - edgar_ownership: Insider transactions, fund portfolios
 - edgar_monitor: Real-time SEC filings feed
 - edgar_trends: Financial time series with growth rates
-- edgar_breakdown: Revenue by segment, geography, product or industry in the latest 10-K
+- edgar_breakdown: Revenue by segment, geography, product or industry in the latest 10-K or 10-Q
 - edgar_screen: Company discovery by industry, exchange, state
 - edgar_fund: Fund, ETF, BDC, money market data
 - edgar_proxy: Executive compensation and governance (DEF 14A)
@@ -122,7 +122,7 @@ EXAMINE specific filings:
 
 ANALYZE financial data:
 - edgar_trends: Revenue, income, EPS time series with growth rates
-- edgar_breakdown: Revenue by segment, geography, product or industry, reconciled by year in the latest 10-K
+- edgar_breakdown: Revenue by segment, geography, product or industry, reconciled by period in the latest 10-K or 10-Q
 - edgar_compare: Side-by-side company comparison on financial metrics
 - edgar_ownership: Insider transactions (Form 4) or institutional portfolios (13F)
 - edgar_fund: Mutual fund, ETF, BDC, and money market fund data
@@ -312,11 +312,12 @@ Get latest SEC filings in real-time.
 ```
 
 ### edgar_breakdown
-Break down revenue in the latest 10-K and check each year's consolidated total.
+Break down revenue in the latest 10-K (default) or 10-Q and check each period's consolidated total.
 
 ```json
 {"identifier": "MSFT"}
 {"identifier": "MSFT", "by": "geography", "period": "FY2025"}
+{"identifier": "BWA", "form": "10-Q", "period": "YTD"}
 ```
 
 ### edgar_trends

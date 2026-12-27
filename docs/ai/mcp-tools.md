@@ -251,7 +251,7 @@ Break down revenue in the latest 10-K or 10-Q. All figures come from that one fi
 | `identifier` | Ticker, CIK, or company name (required) |
 | `by` | `segment` (default), `geography`, `product`, or `industry`, when tagged in the filing |
 | `form` | `10-K` (default) for annual results or `10-Q` for quarterly results |
-| `period` | A fiscal year such as `FY2025`, a quarter such as `Q2 FY2026`, or `YTD`. Omit for all years in a 10-K or all quarters in a 10-Q. |
+| `period` | A fiscal year such as `FY2025`, a quarter such as `Q2 FY2026`, or `YTD` (10-Q only). Omit for all years in a 10-K, or the current quarter and the same quarter a year earlier in a 10-Q. |
 
 ```json
 {"identifier": "MSFT", "by": "geography", "period": "FY2025"}
