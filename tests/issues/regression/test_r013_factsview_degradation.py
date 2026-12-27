@@ -90,6 +90,44 @@ def test_by_statement_type_finds_secondary_role_facts(xbrl):
     )
 
 
+def test_from_statement_finds_secondary_role_facts(xbrl):
+    """FactQuery.from_statement() must match statement_types membership like by_statement_type()."""
+    aapl_fixture = Path(__file__).resolve().parents[2] / "fixtures" / "xbrl" / "aapl" / "10k_2023"
+    aapl_xbrl = XBRL.from_directory(str(aapl_fixture))  # Apple FY2023 10-K, 0000320193-23-000106
+
+    # NetIncomeLoss is primary on IncomeStatement and secondary on CashFlowStatement.
+    q_from = aapl_xbrl.facts.query().by_concept('us-gaap:NetIncomeLoss').from_statement('CashFlowStatement')
+    q_by = aapl_xbrl.facts.query().by_concept('us-gaap:NetIncomeLoss').by_statement_type('CashFlowStatement')
+
+    assert q_from._statement_type == 'CashFlowStatement'
+    assert len(q_from.execute()) == len(q_by.execute()) == 15
+    df = q_from.to_dataframe()
+    assert len(df) == len(q_from.to_pandas()) == 6
+    fy23 = df[(~df['is_dimensioned']) & (df['period_end'] == '2023-09-30')]
+    assert fy23['numeric_value'].iloc[0] == 96_995_000_000.0
+    assert repr(q_from) == repr(q_by)
+
+    # Tesla Q2 2024 10-Q (0001628280-24-032662): AccountsReceivableNetCurrent in Disclosures.
+    tsla_df = xbrl.facts.query().by_concept('us-gaap:AccountsReceivableNetCurrent').from_statement('Disclosures').to_dataframe()
+    assert len(tsla_df) == 6
+    assert 3_737_000_000.0 in tsla_df['numeric_value'].tolist()
+
+    # Empty/unknown statement returns 0 rows; scalar fallback and None statement_types stay safe.
+    assert xbrl.facts.query().from_statement('').execute() == []
+    assert xbrl.facts.query().from_statement('NonExistentStatement').execute() == []
+
+    from edgar.xbrl.facts import FactQuery
+    synthetic = [
+        {'concept': 'a', 'statement_type': 'BalanceSheet'},
+        {'concept': 'b', 'statement_type': 'IncomeStatement', 'statement_types': None},
+        {'concept': 'c', 'statement_type': None},
+    ]
+    stub = type('StubView', (), {'get_facts': lambda self: synthetic})()
+    assert [f['concept'] for f in FactQuery(stub).from_statement('BalanceSheet').execute()] == ['a']
+    assert [f['concept'] for f in FactQuery(stub).from_statement('IncomeStatement').execute()] == ['b']
+    assert [f['concept'] for f in FactQuery(stub).from_statement(None).execute()] == ['c']
+
+
 def test_by_statement_type_still_matches_the_primary_statement(xbrl):
     """Widening to membership must not lose what equality already matched."""
     for statement_type in ('IncomeStatement', 'BalanceSheet'):

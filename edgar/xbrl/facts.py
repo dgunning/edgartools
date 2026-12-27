@@ -810,7 +810,7 @@ class FactQuery:
         # scalar is still honoured so a fact enriched by an older path, or one
         # that carries no list, filters as before.
         self._filters.append(
-            lambda f: statement_type in f.get('statement_types', [])
+            lambda f: statement_type in (f.get('statement_types') or ())
             or f.get('statement_type') == statement_type
         )
         return self
@@ -1012,8 +1012,7 @@ class FactQuery:
             Self for method chaining
         """
         self._statement_type = statement_type
-        self._filters.append(lambda f: f.get('statement_type') == statement_type)
-        return self
+        return self.by_statement_type(statement_type)
 
     def transform(self, transform_fn: Callable[[Any], Any]) -> 'FactQuery':
         """
