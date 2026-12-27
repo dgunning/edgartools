@@ -407,6 +407,10 @@ _FISCAL_LABELS = [
     re.compile(r'^FY\s*-?\s*(?P<y>\d{4}|\d{2})$', re.IGNORECASE),
 ]
 
+# The word under the quarter where each period has an amount and a change column, with its
+# footnote letter: TSMC's "3Q26" over "Amount" and a raised "a" reads "3Q26 Amounta".
+_AMOUNT_SUBHEADER = re.compile(r'\s+(?:-\s+)?Amounts?[a-z]?$')
+
 _MONTH_NUMBERS = {
     'january': 1, 'february': 2, 'march': 3, 'april': 4,
     'may': 5, 'june': 6, 'july': 7, 'august': 8,
@@ -448,6 +452,7 @@ def _parse_fiscal_label(header: str) -> Optional[Dict[str, object]]:
     Turning "Q4 - 2024" into dates needs the company's fiscal calendar (GH #2074), so
     period_start and period_end stay None.
     """
+    header = _AMOUNT_SUBHEADER.sub('', header)
     for pattern in _FISCAL_LABELS:
         m = pattern.match(header)
         if not m:
