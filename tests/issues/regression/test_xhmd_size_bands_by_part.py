@@ -127,12 +127,11 @@ def test_ten_q_part_ii_items_are_not_judged_by_part_i_bands(rel, len_item_1, len
     # IBM 118,852 -> 118,840 and KO 103,213 -> 103,212 for GH #1485: tables whose
     # title row heads their column labels now print the title as a caption line and
     # detect the header below it. Words identical and in order (18,074 and 16,235).
-    # IBM 118,840 -> 118,860 and KO 103,212 -> 103,213 for GH #2195: a row's width
-    # now ignores trailing empty cells, so an amount cell keeps its "$" apart from
-    # the number (8,060 -> "$  8,060"). Spaces only: no letter, digit or symbol
-    # changed, and the text is identical once whitespace is removed.
+    # IBM 118,840 -> 118,860 for GH #2195: "Client Financing Receivables" heads only some
+    # columns of its two tables, so it is a header row and the columns are laid out again.
+    # The same characters in the same order; only the spacing differs.
     ("ibm/10q/ibm-10-q-2025-07-24.html", 118_860),
-    ("ko/10q/ko-10-q-2025-07-24.html", 103_213),
+    ("ko/10q/ko-10-q-2025-07-24.html", 103_212),
     ("tsla/10q/tsla-10-q-2025-07-24.html", 65_475),
 ])
 def test_part_i_item_1_is_still_enforced(rel, expected):
