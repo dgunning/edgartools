@@ -21,10 +21,18 @@ and the current quarter's index, so a recording would stop matching the URLs
 the code asks for as soon as the quarter turns. The value assertions are pinned
 to periods that stay in the comparative columns for at least two more annual
 filings.
+
+SEC's full-text search sometimes ignores the ``items`` filter and answers for
+another 8-K item (GH #2207). ``search_filings`` raises when it does. That is not
+README drift, so the item 1.05 result is then not checked, with a warning; the
+rest of its block still is. Any other error or wrong result fails.
 """
 import ast
+import json
 import re
+import warnings
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -75,9 +83,13 @@ def check_nvda_five_years(result, ns):
 
 
 def check_search(result, ns):
-    from edgar import Filing
     assert result.total == ITEM_105_8KS_IN_2025
     assert all(r.form.startswith("8-K") for r in result)
+    check_tariff_search(ns)
+
+
+def check_tariff_search(ns):
+    from edgar import Filing
     tariff_hits = ns["results"]
     assert len(tariff_hits) > 0
     # start_date alone: EFTS ignores a one-sided range unless both bounds are
@@ -205,6 +217,43 @@ def run_block(source: str, ns: dict):
     return eval(compile(ast.Expression(last.value), "<README>", "eval"), ns) if last else None  # noqa: S307 - our own README
 
 
+def sec_ignored_items_filter(exc: Exception) -> bool:
+    """SEC answered an ``items`` search with filings for other items (GH #2207).
+
+    The offline tests in tests/issues/regression/test_issue_2207.py check that the
+    filter is sent, so this can't hide a request of ours that left it out.
+    """
+    from edgar.exceptions import TransportError
+    return (isinstance(exc, TransportError) and exc.status_code == 200
+            and "SEC ignored the items filter" in str(exc))
+
+
+def run_and_check(line: int, source: str, ns: dict) -> None:
+    """Run one README block and check its result and the output it shows."""
+    (check,) = check_for(source)
+    try:
+        result = run_block(source, ns)
+    except Exception as exc:
+        if check is not check_search or not sec_ignored_items_filter(exc):
+            raise AssertionError(f"README.md:{line} raised {type(exc).__name__}: {exc}\n{source}") from exc
+        # The items search is the block's last line, so the tariff search before it has run
+        warnings.warn(f"README.md:{line} item 1.05 search not checked: {exc}", stacklevel=2)
+        try:
+            check_tariff_search(ns)
+        except AssertionError as failure:
+            raise AssertionError(f"README.md:{line} tariff search failed: {failure}\n{source}") from failure
+        return
+    try:
+        check(result, ns)
+    except AssertionError as exc:
+        raise AssertionError(f"README.md:{line} result failed {check.__name__}: {exc}\n{source}") from exc
+    shown = [m.group(1).strip() for m in re.finditer(r"^\s*#>(.*)$", source, re.MULTILINE)]
+    if shown:
+        text = " ".join(rendered(result).split())
+        missing = [s for s in shown if " ".join(s.split()) not in text]
+        assert not missing, f"README.md:{line} shows output not in the result: {missing}"
+
+
 def rendered(value) -> str:
     from edgar.richtools import repr_rich
     try:
@@ -221,17 +270,68 @@ def test_readme_python_blocks_run_and_their_results_check_out(monkeypatch):
     monkeypatch.setattr(edgar, "set_identity", identities.append)
     ns = {"__name__": "__readme__", "_identities": identities}
     for line, source in readme_python_blocks():
-        try:
-            result = run_block(source, ns)
-        except Exception as exc:
-            raise AssertionError(f"README.md:{line} raised {type(exc).__name__}: {exc}\n{source}") from exc
-        (check,) = check_for(source)
-        try:
-            check(result, ns)
-        except AssertionError as exc:
-            raise AssertionError(f"README.md:{line} result failed {check.__name__}: {exc}\n{source}") from exc
-        shown = [m.group(1).strip() for m in re.finditer(r"^\s*#>(.*)$", source, re.MULTILINE)]
-        if shown:
-            text = " ".join(rendered(result).split())
-            missing = [s for s in shown if " ".join(s.split()) not in text]
-            assert not missing, f"README.md:{line} shows output not in the result: {missing}"
+        run_and_check(line, source, ns)
+
+
+def _tariff_namespace(filed="2025-03-01"):
+    """What the README's tariff search leaves behind for its check."""
+    from edgar import Filing
+    accession_no = "0000320193-25-000079"
+    filing = Filing(form="10-K", filing_date=filed, company="Apple Inc.", cik=320193, accession_no=accession_no)
+    hit = SimpleNamespace(accession_number=accession_no, form="10-K", filed=filed, company="Apple Inc.",
+                          get_filing=lambda: filing)
+    return {"results": [hit], "hit": hit}
+
+
+def _items_search_block() -> tuple[int, str]:
+    """The README's own item 1.05 search, without the live tariff search above it."""
+    line, source = next((n, s) for n, s in readme_python_blocks() if check_for(s) == [check_search])
+    return line, "from edgar import search_filings\n" + source[source.index("search_filings(forms="):]
+
+
+def _serve_efts(monkeypatch, items_per_hit):
+    """Answer every EFTS request with one 8-K hit per item list."""
+    hits = [{"_id": f"0000123456-25-{i:06d}:doc.htm",
+             "_source": {"adsh": f"0000123456-25-{i:06d}", "form": "8-K", "file_date": "2025-06-02",
+                         "display_names": ["ACME CORP  (CIK 0000123456)"], "ciks": ["0000123456"], "items": items}}
+            for i, items in enumerate(items_per_hit)]
+    body = json.dumps({"hits": {"total": {"value": len(hits), "relation": "eq"}, "hits": hits}}).encode()
+    monkeypatch.setattr("edgar.httprequests.get_with_retry", lambda *a, **k: SimpleNamespace(content=body))
+
+
+@pytest.mark.fast
+def test_items_search_is_checked_when_sec_applies_the_filter(monkeypatch, recwarn):
+    _serve_efts(monkeypatch, [["1.05"]] * ITEM_105_8KS_IN_2025)
+    run_and_check(*_items_search_block(), _tariff_namespace())
+    assert not [w for w in recwarn if "not checked" in str(w.message)]
+
+
+@pytest.mark.fast
+def test_sec_ignoring_the_items_filter_does_not_fail_the_readme(monkeypatch):
+    # On 2026-12-28 EFTS answered items=1.05 with item 5.02 filings (GH #2207)
+    _serve_efts(monkeypatch, [["5.02", "9.01"]] * 3)
+    with pytest.warns(UserWarning, match="item 1.05 search not checked"):
+        run_and_check(*_items_search_block(), _tariff_namespace())
+
+
+@pytest.mark.fast
+@pytest.mark.filterwarnings("ignore:README.md")
+def test_the_tariff_search_is_still_checked_when_sec_ignores_the_items_filter(monkeypatch):
+    _serve_efts(monkeypatch, [["5.02", "9.01"]] * 3)
+    with pytest.raises(AssertionError, match="the date range was not applied"):
+        run_and_check(*_items_search_block(), _tariff_namespace(filed="2024-03-01"))
+
+
+@pytest.mark.fast
+def test_a_wrong_total_for_the_right_item_still_fails(monkeypatch):
+    _serve_efts(monkeypatch, [["1.05"]] * 3)
+    with pytest.raises(AssertionError, match="result failed check_search"):
+        run_and_check(*_items_search_block(), _tariff_namespace())
+
+
+@pytest.mark.fast
+def test_another_search_error_still_fails(monkeypatch):
+    body = json.dumps({"errorType": "ResponseError", "errorMessage": "bad query"}).encode()
+    monkeypatch.setattr("edgar.httprequests.get_with_retry", lambda *a, **k: SimpleNamespace(content=body))
+    with pytest.raises(AssertionError, match="raised TransportError: EFTS search failed"):
+        run_and_check(*_items_search_block(), _tariff_namespace())
