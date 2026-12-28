@@ -926,6 +926,33 @@ def extract_performance_table(html: str) -> Tuple[List[Dict],
     return all_performance, best_quarter, worst_quarter
 
 
+# Form N-1A Item 3 prescribes the wording: "the Fund's portfolio turnover rate was __% of the
+# average value of its portfolio".
+_PRESCRIBED_RATE_RE = re.compile(
+    r'\b(\d[\d,]*(?:\.\d+)?)\s*%\s+(?:\([^)]*\)\s+)?of\s+(?:the|its)\s+average\s+(?:\w+\s+)?value\b',
+    re.IGNORECASE
+)
+_SHORT_RATE_RE = re.compile(
+    r'(?:\s+rate)?(?:[^.%:]{0,150}\b(?:was|were|is)|\s*:)\s*(?:approximately\s+)?(\d[\d,]*(?:\.\d+)?)\s*%',
+    re.IGNORECASE
+)
+
+
+def _portfolio_turnover_rate(text: str) -> Optional[str]:
+    """
+    Return the portfolio turnover rate the filing states, or None if it states none.
+
+    A new fund states no rate. The next "%" in its document is not a rate but, usually, its
+    "invests at least 80%" policy.
+    """
+    mentions = [m.end() for m in re.finditer(r'portfolio\s+turnover', text, re.IGNORECASE)]
+    for rate in [_PRESCRIBED_RATE_RE.search(text, end, end + 500) for end in mentions] + \
+                [_SHORT_RATE_RE.match(text, end) for end in mentions]:
+        if rate:
+            return rate.group(1).replace(',', '')
+    return None
+
+
 def extract_fund_metadata(html: str) -> Dict:
     """
     Extract fund-level metadata from 497K HTML.
@@ -951,17 +978,9 @@ def extract_fund_metadata(html: str) -> Dict:
         'min_investments': {},
     }
 
-    # Portfolio turnover — look for "XX%" near "portfolio turnover"
-    turnover_pattern = re.compile(
-        r'portfolio\s+turnover.*?(\d+(?:\.\d+)?)\s*%',
-        re.IGNORECASE | re.DOTALL
-    )
-    match = turnover_pattern.search(text)
-    if match:
-        try:
-            result['portfolio_turnover'] = Decimal(match.group(1))
-        except (InvalidOperation, ValueError):
-            pass
+    turnover_rate = _portfolio_turnover_rate(text)
+    if turnover_rate:
+        result['portfolio_turnover'] = Decimal(turnover_rate)
 
     # Investment objective — usually first substantive paragraph after "Investment Objective"
     obj_pattern = re.compile(
