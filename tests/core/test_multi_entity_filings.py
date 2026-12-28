@@ -1,8 +1,10 @@
 """Tests for multi-entity filing support (Issue #400)"""
 
+from pathlib import Path
+
 import pytest
 from edgar import find, get_filings, set_identity
-from edgar._filings import Filing, get_by_accession_number_enriched
+from edgar._filings import Filing, Filings, get_by_accession_number_enriched, read_form_index_file
 from rich import print
 
 
@@ -113,6 +115,31 @@ class TestMultiEntityFilings:
         assert filing.cik == 12345  # Original property still works
         assert filing.company == "Test Corp"
         assert filing.accession_no == "0001234567-24-000003"
+
+    @pytest.mark.fast
+    def test_negative_index_enrichment_matches_positive_index(self):
+        """Negative indexes in Filings.get_filing_at() must enrich the same row as positive ones."""
+        form_idx = Path(__file__).resolve().parents[2] / "data" / "form.idx"
+        filings = Filings(read_form_index_file(form_idx.read_text(encoding="utf-8", errors="replace")))
+
+        # Single-entity filing (Apple Q1 FY2024 10-Q, 0000320193-24-000006) in a <=10 row slice
+        aapl_10q = filings.filter(ticker="AAPL", form="10-Q")
+        assert len(aapl_10q) == 1
+        last_aapl = aapl_10q[-1]
+        assert last_aapl.accession_no == "0000320193-24-000006"
+        assert last_aapl._related_entities == []
+        with pytest.raises(IndexError):
+            _ = aapl_10q[-2]
+
+        # Multi-entity filing (0001946472-24-000005) positioned past row 10
+        accs = filings.data["accession_number"].to_pylist()
+        last_idx = max(i for i, acc in enumerate(accs) if acc == "0001946472-24-000005")
+        sub = Filings(filings.data.slice(0, last_idx + 1))
+        pos, neg = sub[len(sub) - 1], sub[-1]
+        assert neg._related_entities == pos._related_entities
+        assert neg.is_multi_entity is True
+        assert neg.all_ciks == [1477336, 1946472]
+        assert len(neg.all_entities) == 2
 
 
 if __name__ == "__main__":

@@ -721,6 +721,8 @@ class Filings:
         """Get filing at index, optionally enriching with related entities"""
         # Get the primary filing data
         accession_no = self.data['accession_number'][item].as_py()
+        if item < 0:
+            item += len(self.data)
 
         related_entities = []
         if enrich:

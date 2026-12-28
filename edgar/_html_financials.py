@@ -263,7 +263,9 @@ def _quarter_column_positions(table, filing_year, fiscal_year_end=None):
     """Keep unique quarterly amount columns, newest comparison first."""
     headers = [str(col) for col in table.dataframe.columns]
     compact = any(re.search(r'\b(?:[1-4]Q|Q[1-4])\s*\d{2,4}\b', h, re.I) for h in headers)
-    dated = any(_parse_period_header(h)['duration_months'] == 3 for h in headers)
+    # A fiscal label such as "3Q26" has a three-month duration but no date (GH #2245).
+    parsed = [_parse_period_header(h) for h in headers]
+    dated = any(p['duration_months'] == 3 and p['period_end'] is not None for p in parsed)
     if compact and dated and fiscal_year_end is None:
         return []  # Compact fiscal labels cannot establish calendar identity alone.
     if fiscal_year_end is not None and (
