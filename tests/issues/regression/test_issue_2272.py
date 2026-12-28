@@ -128,3 +128,45 @@ def test_fallback_returns_name_only_if_it_belongs_to_pay_member():
     proxy = _make_proxy(rows)
     assert proxy.peo_name is None
     assert proxy.peo_total_comp == Decimal("16191127")
+
+
+def _filed(name, period_end, pay):
+    """Rows for one untagged PeoName and (member, total, actually paid) as filed."""
+    rows = [{"concept": "ecd:PeoName", "period_end": period_end, "value": name, "numeric_value": None, "dim_ecd_IndividualAxis": None}]
+    for concept, i in (("ecd:PeoTotalCompAmt", 1), ("ecd:PeoActuallyPaidCompAmt", 2)):
+        rows += [{"concept": concept, "period_end": period_end, "value": str(p[i]), "numeric_value": p[i], "dim_ecd_IndividualAxis": p[0]} for p in pay]
+    return rows
+
+
+AIR_PRODUCTS_NAME = (
+    "Reflects compensation for our Chief Executive Officer, Eduardo Menezes, who served as our "
+    "Principal Executive Officer (\u201cPEO\u201d) from February 7, 2025 until the end of fiscal 2025."
+)
+
+
+@pytest.mark.fast
+@pytest.mark.parametrize("name, period_end, pay, total, paid", [
+    # Caterpillar, 0001308179-26-000358
+    ("Mr. Creed", "2025-12-31",
+     [("CAT:Mr.UmplebyMember", 22191496, 82309936), ("CAT:Mr.CreedMember", 17008077, 49423389)], "17008077", "49423389"),
+    # Ford, 0001552781-26-000164: neither the name nor the first pay row has a member
+    ("James D. Farley, Jr.", "2025-12-31",
+     [(None, 27519558, 49214346), ("ecd:PeoMember", 27519558, 49214346)], "27519558", "49214346"),
+    # Visa, 0001308179-25-000635: the member is misspelled as filed (Mclnerney, with an l)
+    ("McInerney", "2025-09-30",
+     [("v:KellyMember", 0, 0), ("v:MclnerneyMember", 31560660, 55819305)], "31560660", "55819305"),
+    # Air Products, 0001308179-25-000643: the name is a sentence
+    (AIR_PRODUCTS_NAME, "2025-09-30",
+     [("apd:MenezesMember", 11809287, 8937446), ("apd:GhasemiMember", 23418863, 15415851)], "11809287", "8937446"),
+], ids=["caterpillar", "ford", "visa", "air-products"])
+def test_name_and_pay_as_filed(name, period_end, pay, total, paid):
+    proxy = _make_proxy(_filed(name, period_end, pay))
+    assert (proxy.peo_name, proxy.peo_total_comp, proxy.peo_actually_paid_comp) == (name, Decimal(total), Decimal(paid))
+
+
+@pytest.mark.fast
+def test_lone_name_is_not_given_to_one_of_two_paid_people():
+    rows = _filed("Pat Smith", "2025-12-31", [("x:JonesMember", 100, 10), ("x:BrownMember", 200, 20)])
+    proxy = _make_proxy(rows)
+    assert proxy.peo_name is None
+    assert proxy.peo_total_comp == Decimal("100")

@@ -103,16 +103,13 @@ class ProxyStatement:
             return self._xbrl_data.facts.to_dataframe()
         return None
 
-    def _get_concept_value(
-        self, concept: str, numeric: bool = False, member_id: Optional[str] = None
-    ) -> Optional[str]:
+    def _get_concept_value(self, concept: str, numeric: bool = False) -> Optional[str]:
         """
         Extract the most recent value for a specific XBRL concept.
 
         Args:
             concept: XBRL concept name (e.g., 'ecd:PeoName')
             numeric: If True, return numeric_value instead of value
-            member_id: If provided, restrict to this dim_ecd_IndividualAxis member
 
         Returns:
             The value as string, or None if not found
@@ -122,8 +119,6 @@ class ProxyStatement:
 
         df = self._facts_dataframe
         data = df[df['concept'] == concept]
-        if member_id is not None and 'dim_ecd_IndividualAxis' in data.columns:
-            data = data[data['dim_ecd_IndividualAxis'] == member_id]
 
         if len(data) == 0:
             return None
@@ -136,9 +131,7 @@ class ProxyStatement:
             return data.iloc[0]['numeric_value']
         return data.iloc[0]['value']
 
-    def _get_concept_series(
-        self, concept: str, member_id: Optional[str] = None
-    ) -> pd.DataFrame:
+    def _get_concept_series(self, concept: str) -> pd.DataFrame:
         """
         Extract a time series for a specific XBRL concept.
 
@@ -149,8 +142,6 @@ class ProxyStatement:
 
         df = self._facts_dataframe
         data = df[df['concept'] == concept].copy()
-        if member_id is not None and 'dim_ecd_IndividualAxis' in data.columns:
-            data = data[data['dim_ecd_IndividualAxis'] == member_id]
 
         if len(data) == 0:
             return pd.DataFrame(columns=['period_end', 'value'])
@@ -180,7 +171,12 @@ class ProxyStatement:
         while len(tokens) > 1 and tokens[-1].lower() in {'jr', 'sr', 'ii', 'iii', 'iv', 'v'}:
             tokens.pop()
         surname = tokens[-1].lower()
-        return len(surname) >= 2 and surname in member.lower()
+        if len(surname) >= 2 and surname in member.lower():
+            return True
+        # The name can be a sentence ("... our CEO, Eduardo Menezes, who served ...")
+        person = re.sub(r'Member$', '', member.split(':')[-1])
+        words = re.findall(r'[A-Z][a-z]+', person)
+        return bool(words) and words[-1] not in ('Peo', 'Former') and words[-1] in tokens
 
     def _is_nonzero_numeric(self, row) -> bool:
         val = self._decimal_or_none(row.get('numeric_value'))
@@ -213,11 +209,10 @@ class ProxyStatement:
                 if self._surname_in_member(name_text, self._row_member(row)):
                     return row
 
-        # 3. If the name has a member but no pay of its own, match an untagged pay row.
-        if name_member is not None:
-            for row in nonzero_rows:
-                if self._row_member(row) is None:
-                    return row
+        # 3. Otherwise match an untagged pay row, whether or not the name is tagged.
+        for row in nonzero_rows:
+            if self._row_member(row) is None:
+                return row
 
         return None
 
@@ -232,7 +227,8 @@ class ProxyStatement:
         non-zero pay row using:
           1. Same dim_ecd_IndividualAxis member.
           2. Untagged name matched by surname against a tagged pay member.
-          3. Tagged name matched to an untagged pay row when it has no pay of its own.
+          3. Any other name matched to an untagged pay row.
+        A lone untagged name goes with the only non-zero pay, if there is just one.
         Falls back to the first non-zero pay row (returning a name only if it
         belongs to that person). Preserves main's first-row choice for multiple
         untagged amounts in the same year.
@@ -306,6 +302,17 @@ class ProxyStatement:
                 name_val = str(name_row['value']) if pd.notna(name_row.get('value')) else None
                 total = self._decimal_or_none(pay_row.get('numeric_value'))
                 return (name_val, total, _paid_for(pay_member))
+
+        # One name and one person with pay: they belong together even if the member
+        # is misspelled (Visa tags McInerney as MclnerneyMember).
+        if len(names_year) == 1 and self._row_member(names_year.iloc[0]) is None:
+            paid_rows = [row for _, row in comp_year.iterrows() if self._is_nonzero_numeric(row)]
+            if len(paid_rows) == 1:
+                return (
+                    str(names_year.iloc[0]['value']),
+                    self._decimal_or_none(paid_rows[0].get('numeric_value')),
+                    _paid_for(self._row_member(paid_rows[0])),
+                )
 
         # No name matched: fall back to first non-zero pay row and only return
         # a name if it belongs to that pay row's member.
