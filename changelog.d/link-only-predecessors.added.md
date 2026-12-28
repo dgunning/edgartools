@@ -1,0 +1,1 @@
+**A company that took over a ticker without continuing the business now points to the earlier registrant.** `get_link_only_predecessors(2142855)` returns Permian Basin Royalty Trust (CIK 319654) for PBT Land & Minerals, and `get_financials()` names that CIK in its warning. `get_facts()` and `get_filings()` never merge such a pair.
