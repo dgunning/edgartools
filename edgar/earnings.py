@@ -41,7 +41,8 @@ logger = logging.getLogger(__name__)
 # Pre-compiled regex patterns for performance
 _QUARTER_PATTERN = re.compile(r'(Dec|Sep|Jun|Mar)\w*\s*\d+,?\s*(\d{4})')
 _YEAR_PATTERN = re.compile(r'\b(19|20)\d{2}\b')
-_CHANGE_COLUMN = re.compile(r'%|\bchange\b|\bchg\b|\bpercent\b|\bvs\b\.?', re.IGNORECASE)
+_CHANGE_COLUMN = re.compile(r'%|\bchange\b|\bchg\b|\bpercent\b|\bvs\b\.?|\binc\s*/\s*\(?\s*dec\s*\)?',
+                            re.IGNORECASE)
 
 
 def _is_change_column(label: str) -> bool:

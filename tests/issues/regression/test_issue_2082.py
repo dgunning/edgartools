@@ -10,8 +10,9 @@ columns: "Quarters Ended December 31, | 2024 | 2023 | Inc/ (Dec)" over the incom
 "In millions | December 31, | 2024 | 2023" over the balance sheet. The phrase never joined the
 years, and "2024" alone is not a period, so 132 of 148 income-statement and cash-flow facts had
 no period_type. A dated phrase now labels the bare years that directly follow it in its row
-("Quarters Ended December 31, - 2024"). The 16 facts left without a period are the four
-"Inc/ (Dec)" change columns of the summary table, which have none.
+("Quarters Ended December 31, - 2024"). The "Inc/ (Dec)" change columns of the summary table
+and its non-GAAP reconciliation give no facts (as "% Change" columns do; GH #2182), so no fact is
+left without a period: the 16 undated facts this PR found on the summary table are gone.
 
 Shape 1: a row of fiscal labels ("1Q24 | 2Q24 | 3Q24 | 4Q24 | FY24", "Q4 FY25 | Q3 FY25 |
 Q4 FY24 | Q/Q | Y/Y") under a row the HTML parser does not take as a header was read as data,
@@ -22,8 +23,8 @@ Coca-Cola and NVIDIA exhibits named in the issue are not committed fixtures.
 
 Ground truth: McDonald's earnings 8-K 0000063908-25-000006 (quarter ended December 31, 2024),
 EX-99.1 committed verbatim under tests/fixtures/html_gz/mcd/8k_2025 (SHA-256 in that README).
-Across the eight committed earnings fixtures (2,604 facts) no fact is added or lost, no value
-changes, and no fact that already had a period gets a different one.
+Across the committed earnings fixtures no fact that already had a period gets a different one,
+and the only facts removed are those from "Inc/ (Dec)" change columns (GH #2182).
 """
 import gzip
 import math
@@ -97,19 +98,29 @@ def test_mcd_balance_sheet_takes_the_date_beside_its_year(mcd_facts, value, peri
     assert (rows.iloc[0]["period_type"], rows.iloc[0]["period_end"]) == ("instant", period_end)
 
 
-def test_mcd_only_the_change_columns_keep_no_period(mcd, mcd_facts):
-    # No fact added or lost, statement by statement
+def test_mcd_change_columns_give_no_facts(mcd, mcd_facts):
+    # GH #2182: "Inc/ (Dec)" columns give no facts, as "% Change" columns do. Before this change
+    # the 16 facts of the summary table's four change columns were the only undated ones
+    # (and the 32 of the reconciliation table's two Inc/ (Dec) columns were undated "unknown"
+    # facts). Now 16 + 32 = 48 facts fewer; the rest is unchanged.
     assert mcd_facts["source_statement"].value_counts().to_dict() == {
-        "income_statement": 108, "unknown": 70, "cash_flow": 40, "balance_sheet": 30}
+        "income_statement": 92, "unknown": 38, "cash_flow": 40, "balance_sheet": 30}
     core = mcd_facts[mcd_facts["source_statement"].isin(["income_statement", "cash_flow"])]
-    undated = core[core["period_type"].isna()]
-    assert len(undated) == 16  # was 132
+    assert len(core[core["period_type"].isna()]) == 0  # was 16, and 132 before GH #2082
 
-    # The 16 are the summary table's four "Inc/ (Dec)" columns, one fact per row and column
+    # The change percentages stay in the table's DataFrame, under their "Inc/ (Dec)" headers
     summary = next(t for t in mcd.financial_tables if "Quarters Ended December 31, - Inc/ (Dec)" in t.dataframe.columns)
-    undated_columns = [c for c in summary.dataframe.columns if _parse_period_header(str(c))["period_type"] is None]
-    assert len(undated_columns) == 4 and all("Inc/ (Dec)" in c for c in undated_columns)
-    assert undated["label"].value_counts().to_dict() == {label: 4 for label in summary.dataframe.index}
+    change_columns = [c for c in summary.dataframe.columns if "Inc/ (Dec)" in c]
+    assert len(change_columns) == 4
+    assert not any(_parse_period_header(str(c))["period_type"] is None for c in summary.dataframe.columns
+                   if c not in change_columns)
+
+    # EPS is an amount in USD/shares, unscaled (GH #2182)
+    eps = core[core["label"].str.lower() == "earnings per share-diluted"]
+    assert set(eps["unit"]) == {"USD/shares"}
+    by_period = {(r.fiscal_period, int(r.fiscal_year)): round(r.numeric_value, 2) for r in eps.itertuples()}
+    assert by_period == {("Q4", 2024): 2.8, ("Q4", 2023): 2.8,
+                         ("FY", 2024): 11.39, ("FY", 2023): 11.56}
 
 
 # --- shape 3: the phrase beside the years -----------------------------------------------
