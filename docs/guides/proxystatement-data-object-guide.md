@@ -83,6 +83,25 @@ comp_df = proxy.executive_compensation  # pd.DataFrame
 | `peo_actually_paid_comp` | `Decimal` | PEO compensation actually paid |
 | `neo_avg_total_comp` | `Decimal` | Non-PEO NEO average total |
 | `neo_avg_actually_paid_comp` | `Decimal` | Non-PEO NEO average CAP |
+| `peo_name` | `str` | The CEO shown, or `None` when the filing does not settle whose pay it is |
+| `peo_count` | `int` | CEOs paid that year; above 1, see `peo_compensation` |
+
+### Years with More Than One CEO
+
+`executive_compensation` and `pay_vs_performance` have one row per year. When the company changed CEO, they show the one in office at year end where the filing makes that clear, otherwise the first one reported, and `peo_count` is above 1. `peo_compensation` has a row for every CEO:
+
+```python
+# Procter & Gamble's 2025 proxy: Mr. Moeller took over from Mr. Taylor during fiscal 2022
+df = proxy.peo_compensation
+df[df['fiscal_year_end'] == '2022-06-30']
+```
+
+| fiscal_year_end | peo_name | peo_total_comp | peo_actually_paid_comp | member_id |
+|---|---|---|---|---|
+| 2022-06-30 | Mr. Taylor | 18,595,382 | 34,333,232 | pg:DavidTaylorMember |
+| 2022-06-30 | Mr. Moeller | 17,716,015 | 30,332,659 | pg:Mr.MoellerMember |
+
+`peo_name` is often `None` in earlier years, because many companies tag the name for the latest year only.
 
 ### Example Output
 
@@ -159,6 +178,8 @@ pvp_df = proxy.pay_vs_performance  # pd.DataFrame
 | `peer_group_tsr` | `Decimal` | Peer group TSR |
 | `net_income` | `Decimal` | Net income |
 | `company_selected_measure_value` | `Decimal` | Company KPI value |
+| `peo_name` | `str` | The CEO shown, or `None` when the filing does not settle whose pay it is |
+| `peo_count` | `int` | CEOs paid that year; above 1, see `peo_compensation` |
 
 ---
 

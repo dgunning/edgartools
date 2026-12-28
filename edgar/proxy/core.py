@@ -6,7 +6,6 @@ data from XBRL facts using the SEC's Executive Compensation Disclosure (ECD)
 taxonomy.
 """
 import logging
-import re
 from decimal import Decimal
 from functools import cached_property
 from typing import TYPE_CHECKING, List, Optional
@@ -24,6 +23,7 @@ from .models import (
     PROXY_FORMS,
     NamedExecutive,
 )
+from .peo import PeoPay, read_peo_pay, select_yearly_peo, surname_in_member
 
 if TYPE_CHECKING:
     from edgar._filings import Filing
@@ -161,22 +161,7 @@ class ProxyStatement:
         s = str(val).strip()
         return s or None
 
-    @staticmethod
-    def _surname_in_member(name: str, member: Optional[str]) -> bool:
-        if not name or not member:
-            return False
-        tokens = [t for t in re.split(r'[^A-Za-z]+', name) if t]
-        if not tokens:
-            return False
-        while len(tokens) > 1 and tokens[-1].lower() in {'jr', 'sr', 'ii', 'iii', 'iv', 'v'}:
-            tokens.pop()
-        surname = tokens[-1].lower()
-        if len(surname) >= 2 and surname in member.lower():
-            return True
-        # The name can be a sentence ("... our CEO, Eduardo Menezes, who served ...")
-        person = re.sub(r'Member$', '', member.split(':')[-1])
-        words = re.findall(r'[A-Z][a-z]+', person)
-        return bool(words) and words[-1] not in ('Peo', 'Former') and words[-1] in tokens
+    _surname_in_member = staticmethod(surname_in_member)
 
     def _is_nonzero_numeric(self, row) -> bool:
         val = self._decimal_or_none(row.get('numeric_value'))
@@ -646,6 +631,7 @@ class ProxyStatement:
             return None
         try:
             import lxml.html
+
             from edgar.documents.utils.html_utils import remove_xml_declaration
             html = remove_xml_declaration(html)
             parser = lxml.html.HTMLParser(remove_blank_text=True, remove_comments=True, recover=True)
@@ -852,6 +838,54 @@ class ProxyStatement:
 
     # DataFrame Properties
     @cached_property
+    def _peo_pay(self) -> List[PeoPay]:
+        """Every CEO's pay in every reported year."""
+        df = self._facts_dataframe
+        if df is None or 'period_end' not in df.columns:
+            return []
+        pays = read_peo_pay(df)
+        # Apple tags every executive as a PeoName, so the year alone does not say who the PEO is
+        if pays and self.peo_total_comp is not None:
+            latest = [p for p in pays if p.fiscal_year_end == pays[-1].fiscal_year_end]
+            if len(latest) == 1 and latest[0].name is None and self.peo_name:
+                latest[0].name = ' '.join(self.peo_name.split())
+        return pays
+
+    @cached_property
+    def _yearly_peo(self) -> pd.DataFrame:
+        """The one CEO shown for each year, and how many were paid that year."""
+        latest = self.peo_total_comp
+        paid_years = [p.fiscal_year_end for p in self._peo_pay if p.has_pay]
+        chosen = select_yearly_peo(self._peo_pay, float(latest) if latest is not None else None)
+        return pd.DataFrame({
+            'period_end': [p.fiscal_year_end for p in chosen],
+            'peo_total_comp': pd.Series([p.total for p in chosen], dtype='float64'),
+            'peo_actually_paid_comp': pd.Series([p.paid for p in chosen], dtype='float64'),
+            'peo_name': pd.Series([p.name for p in chosen], dtype='object'),
+            'peo_count': pd.Series([paid_years.count(p.fiscal_year_end) for p in chosen], dtype='Int64'),
+        })
+
+    @cached_property
+    def peo_compensation(self) -> pd.DataFrame:
+        """
+        Pay of every CEO in every reported year, one row per CEO per year.
+
+        ``executive_compensation`` shows one CEO a year; use this when its ``peo_count`` is
+        above 1. CEOs reported as 0 or blank for a year are left out of that year.
+
+        Columns:
+            - fiscal_year_end: End of fiscal year
+            - peo_name: Name as reported, or None when the filing does not settle whose pay it is
+            - peo_total_comp: Total from SCT
+            - peo_actually_paid_comp: Compensation actually paid
+            - member_id: XBRL member the pay is tagged with, if any
+        """
+        return pd.DataFrame(
+            [(p.fiscal_year_end, p.name, p.total, p.paid, p.member_id) for p in self._peo_pay],
+            columns=['fiscal_year_end', 'peo_name', 'peo_total_comp', 'peo_actually_paid_comp', 'member_id'],
+        ).astype({'peo_total_comp': 'float64', 'peo_actually_paid_comp': 'float64'})
+
+    @cached_property
     def executive_compensation(self) -> pd.DataFrame:
         """
         5-year executive compensation time series DataFrame.
@@ -862,24 +896,24 @@ class ProxyStatement:
             - peo_actually_paid_comp: PEO compensation actually paid
             - neo_avg_total_comp: Non-PEO NEO average total
             - neo_avg_actually_paid_comp: Non-PEO NEO average CAP
+            - peo_name: The CEO shown, or None when the filing does not settle whose pay it is
+            - peo_count: CEOs paid that year; above 1, see ``peo_compensation`` for all of them
+
+        In a year with several CEOs the one in office at year end is shown where the filing
+        makes that clear, otherwise the first one reported.
         """
-        peo_total = self._get_concept_series('ecd:PeoTotalCompAmt')
-        peo_paid = self._get_concept_series('ecd:PeoActuallyPaidCompAmt')
         neo_total = self._get_concept_series('ecd:NonPeoNeoAvgTotalCompAmt')
         neo_paid = self._get_concept_series('ecd:NonPeoNeoAvgCompActuallyPaidAmt')
 
         # Start with PEO total compensation as base
-        if len(peo_total) == 0:
-            return pd.DataFrame(columns=[
-                'fiscal_year_end', 'peo_total_comp', 'peo_actually_paid_comp',
-                'neo_avg_total_comp', 'neo_avg_actually_paid_comp'
-            ])
-
-        result = peo_total.rename(columns={'value': 'peo_total_comp'})
+        columns = ['fiscal_year_end', 'peo_total_comp', 'peo_actually_paid_comp',
+                   'neo_avg_total_comp', 'neo_avg_actually_paid_comp', 'peo_name', 'peo_count']
+        result = self._yearly_peo
+        if not (self._peo_pay and (self._facts_dataframe['concept'] == 'ecd:PeoTotalCompAmt').any()):
+            return pd.DataFrame(columns=columns)
 
         # Merge other series
         for series, col_name in [
-            (peo_paid, 'peo_actually_paid_comp'),
             (neo_total, 'neo_avg_total_comp'),
             (neo_paid, 'neo_avg_actually_paid_comp'),
         ]:
@@ -891,13 +925,11 @@ class ProxyStatement:
         result = result.sort_values('fiscal_year_end')
 
         # Ensure all columns exist
-        for col in ['peo_total_comp', 'peo_actually_paid_comp',
-                    'neo_avg_total_comp', 'neo_avg_actually_paid_comp']:
+        for col in columns:
             if col not in result.columns:
                 result[col] = None
 
-        return result[['fiscal_year_end', 'peo_total_comp', 'peo_actually_paid_comp',
-                       'neo_avg_total_comp', 'neo_avg_actually_paid_comp']].reset_index(drop=True)
+        return result[columns].reset_index(drop=True)
 
     @cached_property
     def pay_vs_performance(self) -> pd.DataFrame:
@@ -912,11 +944,15 @@ class ProxyStatement:
             - peer_group_tsr: Peer group TSR
             - net_income: Net income
             - company_selected_measure_value: Company KPI value
+            - peo_name: The CEO shown, or None when the filing does not settle whose pay it is
+            - peo_count: CEOs paid that year; above 1, see ``peo_compensation`` for all of them
+
+        In a year with several CEOs the one in office at year end is shown where the filing
+        makes that clear, otherwise the first one reported.
         """
         tsr = self._get_concept_series('ecd:TotalShareholderRtnAmt')
         peer_tsr = self._get_concept_series('ecd:PeerGroupTotalShareholderRtnAmt')
         net_inc = self._get_concept_series('us-gaap:NetIncomeLoss')
-        peo_paid = self._get_concept_series('ecd:PeoActuallyPaidCompAmt')
         neo_paid = self._get_concept_series('ecd:NonPeoNeoAvgCompActuallyPaidAmt')
         co_measure = self._get_concept_series('ecd:CoSelectedMeasureAmt')
 
@@ -925,7 +961,7 @@ class ProxyStatement:
             return pd.DataFrame(columns=[
                 'fiscal_year_end', 'peo_actually_paid_comp', 'neo_avg_actually_paid_comp',
                 'total_shareholder_return', 'peer_group_tsr', 'net_income',
-                'company_selected_measure_value'
+                'company_selected_measure_value', 'peo_name', 'peo_count'
             ])
 
         result = tsr.rename(columns={'value': 'total_shareholder_return'})
@@ -934,13 +970,15 @@ class ProxyStatement:
         for series, col_name in [
             (peer_tsr, 'peer_group_tsr'),
             (net_inc, 'net_income'),
-            (peo_paid, 'peo_actually_paid_comp'),
             (neo_paid, 'neo_avg_actually_paid_comp'),
             (co_measure, 'company_selected_measure_value'),
         ]:
             if len(series) > 0:
                 series = series.rename(columns={'value': col_name})
                 result = result.merge(series, on='period_end', how='outer')
+
+        peo = self._yearly_peo.drop(columns='peo_total_comp')
+        result = result.merge(peo, on='period_end', how='outer')
 
         result = result.rename(columns={'period_end': 'fiscal_year_end'})
         result = result.sort_values('fiscal_year_end')
@@ -954,7 +992,7 @@ class ProxyStatement:
 
         return result[['fiscal_year_end', 'peo_actually_paid_comp', 'neo_avg_actually_paid_comp',
                        'total_shareholder_return', 'peer_group_tsr', 'net_income',
-                       'company_selected_measure_value']].reset_index(drop=True)
+                       'company_selected_measure_value', 'peo_name', 'peo_count']].reset_index(drop=True)
 
     # Named Executives (Dimensional Data)
     @cached_property
@@ -1089,7 +1127,8 @@ class ProxyStatement:
         lines.append("")
         lines.append("AVAILABLE ACTIONS:")
         lines.append("  .sections                Semantic proxy sections (.text()/.markdown())")
-        lines.append("  .executive_compensation  Multi-year comp DataFrame")
+        lines.append("  .executive_compensation  Multi-year comp DataFrame (one CEO a year)")
+        lines.append("  .peo_compensation        Every CEO's pay in every year")
         lines.append("  .pay_vs_performance      Pay vs performance DataFrame")
         lines.append("  .peo_total_comp          CEO total compensation")
         lines.append("  .named_executives        Named executive officers list")
