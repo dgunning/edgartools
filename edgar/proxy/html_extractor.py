@@ -75,7 +75,7 @@ def _classify_proposal(description: str) -> ProposalType:
 # ── Board recommendation extraction ──────────────────────────────────
 
 _RECOMMENDATION_PATTERNS = [
-    re.compile(r'board\s+(?:of\s+directors\s+)?recommends\s+(?:that\s+(?:you|shareholders?|stockholders?)\s+vote\s+|a\s+vote\s+)?["\u201c]?(FOR|AGAINST|ABSTAIN)\b', re.I),
+    re.compile(r'board\s+(?:of\s+directors\s+)?recommends\s+(?:that\s+(?:the\s+)?(?:you|shareholders?|stockholders?)\s+vote\s+|a\s+vote\s+)?["\u201c]?(FOR|AGAINST|ABSTAIN)\b', re.I),
     re.compile(r'(?:our|the)\s+board\s+recommends\s+["\u201c]?(FOR|AGAINST|ABSTAIN)\b', re.I),
     re.compile(r'recommendation[:\s]+["\u201c]?(FOR|AGAINST|ABSTAIN)\b', re.I),
     re.compile(r'vote\s+["\u201c]?(FOR|AGAINST|ABSTAIN)["\u201d]?\s+(?:this|the|each)\s+(?:proposal|nominee|director)', re.I),
@@ -92,6 +92,8 @@ _TARGET_REF_RE = re.compile(
 _TARGET_RANGE_RE = re.compile(r'(\d+)\s*(?:through|thru|to|[-\u2013\u2014])\s*(\d+)', re.I)
 _COMPOUND_REC_RE = re.compile(r'\band\s+(FOR|AGAINST|ABSTAIN)\b\s*([^.:;\n]{0,120})', re.I)
 _SENTENCE_SPLIT_RE = re.compile(r'\.(?:\s|$|\d)|\n\n|[:;]')
+# "FOR each director nominee and proposals 2 and 3": the nominees are a target too
+_NOMINEES_AND_RE = re.compile(r'\b(?:nominees?|directors?)\b.*\band\s*$', re.I | re.S)
 
 
 def _parse_proposal_targets(clause: str) -> Optional[set[int]]:
@@ -116,12 +118,15 @@ def _extract_recommendation(
     text: str,
     proposal_num: Optional[int] = None,
     explicit_only: bool = False,
+    is_director_election: bool = False,
 ) -> Optional[str]:
     """Extract board recommendation from text near a proposal heading.
 
     When ``proposal_num`` is provided, recommendations that explicitly target
     other proposal numbers (e.g. "AGAINST Proposals 4 through 7" on a proxy
     card) are skipped instead of bleeding into the current proposal.
+    ``is_director_election`` lets "FOR each director nominee and proposals 2
+    and 3" cover the director election, which that wording does not number.
     Compound clauses such as "FOR all the nominees listed in Proposal 1 and
     FOR Proposals 2 and 3" resolve per proposal number.
     """
@@ -157,7 +162,8 @@ def _extract_recommendation(
             else:
                 targets = _parse_proposal_targets(sentence)
                 if targets is not None:
-                    if proposal_num in targets:
+                    head = _TARGET_REF_RE.split(sentence, maxsplit=1)[0]
+                    if proposal_num in targets or (is_director_election and _NOMINEES_AND_RE.search(head)):
                         return rec
                     saw_other_target = True
                     continue
@@ -297,6 +303,7 @@ def extract_voting_proposals(text: str) -> List[VotingProposal]:
             description.lower()[:30],
         ]
 
+        is_director_election = _classify_proposal(description) == 'director_election'
         for _attempt in range(4):
             context_end = min(len(text_normalized), search_pos + 5000)
             # Proxy cards often put the grouped recommendation header just
@@ -310,12 +317,15 @@ def extract_voting_proposals(text: str) -> List[VotingProposal]:
                     text_normalized[lookback_start:context_end],
                     proposal_num=num,
                     explicit_only=True,
+                    is_director_election=is_director_election,
                 )
                 if recommendation is not None:
                     break
 
             context = text_normalized[search_pos:context_end]
-            recommendation = _extract_recommendation(context, proposal_num=num)
+            recommendation = _extract_recommendation(
+                context, proposal_num=num, is_director_election=is_director_election
+            )
             if recommendation is not None:
                 break
 

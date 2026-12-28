@@ -87,6 +87,34 @@ class TestRecommendationScopeSynthetic:
         assert props[2].board_recommendation is None
 
 
+class TestRecommendationScopeFiledWording:
+    """Wording copied from filed proxies."""
+
+    def test_nominees_joined_to_numbered_proposals(self):
+        """JPMorgan 2026 DEF 14A, 0000019617-26-000096."""
+        text = (
+            "Management proposals\n"
+            "The Board of Directors recommends you vote FOR each director nominee and proposals 2 and 3\n\n\n"
+            "(for more information see page referenced):\n"
+        )
+        assert _extract_recommendation(text, proposal_num=1, is_director_election=True) == "FOR"
+        assert _extract_recommendation(text, proposal_num=2) == "FOR"
+        assert _extract_recommendation(text, proposal_num=4) is None
+
+    def test_that_the_stockholders_vote(self):
+        """Corbus 2025 DEF 14A, 0000950170-25-048603."""
+        text = (
+            "PROPOSAL 1: TO ELECT SEVEN DIRECTORS TO SERVE UNTIL THE NEXT ANNUAL MEETING\n\n"
+            "THE BOARD OF DIRECTORS RECOMMENDS THAT THE STOCKHOLDERS VOTE FOR THE ELECTION OF THE DIRECTOR NOMINEES.\n\n"
+            "PROPOSAL 2: RATIFY THE APPOINTMENT OF EISNERAMPER LLP AS OUR INDEPENDENT REGISTERED PUBLIC ACCOUNTING FIRM\n\n"
+            "THE BOARD OF DIRECTORS RECOMMENDS THAT THE STOCKHOLDERS VOTE FOR THE RATIFICATION OF THE "
+            "INDEPENDENT REGISTERED PUBLIC ACCOUNTING FIRM.\n"
+        )
+        props = {p.number: p for p in extract_voting_proposals(text)}
+        assert props[1].board_recommendation == "FOR"
+        assert props[2].board_recommendation == "FOR"
+
+
 class TestRecommendationScopeFixtures:
     def test_amzn_2026_def14a_proposal_1_is_for(self):
         props = {p.number: p for p in extract_voting_proposals(_load_text("amzn_tm261382-1_def14a.htm"))}
