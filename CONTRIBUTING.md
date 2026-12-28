@@ -158,6 +158,10 @@ Place new regression tests in `tests/issues/regression/test_issue_NNN.py`, and
 assert specific values rather than mere existence — a ground-truth number taken
 from a real filing, verified by hand.
 
+`hatch run ground-truth <accession-number> <value>` looks the value up for you. It
+reads the filing from SEC directly, without using this library, and shows the
+XBRL fact and the printed line it found. Put the accession number in the test.
+
 ## Changelog Entries
 
 `CHANGELOG.md` is read by someone deciding whether an upgrade affects them. An

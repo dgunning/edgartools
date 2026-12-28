@@ -226,6 +226,9 @@ features = [
 cov = "pytest --cov-report=term-missing --cov-config=pyproject.toml --cov=edgar --cov=tests --ignore=tests/legacy {args}"
 no-cov = "cov --no-cov {args}"
 lint = "ruff check edgar"
+# Look a value up in a real filing, straight from SEC and without importing edgar,
+# so it can be asserted in a test: `hatch run ground-truth <accession> <value>`.
+ground-truth = "python scripts/ground_truth.py {args}"
 smoke-filings = "python scripts/batch/batch_filings.py {args}"
 # Run before testing a branch you didn't write: vcrpy loads cassettes with
 # PyYAML's unsafe loader, so a contributed cassette executes code on your
