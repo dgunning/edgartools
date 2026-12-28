@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 import pandas as pd
 from jinja2 import Environment, FileSystemLoader
 
-from edgar.ownership.core import format_numeric, format_price
+from edgar.ownership.core import base_form, format_numeric, format_price
 
 
 def _format_date(date_str: str) -> str:
@@ -73,10 +73,10 @@ def ownership_to_html(ownership: 'Ownership') -> str:
     template = env.get_template('ownership_form.html')
 
     # Extract basic information and prepare context
-    form_type = ownership.form
+    form_type = base_form(ownership.form)
 
     # Prepare context dictionary for template rendering
-    context = {'form_type': form_type, 'html_title': f"SEC Form {form_type}", 'form_name_display': f"FORM {form_type}",
+    context = {'form_type': form_type, 'html_title': f"SEC Form {ownership.form}", 'form_name_display': f"FORM {ownership.form}",
                'form_title_display': {
                    '3': "INITIAL STATEMENT OF BENEFICIAL OWNERSHIP OF SECURITIES",
                    '4': "STATEMENT OF CHANGES IN BENEFICIAL OWNERSHIP",

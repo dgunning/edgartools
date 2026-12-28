@@ -11,7 +11,7 @@ from edgar.xmltools import XmlNode, find_all_elements
 
 __all__ = ['is_numeric', 'compute_average_price', 'compute_total_value',
            'format_currency', 'format_amount', 'safe_numeric', 'format_numeric',
-           'detect_10b5_1_plan',
+           'detect_10b5_1_plan', 'base_form',
            'describe_ownership', 'translate', 'translate_buy_sell',
            'translate_transaction_types', 'translate_ownership',
            'transaction_footnote_id', 'get_footnotes',
@@ -32,6 +32,11 @@ _RULE_10B5_1_PATTERN = re.compile(
     r'(?:[-\s\u2010-\u2015\u2212]?1(?!\d)|[-\s\u2010-\u2015\u2212]+plan)',
     re.IGNORECASE,
 )
+
+
+def base_form(form: str) -> str:
+    """The form an amendment amends, which it is laid out as: '4' for '4/A'."""
+    return form.split('/')[0]
 
 
 def describe_ownership(direct_indirect: str, nature_of_ownership: str) -> str:
