@@ -240,7 +240,8 @@ Pre-computed metrics for investment analysis:
 |----------|------|-------------|
 | `is_10b5_1_plan` | `bool` | Sale under 10b5-1 trading plan |
 | `days_since_plan_adoption` | `int` or `None` | Days from plan adoption to sale |
-| `cooling_off_compliant` | `bool` or `None` | 90-day cooling off observed (post-2022 rule) |
+| `cooling_off_days_required` | `int` or `None` | 90 for directors and officers (including executive titles such as CEO or Vice President), 30 for 10% holders; `None` if there is no plan date, the plan predates 2023-02-27, or the relationship is missing or unclear ("Affiliate", a former officer) |
+| `cooling_off_compliant` | `bool` or `None` | Required cooling-off days observed; `None` when none apply, or when 30 to 89 days have passed and the relationship is unclear |
 
 ### Anomaly Detection Flags
 
@@ -254,7 +255,7 @@ Pre-computed metrics for investment analysis:
 **Possible Anomaly Flags:**
 - `LARGE_LIQUIDATION` - Selling >5% of outstanding shares
 - `SHORT_HOLD` - Held <1 year before selling
-- `COOLING_OFF_VIOLATION` - <90 days since 10b5-1 plan adoption
+- `COOLING_OFF_VIOLATION` - Fewer days since 10b5-1 plan adoption than `cooling_off_days_required`, or than 30 when the relationship is unclear
 - `MULTIPLE_PLANS` - Multiple 10b5-1 plan adoption dates
 
 ---
@@ -436,7 +437,7 @@ df = form144.to_dataframe()
 |------|-------|---------|
 | `LARGE_LIQUIDATION` | Red | >5% of company being sold |
 | `SHORT_HOLD` | Orange | Held less than 1 year |
-| `COOLING_OFF_VIOLATION` | Red | 10b5-1 rule violation |
+| `COOLING_OFF_VIOLATION` | Red | Sale earlier than the 10b5-1 cooling-off period allows |
 | `MULTIPLE_PLANS` | Yellow | Unusual plan activity |
 
 ---
@@ -522,4 +523,4 @@ df = form144.to_dataframe()
 
 4. **Holding Period**: Calculated from acquisition dates to sale date. Returns `None` if dates are invalid or missing.
 
-5. **Cooling Off Rule**: The 90-day requirement took effect in 2022. Earlier filings may show "violations" that weren't violations at the time.
+5. **Cooling Off Rule**: The requirement took effect on February 27, 2023, so plans adopted earlier have `cooling_off_compliant` of `None`. For directors and officers the period can run past 90 days, up to 120, depending on when the issuer files its results; the form does not give that date. Despite the name, `COOLING_OFF_VIOLATION` is not a finding that a law was broken: selling before the period ends means the plan cannot be used as a Rule 10b5-1 defense. The relationship is free text, so the flag is a prompt to read the filing.
