@@ -290,19 +290,16 @@ def test_form144_10b5_1_plan_detection():
 
 @pytest.mark.network
 def test_form144_cooling_off_compliance():
-    """Test 90-day cooling off period compliance check."""
+    """A plan adopted before the cooling-off rule took effect gets no verdict (#2255)."""
     filing = Filing(form='144', filing_date='2023-04-18', company='Owens Corning', cik=1370946,
                     accession_no='0001959173-23-000608')
     form144: Form144 = filing.obj()
 
-    # cooling_off_compliant should be None if no 10b5-1 plan or return bool
-    if form144.days_since_plan_adoption is not None:
-        assert isinstance(form144.cooling_off_compliant, bool)
-        # If >= 90 days, should be compliant
-        if form144.days_since_plan_adoption >= 90:
-            assert form144.cooling_off_compliant is True
-        else:
-            assert form144.cooling_off_compliant is False
+    # The rule covers plans adopted on or after 2023-02-27; this one is older.
+    assert form144.notice_signature.plan_adoption_dates == ['02/17/2023']
+    assert form144.days_since_plan_adoption == 60
+    assert form144.cooling_off_days_required is None
+    assert form144.cooling_off_compliant is None
 
 
 @pytest.mark.network
