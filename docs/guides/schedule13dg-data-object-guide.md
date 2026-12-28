@@ -367,8 +367,8 @@ Notice the differences between the two screenshots above:
 | **Intent** | May seek to influence or control | No intent to change control |
 | **Detail level** | 7 narrative items (purpose, source of funds, etc.) | 10 mostly procedural items |
 | **Key field** | `item4_purpose_of_transaction` | `rule_designation` |
-| **Filing deadline** | 10 days after crossing 5% | 45 days after calendar year-end |
-| **Amendment trigger** | Material changes | Annual or upon crossing thresholds |
+| **Filing deadline** | 5 business days after crossing 5% | Passive investors (Rule 13d-1(c)): 5 business days after crossing 5%. Qualified institutions (13d-1(b)) and exempt investors (13d-1(d)): 45 days after the end of the calendar quarter in which they become obligated to file; institutions above 10%: 5 business days after that month ends |
+| **Amendment trigger** | Material changes; due within 2 business days | Material changes as of a quarter-end; due 45 days after that quarter. Sooner above 10%: 5 business days after month-end for institutions, 2 business days for passive investors |
 
 ---
 
