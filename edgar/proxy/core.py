@@ -6,6 +6,7 @@ data from XBRL facts using the SEC's Executive Compensation Disclosure (ECD)
 taxonomy.
 """
 import logging
+import re
 from decimal import Decimal
 from functools import cached_property
 from typing import TYPE_CHECKING, List, Optional
@@ -159,48 +160,184 @@ class ProxyStatement:
         result.columns = ['period_end', 'value']
         return result.drop_duplicates(subset=['period_end'])
 
-    @cached_property
-    def _primary_peo_member(self) -> Optional[str]:
-        """Select a single dim_ecd_IndividualAxis member for PEO properties.
+    @staticmethod
+    def _row_member(row) -> Optional[str]:
+        if 'dim_ecd_IndividualAxis' not in row.index:
+            return None
+        val = row.get('dim_ecd_IndividualAxis')
+        if val is None or pd.isna(val):
+            return None
+        s = str(val).strip()
+        return s or None
 
-        When a Pay versus Performance table reports multiple PEOs for the same
-        period_end, pairing peo_name, peo_total_comp, and peo_actually_paid_comp
-        through this member keeps all three tied to the same individual and
-        prefers a member with non-zero compensation over blank/zero rows.
+    @staticmethod
+    def _surname_in_member(name: str, member: Optional[str]) -> bool:
+        if not name or not member:
+            return False
+        tokens = [t for t in re.split(r'[^A-Za-z]+', name) if t]
+        if not tokens:
+            return False
+        while len(tokens) > 1 and tokens[-1].lower() in {'jr', 'sr', 'ii', 'iii', 'iv', 'v'}:
+            tokens.pop()
+        surname = tokens[-1].lower()
+        return len(surname) >= 2 and surname in member.lower()
+
+    def _is_nonzero_numeric(self, row) -> bool:
+        val = self._decimal_or_none(row.get('numeric_value'))
+        return val is not None and val != 0
+
+    def _match_peo_pay_row(
+        self,
+        name_row,
+        comp_rows: pd.DataFrame,
+    ) -> Optional[pd.Series]:
+        """Match a single PeoName row to a non-zero PeoTotalCompAmt row."""
+        name_member = self._row_member(name_row)
+        name_text = str(name_row.get('value') or '').strip()
+
+        nonzero_rows = [
+            row for _, row in comp_rows.iterrows() if self._is_nonzero_numeric(row)
+        ]
+        if not nonzero_rows:
+            return None
+
+        # 1. Exact member match.
+        if name_member is not None:
+            for row in nonzero_rows:
+                if self._row_member(row) == name_member:
+                    return row
+
+        # 2. If the name has no member, match a pay row whose member contains the surname.
+        if name_member is None and name_text:
+            for row in nonzero_rows:
+                if self._surname_in_member(name_text, self._row_member(row)):
+                    return row
+
+        # 3. If the name has a member but no pay of its own, match an untagged pay row.
+        if name_member is not None:
+            for row in nonzero_rows:
+                if self._row_member(row) is None:
+                    return row
+
+        return None
+
+    @cached_property
+    def _primary_peo_selection(
+        self,
+    ) -> tuple[Optional[str], Optional[Decimal], Optional[Decimal]]:
+        """Select (peo_name, peo_total_comp, peo_actually_paid_comp) for one PEO.
+
+        Uses the latest period_end with ecd:PeoTotalCompAmt, walks that year's
+        ecd:PeoName rows in filing order, and pairs the first name matching a
+        non-zero pay row using:
+          1. Same dim_ecd_IndividualAxis member.
+          2. Untagged name matched by surname against a tagged pay member.
+          3. Tagged name matched to an untagged pay row when it has no pay of its own.
+        Falls back to the first non-zero pay row (returning a name only if it
+        belongs to that person). Preserves main's first-row choice for multiple
+        untagged amounts in the same year.
         """
         if self._facts_dataframe is None:
-            return None
+            return (None, None, None)
 
         df = self._facts_dataframe
-        if 'dim_ecd_IndividualAxis' not in df.columns:
-            return None
+        comp_all = df[df['concept'] == 'ecd:PeoTotalCompAmt']
+        if len(comp_all) == 0:
+            # No PeoTotalCompAmt at all: keep existing fallbacks.
+            name = self._get_concept_value('ecd:PeoName')
+            paid_series = self._get_concept_series('ecd:PeoActuallyPaidCompAmt')
+            paid = self._decimal_or_none(paid_series.iloc[-1]['value']) if len(paid_series) > 0 else None
+            return (name, None, paid)
 
-        peo_names = df[df['concept'] == 'ecd:PeoName']
-        peo_names = peo_names[peo_names['dim_ecd_IndividualAxis'].notna()]
-        if len(peo_names) == 0:
-            return None
-
-        if 'period_end' in peo_names.columns:
-            latest_period = peo_names['period_end'].max()
-            peo_names = peo_names[peo_names['period_end'] == latest_period]
+        has_period = 'period_end' in comp_all.columns
+        if has_period:
+            latest_period = comp_all['period_end'].max()
+            comp_year = comp_all[comp_all['period_end'] == latest_period]
         else:
             latest_period = None
+            comp_year = comp_all
 
-        members = list(dict.fromkeys(peo_names['dim_ecd_IndividualAxis'].tolist()))
-        if len(members) <= 1:
-            return members[0] if members else None
+        names_all = df[df['concept'] == 'ecd:PeoName']
+        if latest_period is not None and 'period_end' in names_all.columns:
+            names_year = names_all[names_all['period_end'] == latest_period]
+        else:
+            names_year = names_all
 
-        comp = df[df['concept'] == 'ecd:PeoTotalCompAmt']
-        if latest_period is not None and 'period_end' in comp.columns:
-            comp = comp[comp['period_end'] == latest_period]
-        if 'numeric_value' in comp.columns:
-            for member in members:
-                rows = comp[comp['dim_ecd_IndividualAxis'] == member]
-                vals = pd.to_numeric(rows['numeric_value'], errors='coerce').dropna()
-                if (vals != 0).any():
-                    return member
+        paid_all = df[df['concept'] == 'ecd:PeoActuallyPaidCompAmt']
+        if latest_period is not None and 'period_end' in paid_all.columns:
+            paid_year = paid_all[paid_all['period_end'] == latest_period]
+        else:
+            paid_year = paid_all
 
-        return members[0]
+        def _paid_for(member: Optional[str]) -> Optional[Decimal]:
+            if len(paid_year) == 0:
+                return None
+            if member is not None and 'dim_ecd_IndividualAxis' in paid_year.columns:
+                matched = paid_year[paid_year['dim_ecd_IndividualAxis'] == member]
+                if len(matched) > 0:
+                    return self._decimal_or_none(matched.iloc[0]['numeric_value'])
+            if 'dim_ecd_IndividualAxis' in paid_year.columns:
+                untagged = paid_year[paid_year['dim_ecd_IndividualAxis'].isna()]
+                if len(untagged) > 0 and member is None:
+                    return self._decimal_or_none(untagged.iloc[0]['numeric_value'])
+            return None
+
+        # If all pay rows for this year are untagged and there are multiple,
+        # keep main's behavior (first row for that period_end).
+        has_any_pay_member = (
+            'dim_ecd_IndividualAxis' in comp_year.columns
+            and comp_year['dim_ecd_IndividualAxis'].notna().any()
+        )
+        if not has_any_pay_member:
+            total = self._decimal_or_none(comp_year.iloc[0]['numeric_value'])
+            name = str(names_year.iloc[0]['value']) if len(names_year) > 0 else self._get_concept_value('ecd:PeoName')
+            paid = (
+                self._decimal_or_none(paid_year.iloc[0]['numeric_value'])
+                if len(paid_year) > 0
+                else None
+            )
+            return (name, total, paid)
+
+        # Walk that year's names in filing order and match the first non-zero pay.
+        for _, name_row in names_year.iterrows():
+            pay_row = self._match_peo_pay_row(name_row, comp_year)
+            if pay_row is not None:
+                pay_member = self._row_member(pay_row)
+                name_val = str(name_row['value']) if pd.notna(name_row.get('value')) else None
+                total = self._decimal_or_none(pay_row.get('numeric_value'))
+                return (name_val, total, _paid_for(pay_member))
+
+        # No name matched: fall back to first non-zero pay row and only return
+        # a name if it belongs to that pay row's member.
+        for _, pay_row in comp_year.iterrows():
+            if not self._is_nonzero_numeric(pay_row):
+                continue
+            pay_member = self._row_member(pay_row)
+            total = self._decimal_or_none(pay_row.get('numeric_value'))
+            matched_name: Optional[str] = None
+            for _, name_row in names_year.iterrows():
+                nm = self._row_member(name_row)
+                nv = str(name_row.get('value') or '').strip()
+                if (nm is not None and nm == pay_member) or (
+                    nm is None and self._surname_in_member(nv, pay_member)
+                ):
+                    matched_name = nv
+                    break
+            return (matched_name, total, _paid_for(pay_member))
+
+        # All pay rows for the latest year are zero/blank.
+        first_name = (
+            str(names_year.iloc[0]['value'])
+            if len(names_year) > 0 and pd.notna(names_year.iloc[0].get('value'))
+            else None
+        )
+        first_total = self._decimal_or_none(comp_year.iloc[0].get('numeric_value'))
+        first_paid = (
+            self._decimal_or_none(paid_year.iloc[0].get('numeric_value'))
+            if len(paid_year) > 0
+            else None
+        )
+        return (first_name, first_total, first_paid)
 
     def _decimal_or_none(self, value) -> Optional[Decimal]:
         """Convert value to Decimal, handling None and NaN."""
@@ -266,23 +403,17 @@ class ProxyStatement:
     @property
     def peo_name(self) -> Optional[str]:
         """Principal Executive Officer (CEO) name."""
-        return self._get_concept_value('ecd:PeoName', member_id=self._primary_peo_member)
+        return self._primary_peo_selection[0]
 
     @cached_property
     def peo_total_comp(self) -> Optional[Decimal]:
         """PEO total compensation from Summary Compensation Table (most recent year)."""
-        series = self._get_concept_series('ecd:PeoTotalCompAmt', member_id=self._primary_peo_member)
-        if len(series) > 0:
-            return self._decimal_or_none(series.iloc[-1]['value'])
-        return None
+        return self._primary_peo_selection[1]
 
     @cached_property
     def peo_actually_paid_comp(self) -> Optional[Decimal]:
         """PEO Compensation Actually Paid (most recent year)."""
-        series = self._get_concept_series('ecd:PeoActuallyPaidCompAmt', member_id=self._primary_peo_member)
-        if len(series) > 0:
-            return self._decimal_or_none(series.iloc[-1]['value'])
-        return None
+        return self._primary_peo_selection[2]
 
     @cached_property
     def neo_avg_total_comp(self) -> Optional[Decimal]:
