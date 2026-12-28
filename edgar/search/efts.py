@@ -462,17 +462,40 @@ def _fetch_page(params: dict, offset: int = 0, limit: int = 100):
 
     hits = data["hits"]
     total = hits.get("total", {}).get("value", 0)
-    results = []
+    returned = [_parse_hit(hit) for hit in hits.get("hits", [])]
 
-    for hit in hits.get("hits", []):
-        result = _parse_hit(hit)
-        results.append(result)
-        if len(results) >= limit:
-            break
+    # Every hit is checked, not only the ones kept: with a small limit the first hits
+    # can list the requested item by chance while the total is for another item.
+    if params.get("items"):
+        _check_items_returned(returned, params["items"])
+
+    results = returned[:max(limit, 1)]
 
     aggregations = _parse_aggregations(data.get("aggregations", {}))
 
     return results, total, aggregations
+
+
+def _check_items_returned(results: List[EFTSResult], items) -> None:
+    """Raise when EFTS returned a hit that has none of the requested 8-K items.
+
+    EFTS sometimes ignores the ``items`` parameter of a full-text search and returns
+    filings for other items (GH #2207). Dropping those hits silently would make the
+    total wrong, so the search fails instead and says which item came back wrong.
+
+    Known limit: when EFTS ignores the filter and returns no hits at all, the answer
+    can't be told apart from a search that has no matches, so it is not detected.
+    """
+    # search_filings sends items as one comma-separated string (params["items"]).
+    requested = {i.strip() for i in str(items).split(",") if i.strip()}
+    for result in results:
+        if not requested & set(result.items):
+            returned = ", ".join(result.items) or "none"
+            raise TransportError(
+                f"EFTS returned a {result.form} filing for item(s) {returned} when items="
+                f"{','.join(sorted(requested))} was requested; SEC ignored the items filter",
+                context={"accession_number": result.accession_number, "items": result.items},
+                url=EFTS_BASE_URL, status_code=200)
 
 
 def _efts_payload(data: dict, params: dict) -> dict:
