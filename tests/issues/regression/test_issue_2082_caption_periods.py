@@ -211,7 +211,9 @@ def test_caterpillar_segment_columns_take_no_period_from_the_caption():
     # are segments, not years, so the caption gives them nothing.
     facts = _release("cat", "1231").to_facts_dataframe()
     core = facts[facts.source_statement.isin(["income_statement", "cash_flow"])]
-    assert (len(core), int(core.period_type.isna().sum())) == (904, 719)
+    # 904/719 before GH #2195; the rows the old reading made out of the footnote-marker column
+    # (values like 1, 2, 15, 23, and empty ones) are no longer built, and every real figure stays.
+    assert (len(core), int(core.period_type.isna().sum())) == (744, 559)
 
 
 @pytest.mark.parametrize("captions", [

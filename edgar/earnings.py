@@ -407,6 +407,10 @@ _FISCAL_LABELS = [
     re.compile(r'^FY\s*-?\s*(?P<y>\d{4}|\d{2})$', re.IGNORECASE),
 ]
 
+# The word under the quarter where each period has an amount and a change column, with its
+# footnote letter: TSMC's "3Q26" over "Amount" and a raised "a" reads "3Q26 Amounta".
+_AMOUNT_SUBHEADER = re.compile(r'\s+(?:-\s+)?Amounts?[a-z]?$')
+
 _MONTH_NUMBERS = {
     'january': 1, 'february': 2, 'march': 3, 'april': 4,
     'may': 5, 'june': 6, 'july': 7, 'august': 8,
@@ -448,6 +452,7 @@ def _parse_fiscal_label(header: str) -> Optional[Dict[str, object]]:
     Turning "Q4 - 2024" into dates needs the company's fiscal calendar (GH #2074), so
     period_start and period_end stay None.
     """
+    header = _AMOUNT_SUBHEADER.sub('', header)
     for pattern in _FISCAL_LABELS:
         m = pattern.match(header)
         if not m:
@@ -521,6 +526,9 @@ def _parse_period_header(header: str) -> Dict[str, object]:
     # A header built from stacked rows joins them with " - ": "September 30, - 2025"
     # (the day must start a word, or "Q4 - 2024" would read as "Q4, 2024")
     header = re.sub(r'\b(\d{1,2}),?\s*-\s*((?:19|20)\d{2})\b', r'\1, \2', header)
+    # A banner over the date row ("(Unaudited)", "As of") is joined the same way and says
+    # nothing about the period: "(Unaudited) - October 4, 2026" is October 4, 2026 (GH #2195)
+    header = re.sub(r'^(?:\(\s*unaudited\s*\)|unaudited|as of)\s*-\s*', '', header, flags=re.IGNORECASE)
 
     # Try duration pattern first
     m = _DURATION_HEADER.search(header)
@@ -961,7 +969,17 @@ def _table_context(table_node, title=None):
             content = getter() if callable(getter) else ''
         return content.strip() if isinstance(content, str) else ''
 
-    before = [text(s) for s in siblings[max(0, position - 3):position]]
+    # The three blocks above the table. Empty spacer paragraphs among them don't use up the
+    # window: it reaches further up for the blocks they displaced, as far as the previous
+    # table, whose unit line is its own (GH #2250).
+    start = max(0, position - 3)
+    before = [text(s) for s in siblings[start:position]]
+    if not any(_contains_table(s) for s in siblings[start:position]):
+        while start > 0 and sum(bool(b) for b in before) < 3:
+            start -= 1
+            if _contains_table(siblings[start]):
+                break
+            before.insert(0, text(siblings[start]))
     after = [text(s) for s in siblings[position + 1:position + 5]]
     return [title or '', *before], [s for s in after if s]
 
@@ -1935,6 +1953,8 @@ def _revenue_label_rank(label_lower: str) -> int:
 
 
 _RECONCILIATION_LABEL = re.compile(r'adjusted|non-gaap|ebitda|^gaap\b')
+# "Total liabilities under U.S. GAAP": a balance sheet restated from one GAAP to another
+_GAAP_LABEL = re.compile(r'\bgaap\b')
 
 
 def _income_statement_rank(table: 'FinancialTable') -> tuple:
@@ -1962,6 +1982,26 @@ def _income_statement_rank(table: 'FinancialTable') -> tuple:
             parsed.append((info['period_end'], info['duration_months']))
     split_by_segment = len(parsed) >= 2 and len(set(parsed)) == 1
     return (has_revenue + has_net_income, not reconciliation, not split_by_segment, df.shape[0])
+
+
+def _balance_sheet_rank(table: 'FinancialTable') -> tuple:
+    """
+    Rank a balance-sheet candidate; the highest rank is the primary statement.
+
+    A release can have other tables typed as balance sheets before the statement (a
+    working-capital "Cash Cycle Days" table; a reconciliation of tangible assets). In order:
+    is not a reconciliation (the test in ``_income_statement_rank``, plus labels that say GAAP
+    anywhere, as in a U.K. to U.S. GAAP reconciliation's "Total liabilities under U.S. GAAP");
+    has a total assets row and a total liabilities row. Tables that rank the same keep their
+    order, so the first one is still returned (#2216).
+    """
+    df = table.dataframe
+    labels = [str(label).lower().strip() for label in df.index]
+    reconciling = sum(bool(_RECONCILIATION_LABEL.search(label) or _GAAP_LABEL.search(label)) for label in labels)
+    reconciliation = reconciling >= 0.25 * max(len(labels), 1)
+    has_total_assets = any(label.startswith('total assets') for label in labels)
+    has_total_liabilities = any(label.startswith('total liabilities') for label in labels)
+    return (not reconciliation, has_total_assets + has_total_liabilities)
 
 
 def _filing_fiscal_year_end(filing) -> Optional[str]:
@@ -2138,10 +2178,10 @@ class EarningsRelease:
 
     @property
     def balance_sheet(self) -> Optional[FinancialTable]:
-        """Get the balance sheet table."""
-        for t in self.tables:
-            if t.statement_type == StatementType.BALANCE_SHEET:
-                return t
+        """Get the primary balance sheet table (see ``_balance_sheet_rank``)."""
+        candidates = [t for t in self.tables if t.statement_type == StatementType.BALANCE_SHEET]
+        if candidates:
+            return max(candidates, key=_balance_sheet_rank)
         return None
 
     @property
