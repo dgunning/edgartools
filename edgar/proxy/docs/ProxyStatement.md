@@ -145,7 +145,8 @@ for filing in proxy_filings:
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `executive_compensation` | DataFrame | 5-year executive compensation time series |
+| `executive_compensation` | DataFrame | 5-year executive compensation time series, one CEO per year |
+| `peo_compensation` | DataFrame | Every CEO's pay in every year |
 | `pay_vs_performance` | DataFrame | 5-year pay vs performance metrics |
 
 ### Named Executive Properties
@@ -172,6 +173,12 @@ print(df)
 - `peo_actually_paid_comp` - PEO Compensation Actually Paid
 - `neo_avg_total_comp` - Non-PEO NEO average total
 - `neo_avg_actually_paid_comp` - Non-PEO NEO average CAP
+- `peo_name` - The CEO shown, or None when the filing does not settle whose pay it is
+- `peo_count` - CEOs paid that year
+
+When `peo_count` is above 1, `proxy.peo_compensation` has a row for each CEO: `fiscal_year_end`,
+`peo_name`, `peo_total_comp`, `peo_actually_paid_comp`, `member_id`. The yearly table shows the CEO
+in office at year end where the filing makes that clear, otherwise the first one reported.
 
 **Example Output:**
 ```
@@ -200,6 +207,7 @@ print(pvp_df)
 - `peer_group_tsr` - Peer group TSR (cumulative)
 - `net_income` - Net income
 - `company_selected_measure_value` - Company KPI value
+- `peo_name`, `peo_count` - As in `executive_compensation`
 
 ## Named Executives
 

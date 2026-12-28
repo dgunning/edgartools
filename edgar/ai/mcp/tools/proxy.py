@@ -262,6 +262,9 @@ async def edgar_proxy(
         comp_df = proxy.executive_compensation
         if comp_df is not None and not comp_df.empty:
             result["compensation_history"] = _df_to_records(comp_df, limit=10)
+            # The history shows one CEO a year; list them all when a year had more
+            if (comp_df["peo_count"].fillna(0) > 1).any():
+                result["ceo_compensation_by_person"] = _df_to_records(proxy.peo_compensation, limit=30)
 
         # Named executives (if dimensional data available)
         if proxy.has_individual_executive_data:
