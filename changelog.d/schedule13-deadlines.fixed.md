@@ -1,0 +1,1 @@
+**The Schedule 13D/G guide listed the filing deadlines from before the SEC's 2023 rule change.** It said 10 days for a first Schedule 13D; the rule is 5 business days. The Schedule 13G and amendment deadlines are corrected too.
