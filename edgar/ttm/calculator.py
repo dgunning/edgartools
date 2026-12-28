@@ -976,7 +976,9 @@ class TTMCalculator:
 
         discrete_quarters = []
 
-        # 2. Keep all reported discrete quarters
+        # 2. Drop reported Q4 facts that mistakenly repeat the full-year total
+        #    when non-zero prior 9M/Q1-Q3 data lets Q4 be derived (GH #2275).
+        quarters = self._drop_full_year_duplicate_q4s(quarters, ytd_9m, annual)
         discrete_quarters.extend(quarters)
         log.debug(f"Found {len(quarters)} reported discrete quarters")
 
@@ -1081,6 +1083,87 @@ class TTMCalculator:
                 log.debug(f"Derived Q3 from YTD_9M: ${q3_value/1e9:.2f}B "
                           f"(YTD_9M ${ytd9.numeric_value/1e9:.2f}B - YTD_6M ${ytd6.numeric_value/1e9:.2f}B)")
         return derived
+
+    def _drop_full_year_duplicate_q4s(
+        self,
+        quarters: List[FinancialFact],
+        ytd_9m: List[FinancialFact],
+        annual: List[FinancialFact],
+    ) -> List[FinancialFact]:
+        """Exclude reported Q4 facts that repeat the full-year figure (GH #2275).
+
+        Some 10-K filings tag the full-year amount twice: once for the fiscal
+        year and once for the fourth quarter alone (e.g., Tractor Supply FY2025
+        10-K ``0000916365-26-000014`` tags 1,096,087,000 for both). When the
+        concept is additive and non-zero nine-month (or Q1-Q3) data is present,
+        dropping the duplicate lets ``_derive_q4_from_fy`` compute Q4 as
+        ``FY - YTD_9M`` (or ``FY - (Q1+Q2+Q3)``).
+        """
+        from edgar.core import log
+
+        invalid_ids = set()
+        for fy in annual:
+            if (
+                fy.fiscal_period != 'FY'
+                or fy.numeric_value in (None, 0)
+                or fy.period_end is None
+                or not self._is_additive_concept(fy)
+            ):
+                continue
+
+            fy_rank = self._operand_rank(fy)
+            dupes = [
+                q for q in quarters
+                if q.period_end == fy.period_end
+                and q.numeric_value == fy.numeric_value
+                and self._operand_rank(q) <= fy_rank
+            ]
+            if not dupes:
+                continue
+
+            ytd9 = self._find_matching_ytd9(
+                ytd_9m, period_start=fy.period_start, before=fy.period_end
+            )
+            if ytd9 is not None:
+                if ytd9.numeric_value in (None, 0):
+                    continue
+                prior_sum = ytd9.numeric_value
+            else:
+                prior_candidates = [
+                    q for q in quarters
+                    if q.numeric_value is not None
+                    and q.period_start is not None
+                    and q.period_end is not None
+                    and q.period_end != fy.period_end
+                    and (
+                        not fy.period_start
+                        or (
+                            fy.period_start <= q.period_start <= fy.period_end
+                            and fy.period_start <= q.period_end <= fy.period_end
+                        )
+                    )
+                ]
+                distinct_prior = self._deduplicate_by_period_end(prior_candidates)
+                if len(distinct_prior) != 3:
+                    continue
+                prior_sum = sum(q.numeric_value for q in distinct_prior)
+                if prior_sum == 0:
+                    continue
+
+            if fy.numeric_value - prior_sum < 0 and self._is_positive_concept(fy.concept):
+                continue
+
+            for q in dupes:
+                invalid_ids.add(id(q))
+                log.warning(
+                    f"Data quality issue: reported Q4 for {q.concept} ending {q.period_end} "
+                    f"equals full-year {fy.numeric_value:,.0f} while prior 9M is {prior_sum:,.0f}; "
+                    f"deriving Q4 instead (GH #2275)"
+                )
+
+        if not invalid_ids:
+            return quarters
+        return [q for q in quarters if id(q) not in invalid_ids]
 
     def _derive_q4_from_fy(
         self,
