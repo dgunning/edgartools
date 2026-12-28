@@ -125,11 +125,13 @@ class NonDerivativeTable:
             ownership_nature_tag = find_element(holding_tag, "ownershipNature")
             if ownership_nature_tag is None:
                 continue
+            # child_text, because child_value adds the footnotes: "D [F1]" is still direct
+            ownership_code = child_text(ownership_nature_tag, 'directOrIndirectOwnership')
             holding = dict(
                 [
                     ('Security', child_value(holding_tag, 'securityTitle')),
                     ('Shares', child_value(holding_tag, 'sharesOwnedFollowingTransaction')),
-                    ('Direct', yes_no(child_value(ownership_nature_tag, 'directOrIndirectOwnership') == "D")),
+                    ('Direct', yes_no(ownership_code == "D") if ownership_code else ""),
                     ('NatureOfOwnership', child_value(ownership_nature_tag, 'natureOfOwnership') or ""),
                 ]
             )
