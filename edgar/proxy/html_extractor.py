@@ -55,12 +55,12 @@ class VotingProposal:
 # ── Proposal type classification ─────────────────────────────────────
 
 _PROPOSAL_TYPE_PATTERNS: list[tuple[re.Pattern, ProposalType]] = [
-    (re.compile(r'elect(?:ion)?\s+(?:of\s+)?(?:\d+\s+)?director', re.I), 'director_election'),
+    (re.compile(r'elect(?:ion)?\s+(?:of\s+|as\s+)?(?:\d+\s+)?director', re.I), 'director_election'),
     (re.compile(r'say[- ]on[- ]pay\s+frequency|frequency\s+of.*advisory\s+vote', re.I), 'say_on_pay_frequency'),
     (re.compile(r'say[- ]on[- ]pay|advisory\s+vote.*(?:executive\s+)?compensation|approve.*(?:executive\s+)?compensation', re.I), 'say_on_pay'),
     (re.compile(r'ratif(?:y|ication)\s+.*(?:account|audit|appoint)|appoint.*(?:account|audit)', re.I), 'auditor_ratification'),
     (re.compile(r'equity\s+(?:incentive\s+)?plan|stock\s+(?:incentive\s+)?plan|omnibus\s+incentive', re.I), 'equity_plan'),
-    (re.compile(r'shareholder\s+proposal|stockholder\s+proposal', re.I), 'shareholder_proposal'),
+    (re.compile(r'share(?:holder|owner)\s+proposal|stockholder\s+proposal', re.I), 'shareholder_proposal'),
 ]
 
 
@@ -178,6 +178,11 @@ def extract_voting_proposals(text: str) -> List[VotingProposal]:
         if len(description) < 15:
             continue
 
+        # Skip horizontal rules / box-drawing lines (e.g., "────────...") that
+        # follow an "Item N" heading in extracted text.
+        if not re.search(r'[A-Za-z]', description):
+            continue
+
         # Skip descriptions that begin with a digit — a real proposal title
         # starts with a word ("Share Issuance Proposal"), never a bare number.
         # This catches decimal-item fragments ("02 or Item 7.01 ...") that slip
@@ -201,8 +206,11 @@ def extract_voting_proposals(text: str) -> List[VotingProposal]:
             else:
                 continue
 
-        # Skip duplicate descriptions (TOC + body both match)
-        desc_key = description.lower()[:40]
+        # Skip duplicate descriptions (TOC + body both match). Use the full
+        # normalized text rather than a 40-char prefix, since distinct
+        # shareholder proposals often share an opening phrase such as
+        # "SHAREHOLDER PROPOSAL REQUESTING A REPORT...".
+        desc_key = re.sub(r'\s+', ' ', description.lower())
         if desc_key in seen_descriptions:
             continue
 

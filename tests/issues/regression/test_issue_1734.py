@@ -88,4 +88,6 @@ def test_real_filing_names_unchanged_where_nothing_collides():
     assert df.columns.is_unique
     # (3629, 741) before GH #1485: 29 title rows became table captions rather than
     # data rows, and one table's newly detected header adds its label column.
-    assert df.shape == (3600, 742)
+    # (3600, 742) before GH #2195: "Actual Amount/Ratio" heads only the two date columns
+    # of table 164, so it is a header over them and that table's column names change.
+    assert df.shape == (3600, 748)

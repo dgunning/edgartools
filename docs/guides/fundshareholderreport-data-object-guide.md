@@ -136,7 +136,7 @@ print(expenses[["class_name", "ticker", "expense_ratio_pct_display"]].to_string(
 perf = report.performance_data()
 
 # Focus on 10-year returns
-ten_year = perf[perf["period"].str.contains("10", na=False)].copy()
+ten_year = perf[perf["period"] == "10-Year"].copy()
 ten_year["return_display"] = ten_year["return_pct"] * 100
 ten_year_sorted = ten_year.sort_values("return_display", ascending=False)
 print(ten_year_sorted[["class_name", "ticker", "return_display"]])

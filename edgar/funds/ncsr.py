@@ -10,6 +10,7 @@ parsing.
 from __future__ import annotations
 
 import logging
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Dict, List, Optional
 
@@ -62,6 +63,11 @@ class ShareClassInfo(BaseModel):
     def __str__(self):
         ticker = f" ({self.class_ticker})" if self.class_ticker else ""
         return f"{self.class_name}{ticker}"
+
+
+def _format_fraction(value) -> str:
+    """Format a stored decimal fraction as a percentage: 0.0094 is "0.94%"."""
+    return f"{value:.2%}" if pd.notna(value) else ""
 
 
 # ---------------------------------------------------------------------------
@@ -216,7 +222,7 @@ class FundShareholderReport:
         if self._net_assets is not None:
             table.add_row("Net Assets", moneyfmt(self._net_assets, curr="$", places=0))
         if self._portfolio_turnover is not None:
-            table.add_row("Portfolio Turnover", f"{self._portfolio_turnover}%")
+            table.add_row("Portfolio Turnover", f"{self._portfolio_turnover:.2%}")
         table.add_row("Share Classes", str(self.num_share_classes))
         return table
 
@@ -226,6 +232,7 @@ class FundShareholderReport:
         if df.empty:
             return None
         display = df.copy()
+        display["expense_ratio_pct"] = display["expense_ratio_pct"].map(_format_fraction)
         display = display.rename(columns={
             "class_name": "Class",
             "ticker": "Ticker",
@@ -246,6 +253,7 @@ class FundShareholderReport:
         if df.empty:
             return None
         display = df.copy()
+        display["return_pct"] = display["return_pct"].map(_format_fraction)
         display = display.rename(columns={
             "class_name": "Class",
             "ticker": "Ticker",
@@ -288,7 +296,7 @@ class FundShareholderReport:
         if self.series_id:
             lines.append(f"Series ID: {self.series_id}")
         if self.portfolio_turnover:
-            lines.append(f"Portfolio Turnover: {float(self.portfolio_turnover):.1f}%")
+            lines.append(f"Portfolio Turnover: {self.portfolio_turnover:.1%}")
 
         lines.append("")
         lines.append("AVAILABLE ACTIONS:")
@@ -310,7 +318,7 @@ class FundShareholderReport:
                     if hasattr(sc, 'ticker') and sc.ticker:
                         sc_line += f" ({sc.ticker})"
                     if hasattr(sc, 'expense_ratio_pct') and sc.expense_ratio_pct:
-                        sc_line += f" ER: {float(sc.expense_ratio_pct):.2f}%"
+                        sc_line += f" ER: {sc.expense_ratio_pct:.2%}"
                     lines.append(sc_line)
         except Exception:
             pass
@@ -565,6 +573,25 @@ def _parse_undimensioned_share_class(facts, fund_name: str) -> ShareClassInfo:
     )
 
 
+def _return_period_label(fact: dict) -> str:
+    """Use the filed column label or count whole years in the inclusive XBRL period."""
+    for key, value in fact.items():
+        if key.endswith("_ColumnAxis") and value:
+            return str(value)
+
+    end = fact.get("period_end") or ""
+    try:
+        start = date.fromisoformat(fact.get("period_start") or "")
+        stop = date.fromisoformat(end) + timedelta(days=1)
+    except (ValueError, OverflowError):
+        return end
+
+    years = stop.year - start.year
+    if years > 0 and (stop.month, stop.day) == (start.month, start.day):
+        return f"{years}-Year"
+    return end
+
+
 def _parse_annual_returns(facts, member_id: str) -> List[AnnualReturn]:
     """Extract average annual return data for a share class."""
     returns: List[AnnualReturn] = []
@@ -575,17 +602,9 @@ def _parse_annual_returns(facts, member_id: str) -> List[AnnualReturn]:
         return returns
     for r in results:
         try:
-            period_end = r.get("period_end", "")
             return_pct = _safe_decimal(r.get("value"))
-            # Look for a ColumnAxis dimension to get the period label (1yr, 5yr, etc.)
-            col_label = ""
-            for k, v in r.items():
-                if k.endswith("_ColumnAxis"):
-                    col_label = str(v)
-                    break
-            label = col_label or period_end
             returns.append(AnnualReturn(
-                period_label=label,
+                period_label=_return_period_label(r),
                 return_pct=return_pct,
             ))
         except Exception:
@@ -606,10 +625,9 @@ def _parse_annual_returns_undimensioned(facts) -> List[AnnualReturn]:
         if any(k.startswith("dim_") for k in r):
             continue
         try:
-            period_end = r.get("period_end", "")
             return_pct = _safe_decimal(r.get("value"))
             returns.append(AnnualReturn(
-                period_label=period_end,
+                period_label=_return_period_label(r),
                 return_pct=return_pct,
             ))
         except Exception:

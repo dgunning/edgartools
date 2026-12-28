@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from typing import Any, Dict, Iterator, List, Optional
 
@@ -127,6 +128,24 @@ class SecuritiesInformation:
             broker_name=broker_name,
             broker_address=address
         )
+
+
+# Cooling-off periods of Rule 10b5-1(c)(1)(ii)(B), 17 CFR 240.10b5-1. The SEC
+# added them in Release 33-11138, effective 2023-02-27; plans adopted earlier are
+# not subject to them.
+COOLING_OFF_EFFECTIVE_DATE = pd.Timestamp(2023, 2, 27)
+DIRECTOR_OFFICER_COOLING_OFF_DAYS = 90
+OTHER_PERSON_COOLING_OFF_DAYS = 30
+
+# The form's relationship is free text ("Officer", "President and COO", "SVP"). The rule takes
+# "officer" from Rule 16a-1(f), which goes by role: the president, the principal financial officer,
+# a vice president in charge of a principal unit, anyone in a policy-making function. A title is the
+# only sign of that role here, so executive titles, vice presidents included, count as officers.
+_DIRECTOR_OR_OFFICER = re.compile(
+    r'\b(?:directors?|officers?|chief|c[a-z]{1,2}o|(?:vice[- ]?)?presidents?|[es]?vp|chair(?:man|woman|person)?)\b')
+# The period depends on the role when the plan was adopted, which the form does not give for these.
+_FORMER = re.compile(r'\b(?:former|formerly|previous|previously|prior|past|ex|retired)\b')
+_TEN_PERCENT_HOLDER = re.compile(r'\b(?:10|ten)\s*(?:%|percent\b)')
 
 
 @dataclass(frozen=True)
@@ -655,19 +674,63 @@ class Form144:
             return None
         try:
             sale_date = pd.to_datetime(self.approx_sale_date, format='%m/%d/%Y')
-            plan_dates = [pd.to_datetime(d, format='%m/%d/%Y') for d in valid_dates]
-            most_recent = max(plan_dates)
-            return (sale_date - most_recent).days
+            return (sale_date - self._latest_plan_date()).days
         except (ValueError, TypeError):
             return None
 
+    def _latest_plan_date(self) -> pd.Timestamp:
+        """The most recent plan adoption date. Raises ValueError when there is none or it is malformed."""
+        return max(pd.to_datetime(d, format='%m/%d/%Y') for d in self._valid_plan_dates())
+
+    def _cooling_off_applies(self) -> bool:
+        """Whether the latest plan was adopted on or after the day the cooling-off rule took effect."""
+        try:
+            return bool(self._latest_plan_date() >= COOLING_OFF_EFFECTIVE_DATE)
+        except (ValueError, TypeError):
+            return False
+
+    @property
+    def cooling_off_days_required(self) -> Optional[int]:
+        """Days Rule 10b5-1(c)(1)(ii)(B) requires between plan adoption and the first sale.
+
+        90 for a director or officer of the issuer, judged by the title the filer gives
+        ("Officer", "President and COO", "Senior Vice President"); 30 for a 10% holder.
+        None when no period applies (no plan date, or a plan adopted before the rule took
+        effect on 2023-02-27) or when the relationship does not settle it: none given,
+        "Affiliate", or a former director or officer, whose role at adoption is not on the
+        form. A plan modified after that date counts as new under the rule, but the form
+        gives adoption dates only.
+        """
+        if not self._cooling_off_applies():
+            return None
+        relationships = [r.strip().lower() for r in self.relationships or [] if r and r.strip()]
+        if any(_DIRECTOR_OR_OFFICER.search(r) and not _FORMER.search(r) for r in relationships):
+            return DIRECTOR_OFFICER_COOLING_OFF_DAYS
+        if relationships and all(_TEN_PERCENT_HOLDER.search(r) and not _FORMER.search(r) for r in relationships):
+            return OTHER_PERSON_COOLING_OFF_DAYS
+        return None
+
     @property
     def cooling_off_compliant(self) -> Optional[bool]:
-        """Whether 90-day cooling-off period was observed (post-2022 SEC rule)."""
+        """Whether the sale falls after the cooling-off period of ``cooling_off_days_required``.
+
+        None when no period applies. When one applies but the relationship does not say which,
+        fewer than 30 days is False and 90 or more is True, as either period gives the same
+        answer; in between it is None.
+
+        For a director or officer True means the 90-day minimum has passed. Their period can
+        run longer, up to 120 days, until two business days after the issuer's results for the
+        quarter of adoption are filed; the form does not give that date.
+        """
         days = self.days_since_plan_adoption
-        if days is None:
+        if days is None or not self._cooling_off_applies():
             return None
-        return bool(days >= 90)
+        required = self.cooling_off_days_required
+        if required is not None:
+            return bool(days >= required)
+        if days < OTHER_PERSON_COOLING_OFF_DAYS:
+            return False
+        return True if days >= DIRECTOR_OFFICER_COOLING_OFF_DAYS else None
 
     @property
     def holding_period_days(self) -> Optional[int]:

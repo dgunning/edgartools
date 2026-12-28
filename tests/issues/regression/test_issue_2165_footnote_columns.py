@@ -18,11 +18,9 @@ A trailing column counts as footnote markers when it is the right-most value col
 cell is over it, every cell holds only markers, and fewer than half of the rows have one. A
 number in parentheses is not a marker, since "(2)" in a value column is a negative amount.
 
-The same marker cell, under no header, is why Caterpillar's segment header row went unused: the
-values could not line up with it by position, so the columns came back as Col_0 to Col_4. With the
-marker column skipped they take the segment names (Consolidated, Machinery, Energy &
-Transportation, Financial Products, Consolidating Adjustments). Labels keep the line breaks of
-their header cells ("Financial\\n\\n\\nProducts"), as every column label does.
+GH #2195 has since fixed Caterpillar's tables another way: their segment header row is read, so the
+columns take the segment names and the markers give no facts. The Caterpillar tests here keep that
+in place. Deere's supplemental statements still need the marker column skipped.
 
 Ground truth: Caterpillar's earnings 8-K 0000018230-25-000004 (fourth quarter of 2024) and Deere's
 0001558370-25-000892 (quarter ended January 26, 2025), EX-99.1 committed verbatim under
@@ -133,9 +131,11 @@ def test_caterpillar_columns_take_the_segment_names():
                  and any("Revenues of Financial Products" in c.content for r in t.rows for c in r.cells))
     df = _extract_clean_dataframe(table)
     df.columns = [" ".join(c.split()) for c in df.columns]
-    assert list(df.columns) == ["Consolidated", "Machinery, Energy & Transportation",
-                                "Financial Products", "Consolidating Adjustments"]
+    # "Supplemental Consolidating Data" heads the last three columns (GH #2195)
+    group = "Supplemental Consolidating Data - "
+    assert list(df.columns) == ["Consolidated", group + "Machinery, Energy & Transportation",
+                                group + "Financial Products", group + "Consolidating Adjustments"]
     revenues = df.loc["Revenues of Financial Products"]
     assert revenues["Consolidated"] == 883.0
-    assert revenues["Financial Products"] == 1062.0
-    assert revenues["Consolidating Adjustments"] == -179.0
+    assert revenues[group + "Financial Products"] == 1062.0
+    assert revenues[group + "Consolidating Adjustments"] == -179.0

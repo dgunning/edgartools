@@ -210,7 +210,8 @@ def test_caterpillar_segment_columns_take_no_period_from_the_caption():
     # The columns of the tables under "For the Three Months Ended December 31, 2024" are segments
     # (Consolidated, Machinery, Energy & Transportation, ...), not years, so the caption gives
     # them nothing.
-    # A fifth column of footnote markers was read as values until GH #2165 (904 and 719).
+    # 904 and 719 while a fifth column of footnote markers was read as values. GH #2195 dropped
+    # those rows, and some blank cells with them (744 and 559); GH #2165 keeps the blank cells.
     facts = _release("cat", "1231").to_facts_dataframe()
     core = facts[facts.source_statement.isin(["income_statement", "cash_flow"])]
     assert (len(core), int(core.period_type.isna().sum())) == (834, 649)
