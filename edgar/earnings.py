@@ -1943,6 +1943,8 @@ def _revenue_label_rank(label_lower: str) -> int:
 
 
 _RECONCILIATION_LABEL = re.compile(r'adjusted|non-gaap|ebitda|^gaap\b')
+# "Total liabilities under U.S. GAAP": a balance sheet restated from one GAAP to another
+_GAAP_LABEL = re.compile(r'\bgaap\b')
 
 
 def _income_statement_rank(table: 'FinancialTable') -> tuple:
@@ -1978,13 +1980,15 @@ def _balance_sheet_rank(table: 'FinancialTable') -> tuple:
 
     A release can have other tables typed as balance sheets before the statement (a
     working-capital "Cash Cycle Days" table; a reconciliation of tangible assets). In order:
-    is not a reconciliation (same test as ``_income_statement_rank``); has a total assets row
-    and a total liabilities row. Tables that rank the same keep their order, so the first
-    one is still returned (#2216).
+    is not a reconciliation (the test in ``_income_statement_rank``, plus labels that say GAAP
+    anywhere, as in a U.K. to U.S. GAAP reconciliation's "Total liabilities under U.S. GAAP");
+    has a total assets row and a total liabilities row. Tables that rank the same keep their
+    order, so the first one is still returned (#2216).
     """
     df = table.dataframe
     labels = [str(label).lower().strip() for label in df.index]
-    reconciliation = sum(bool(_RECONCILIATION_LABEL.search(label)) for label in labels) >= 0.25 * max(len(labels), 1)
+    reconciling = sum(bool(_RECONCILIATION_LABEL.search(label) or _GAAP_LABEL.search(label)) for label in labels)
+    reconciliation = reconciling >= 0.25 * max(len(labels), 1)
     has_total_assets = any(label.startswith('total assets') for label in labels)
     has_total_liabilities = any(label.startswith('total liabilities') for label in labels)
     return (not reconciliation, has_total_assets + has_total_liabilities)

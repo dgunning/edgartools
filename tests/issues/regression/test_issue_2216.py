@@ -8,6 +8,10 @@ typed as a balance sheet before the statement, so balance_sheet returned 6 rows.
 0001436425-25-000016 has a non-GAAP tangible-assets reconciliation before its balance sheet.
 balance_sheet now ranks candidates the way income_statement does: not a reconciliation first,
 then the tables with total assets and total liabilities rows; ties keep their order.
+
+PennantPark's 10-K/A 0001193125-26-292627 has the opposite trap: a U.K. balance sheet with no
+"Total liabilities" row, then a U.K. to U.S. GAAP reconciliation with both totals. The first
+table is the statement, and the ranking must not move past it.
 """
 
 import gzip
@@ -15,11 +19,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 from edgar import find
 from edgar.earnings import EarningsRelease
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "html_gz"
+UK_CASSETTE = Path(__file__).parents[2] / "cassettes" / "test_off_calendar_amendment_keeps_its_fiscal_year_end.yaml"
 PLXS_FIXTURE = FIXTURES / "plxs" / "8k_2025" / "plxsf25q1earningsrelease-e.htm.gz"
 
 
@@ -66,3 +72,20 @@ def test_arcc_balance_sheet_is_the_statement_not_the_nav_kpi_table():
     assert list(bs.dataframe.index)[0] == "Total investments at fair value (amortized cost of $29,478 and $29,250, respectively)"
     assert bs.dataframe.loc["Total assets"].iloc[0] == 30596.0
     assert bs.dataframe.loc["Total liabilities"].iloc[0] == 16650.0
+
+
+@pytest.mark.regression
+def test_uk_balance_sheet_is_the_statement_not_the_us_gaap_reconciliation():
+    # PennantPark Investment 0001193125-26-292627 (10-K/A), EX-99.5, balance sheet in £'000.
+    # Read from the filing text in the cassette recorded for the nonaccrual tests.
+    cassette = yaml.safe_load(UK_CASSETTE.read_text(encoding="utf-8"))
+    submission = next(i["response"]["body"]["string"] for i in cassette["interactions"]
+                      if i["request"]["uri"].endswith("0001193125-26-292627.txt"))
+    if isinstance(submission, bytes):
+        submission = (gzip.decompress(submission) if submission[:2] == b"\x1f\x8b" else submission).decode("utf-8")
+    exhibit = submission.split("<TYPE>EX-99.5", 1)[1].split("</DOCUMENT>", 1)[0]
+    html = exhibit.split("<TEXT>", 1)[1].split("</TEXT>", 1)[0]
+    bs = EarningsRelease(SimpleNamespace(content=html, document="ex99_5.htm"), None).balance_sheet
+    assert len(bs.dataframe) == 19
+    assert bs.dataframe.loc["Total assets less current liabilities"].iloc[1] == 19513.0
+    assert bs.dataframe.loc["Total net liabilities"].iloc[1] == -18266.0
