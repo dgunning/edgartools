@@ -84,14 +84,86 @@ _RECOMMENDATION_PATTERNS = [
 ]
 
 
-def _extract_recommendation(text: str) -> Optional[str]:
-    """Extract board recommendation from text near a proposal heading."""
+_TARGET_REF_RE = re.compile(
+    r'\b(?:proposals?|items?)\s+(?:no\.?\s*)?'
+    r'(\d+(?:\s*(?:through|thru|to|[-\u2013\u2014])\s*\d+|(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?))',
+    re.I,
+)
+_TARGET_RANGE_RE = re.compile(r'(\d+)\s*(?:through|thru|to|[-\u2013\u2014])\s*(\d+)', re.I)
+_COMPOUND_REC_RE = re.compile(r'\band\s+(FOR|AGAINST|ABSTAIN)\b\s*([^.:;\n]{0,120})', re.I)
+_SENTENCE_SPLIT_RE = re.compile(r'\.(?:\s|$|\d)|\n\n|[:;]')
+
+
+def _parse_proposal_targets(clause: str) -> Optional[set[int]]:
+    """Return proposal/item numbers explicitly referenced in a clause, or None."""
+    nums: set[int] = set()
+    for m in _TARGET_REF_RE.finditer(clause):
+        spec = m.group(1).strip()
+        rm = _TARGET_RANGE_RE.fullmatch(spec)
+        if rm:
+            start, end = int(rm.group(1)), int(rm.group(2))
+            if 1 <= start <= end <= 30:
+                nums.update(range(start, end + 1))
+        else:
+            for digit in re.findall(r'\d+', spec):
+                val = int(digit)
+                if 1 <= val <= 30:
+                    nums.add(val)
+    return nums or None
+
+
+def _extract_recommendation(
+    text: str,
+    proposal_num: Optional[int] = None,
+    explicit_only: bool = False,
+) -> Optional[str]:
+    """Extract board recommendation from text near a proposal heading.
+
+    When ``proposal_num`` is provided, recommendations that explicitly target
+    other proposal numbers (e.g. "AGAINST Proposals 4 through 7" on a proxy
+    card) are skipped instead of bleeding into the current proposal.
+    Compound clauses such as "FOR all the nominees listed in Proposal 1 and
+    FOR Proposals 2 and 3" resolve per proposal number.
+    """
     # Normalize non-breaking spaces so \\s patterns match
     normalized = text.replace('\u00a0', ' ')
-    for pattern in _RECOMMENDATION_PATTERNS:
-        m = pattern.search(normalized)
-        if m:
-            return m.group(1).upper()
+    saw_other_target = False
+    for idx, pattern in enumerate(_RECOMMENDATION_PATTERNS):
+        is_column_header = idx == len(_RECOMMENDATION_PATTERNS) - 1
+        if is_column_header and (explicit_only or saw_other_target):
+            continue
+        for m in pattern.finditer(normalized):
+            rec = m.group(1).upper()
+            if proposal_num is None:
+                return rec
+            if is_column_header:
+                return rec
+
+            tail = normalized[m.end():m.end() + 300]
+            sentence = _SENTENCE_SPLIT_RE.split(tail, maxsplit=1)[0]
+            first_split = _COMPOUND_REC_RE.search(sentence)
+            if first_split:
+                first_clause = sentence[:first_split.start()]
+                first_targets = _parse_proposal_targets(first_clause)
+                if first_targets is not None and proposal_num in first_targets:
+                    return rec
+                for cm in _COMPOUND_REC_RE.finditer(sentence):
+                    clause_targets = _parse_proposal_targets(cm.group(2))
+                    if clause_targets is not None and proposal_num in clause_targets:
+                        return cm.group(1).upper()
+                if first_targets is not None:
+                    saw_other_target = True
+                    continue
+            else:
+                targets = _parse_proposal_targets(sentence)
+                if targets is not None:
+                    if proposal_num in targets:
+                        return rec
+                    saw_other_target = True
+                    continue
+
+            if not explicit_only:
+                return rec
     return None
 
 
@@ -227,8 +299,23 @@ def extract_voting_proposals(text: str) -> List[VotingProposal]:
 
         for _attempt in range(4):
             context_end = min(len(text_normalized), search_pos + 5000)
+            # Proxy cards often put the grouped recommendation header just
+            # before "Proposal 1" or item titles (e.g. "recommends a vote FOR
+            # all the nominees listed in Proposal 1 and FOR Proposals 2 and 3").
+            # Only accept explicit target matches from the lookback prefix so
+            # an earlier proposal's unscoped recommendation cannot bleed forward.
+            lookback_start = max(0, search_pos - 200)
+            if lookback_start < search_pos:
+                recommendation = _extract_recommendation(
+                    text_normalized[lookback_start:context_end],
+                    proposal_num=num,
+                    explicit_only=True,
+                )
+                if recommendation is not None:
+                    break
+
             context = text_normalized[search_pos:context_end]
-            recommendation = _extract_recommendation(context)
+            recommendation = _extract_recommendation(context, proposal_num=num)
             if recommendation is not None:
                 break
 
