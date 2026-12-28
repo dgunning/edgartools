@@ -102,13 +102,16 @@ class ProxyStatement:
             return self._xbrl_data.facts.to_dataframe()
         return None
 
-    def _get_concept_value(self, concept: str, numeric: bool = False) -> Optional[str]:
+    def _get_concept_value(
+        self, concept: str, numeric: bool = False, member_id: Optional[str] = None
+    ) -> Optional[str]:
         """
         Extract the most recent value for a specific XBRL concept.
 
         Args:
             concept: XBRL concept name (e.g., 'ecd:PeoName')
             numeric: If True, return numeric_value instead of value
+            member_id: If provided, restrict to this dim_ecd_IndividualAxis member
 
         Returns:
             The value as string, or None if not found
@@ -118,6 +121,8 @@ class ProxyStatement:
 
         df = self._facts_dataframe
         data = df[df['concept'] == concept]
+        if member_id is not None and 'dim_ecd_IndividualAxis' in data.columns:
+            data = data[data['dim_ecd_IndividualAxis'] == member_id]
 
         if len(data) == 0:
             return None
@@ -130,7 +135,9 @@ class ProxyStatement:
             return data.iloc[0]['numeric_value']
         return data.iloc[0]['value']
 
-    def _get_concept_series(self, concept: str) -> pd.DataFrame:
+    def _get_concept_series(
+        self, concept: str, member_id: Optional[str] = None
+    ) -> pd.DataFrame:
         """
         Extract a time series for a specific XBRL concept.
 
@@ -141,6 +148,8 @@ class ProxyStatement:
 
         df = self._facts_dataframe
         data = df[df['concept'] == concept].copy()
+        if member_id is not None and 'dim_ecd_IndividualAxis' in data.columns:
+            data = data[data['dim_ecd_IndividualAxis'] == member_id]
 
         if len(data) == 0:
             return pd.DataFrame(columns=['period_end', 'value'])
@@ -149,6 +158,49 @@ class ProxyStatement:
         result = result.sort_values('period_end')
         result.columns = ['period_end', 'value']
         return result.drop_duplicates(subset=['period_end'])
+
+    @cached_property
+    def _primary_peo_member(self) -> Optional[str]:
+        """Select a single dim_ecd_IndividualAxis member for PEO properties.
+
+        When a Pay versus Performance table reports multiple PEOs for the same
+        period_end, pairing peo_name, peo_total_comp, and peo_actually_paid_comp
+        through this member keeps all three tied to the same individual and
+        prefers a member with non-zero compensation over blank/zero rows.
+        """
+        if self._facts_dataframe is None:
+            return None
+
+        df = self._facts_dataframe
+        if 'dim_ecd_IndividualAxis' not in df.columns:
+            return None
+
+        peo_names = df[df['concept'] == 'ecd:PeoName']
+        peo_names = peo_names[peo_names['dim_ecd_IndividualAxis'].notna()]
+        if len(peo_names) == 0:
+            return None
+
+        if 'period_end' in peo_names.columns:
+            latest_period = peo_names['period_end'].max()
+            peo_names = peo_names[peo_names['period_end'] == latest_period]
+        else:
+            latest_period = None
+
+        members = list(dict.fromkeys(peo_names['dim_ecd_IndividualAxis'].tolist()))
+        if len(members) <= 1:
+            return members[0] if members else None
+
+        comp = df[df['concept'] == 'ecd:PeoTotalCompAmt']
+        if latest_period is not None and 'period_end' in comp.columns:
+            comp = comp[comp['period_end'] == latest_period]
+        if 'numeric_value' in comp.columns:
+            for member in members:
+                rows = comp[comp['dim_ecd_IndividualAxis'] == member]
+                vals = pd.to_numeric(rows['numeric_value'], errors='coerce').dropna()
+                if (vals != 0).any():
+                    return member
+
+        return members[0]
 
     def _decimal_or_none(self, value) -> Optional[Decimal]:
         """Convert value to Decimal, handling None and NaN."""
@@ -214,12 +266,12 @@ class ProxyStatement:
     @property
     def peo_name(self) -> Optional[str]:
         """Principal Executive Officer (CEO) name."""
-        return self._get_concept_value('ecd:PeoName')
+        return self._get_concept_value('ecd:PeoName', member_id=self._primary_peo_member)
 
     @cached_property
     def peo_total_comp(self) -> Optional[Decimal]:
         """PEO total compensation from Summary Compensation Table (most recent year)."""
-        series = self._get_concept_series('ecd:PeoTotalCompAmt')
+        series = self._get_concept_series('ecd:PeoTotalCompAmt', member_id=self._primary_peo_member)
         if len(series) > 0:
             return self._decimal_or_none(series.iloc[-1]['value'])
         return None
@@ -227,7 +279,7 @@ class ProxyStatement:
     @cached_property
     def peo_actually_paid_comp(self) -> Optional[Decimal]:
         """PEO Compensation Actually Paid (most recent year)."""
-        series = self._get_concept_series('ecd:PeoActuallyPaidCompAmt')
+        series = self._get_concept_series('ecd:PeoActuallyPaidCompAmt', member_id=self._primary_peo_member)
         if len(series) > 0:
             return self._decimal_or_none(series.iloc[-1]['value'])
         return None
