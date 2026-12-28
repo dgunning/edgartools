@@ -296,6 +296,18 @@ CIKs is listed once. A succession that has not been reviewed is not merged: when
 such a company has no annual report, `get_financials()` emits a
 `PredecessorHistoryWarning` naming its 8-K12B.
 
+Some companies take over a ticker without continuing the same business. PBT Land &
+Minerals (CIK 2142855) replaced Permian Basin Royalty Trust (CIK 319654) on 2026-12-01
+and added other assets in the same deal. Such a pair is recorded as link-only: nothing
+is merged, `predecessor` is `None`, and the warning names the earlier CIK. To look
+one up:
+
+```python
+from edgar.reference.successors import get_link_only_predecessors
+
+get_link_only_predecessors(2142855)[0].cik  # 319654: Permian Basin Royalty Trust
+```
+
 #### predecessor
 ```python
 @property

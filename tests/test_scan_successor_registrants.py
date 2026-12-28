@@ -152,6 +152,17 @@ class TestIssueState:
         assert [i["number"] for i, _ in to_close] == [3]      # XOM is in the table now
         assert [i["number"] for i, _ in to_recheck] == [1]    # a closed issue is a decision
 
+    def test_plan_for_a_link_only_successor(self):
+        # Not filed again, but an open issue stays open: later facts may show a continuation
+        pbt = {**XOM_SUCCESSION, "company": "PBT Land & Minerals, Inc.", "cik": 2142855,
+               "accession_number": "0001213900-26-125234"}
+        issue = {"number": 1, "title": scan.issue_title(pbt), "state": "OPEN",
+                 "body": scan.issue_body(scan.Review(pbt, scan.Profile(), []))}
+        assert scan.plan([pbt], [], [2115436], link_only_ciks=[2142855]) == ([], [], [])
+        to_file, to_close, to_recheck = scan.plan([pbt], [issue], [2115436], link_only_ciks=[2142855])
+        assert (to_file, to_close) == ([], [])
+        assert [i["number"] for i, _ in to_recheck] == [1]
+
 
 def test_the_script_refuses_to_run_without_a_destination():
     with pytest.raises(SystemExit):

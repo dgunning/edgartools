@@ -111,3 +111,6 @@ sharp_edges:
       xom.get_filings(predecessors=False)  # the new CIK's own filings only
       Company(34088).successor             # the reverse: ExxonMobil Holdings Corp
       # Unreviewed successions are not merged: a PredecessorHistoryWarning names the 8-K12B
+      # A new business under an old ticker is not merged either; look up the earlier CIK:
+      from edgar.reference.successors import get_link_only_predecessors
+      get_link_only_predecessors(2142855)  # PBT Land & Minerals -> Permian Basin Royalty Trust (319654)

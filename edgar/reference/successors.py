@@ -9,13 +9,18 @@ New successions arrive as ``successor-review`` issues from the weekly scan in
 ``scripts/scan_successor_registrants.py``. Add a row only for a continuation: the
 successor holds the ticker, the predecessor stopped filing 10-Ks and 10-Qs at the
 succession, at most 5% of shared facts differ, and it is not a merger.
+
+``link_only_predecessors.csv`` lists the pairs where the predecessor is known but its
+history must not be merged: the business changed, or there are no facts to compare.
+It is a separate file because every reader of ``successor_registrants.csv``, here and
+downstream, merges each row it finds.
 """
 from functools import lru_cache
 from typing import Dict, List, NamedTuple, Optional, Union
 
 from edgar.reference.data.common import read_csv_from_package
 
-__all__ = ['Predecessor', 'get_predecessor', 'get_predecessor_chain', 'get_successor']
+__all__ = ['Predecessor', 'get_link_only_predecessors', 'get_predecessor', 'get_predecessor_chain', 'get_successor']
 
 
 class Predecessor(NamedTuple):
@@ -30,6 +35,16 @@ def _get_predecessor_lookup() -> Dict[int, Predecessor]:
     df = read_csv_from_package('successor_registrants.csv', dtype=str)
     return {int(row.successor_cik): Predecessor(int(row.predecessor_cik), row.effective_date, row.evidence_accession)
             for row in df.itertuples(index=False)}
+
+
+@lru_cache(maxsize=1)
+def _get_link_only_lookup() -> Dict[int, List[Predecessor]]:
+    df = read_csv_from_package('link_only_predecessors.csv', dtype=str)
+    lookup: Dict[int, List[Predecessor]] = {}
+    for row in df.itertuples(index=False):
+        lookup.setdefault(int(row.successor_cik), []).append(
+            Predecessor(int(row.predecessor_cik), row.effective_date, row.evidence_accession))
+    return lookup
 
 
 def _normalize_cik(cik: Union[int, str]) -> Optional[int]:
@@ -55,6 +70,22 @@ def get_predecessor(cik: Union[int, str]) -> Optional[Predecessor]:
     """
     cik = _normalize_cik(cik)
     return None if cik is None else _get_predecessor_lookup().get(cik)
+
+
+def get_link_only_predecessors(cik: Union[int, str]) -> List[Predecessor]:
+    """
+    The registrants a company took over from whose history must not be merged into its own.
+
+    PBT Land & Minerals (2142855) took the PBT ticker from Permian Basin Royalty Trust
+    (319654) on 2026-12-01, but added other assets in the same deal. These pairs say
+    where the earlier filings are; ``get_facts()`` and ``get_filings()`` never merge
+    them, and ``get_predecessor()`` does not return them.
+
+    :param cik: The successor's CIK
+    :return: The link-only predecessors, usually one; empty if this CIK has none
+    """
+    cik = _normalize_cik(cik)
+    return [] if cik is None else list(_get_link_only_lookup().get(cik, []))
 
 
 def get_predecessor_chain(cik: Union[int, str]) -> List[Predecessor]:

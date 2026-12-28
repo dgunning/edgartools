@@ -18,6 +18,8 @@ The issues hold the state:
 - an open issue is re-checked every run and gets a comment when the comparison changes,
   because a new successor usually has no facts until its first 10-Q
 - an open issue whose successor has been added to the table is closed
+- a successor in ``link_only_predecessors.csv`` is not filed again, but an open issue for it
+  stays open and is re-checked, because its facts may still show a continuation
 
 Usage:
     python scripts/scan_successor_registrants.py --days 14 --dry-run
@@ -317,15 +319,17 @@ def accession_of(title: str) -> Optional[str]:
     return match.group(0) if match else None
 
 
-def plan(successions: List[dict], issues: List[dict], reviewed_ciks: Iterable[int]):
+def plan(successions: List[dict], issues: List[dict], reviewed_ciks: Iterable[int],
+         link_only_ciks: Iterable[int] = ()):
     """Split the work: successions to file, open issues to close, open issues to re-check."""
     reviewed = set(reviewed_ciks)
+    decided = reviewed | set(link_only_ciks)
     known_accessions = {accession_of(issue["title"]) for issue in issues}
     # One issue per successor: an 8-K12B/A or a second filing adds nothing to review
     known_ciks = {state["cik"] for state in map(lambda i: parse_state(i.get("body")), issues) if state}
     to_file = []
     for s in successions:
-        if s["cik"] in reviewed or s["cik"] in known_ciks or s["accession_number"] in known_accessions:
+        if s["cik"] in decided or s["cik"] in known_ciks or s["accession_number"] in known_accessions:
             continue
         known_ciks.add(s["cik"])
         to_file.append(s)
@@ -359,13 +363,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         parser.error("pass --repo to file issues, or --dry-run")
 
     from edgar import get_filings
-    from edgar.reference.successors import _get_predecessor_lookup
+    from edgar.reference.successors import _get_link_only_lookup, _get_predecessor_lookup
 
     today = date.today()
     found = get_filings(form=SUCCESSION_FORMS, filing_date=f"{today - timedelta(days=args.days)}:{today}")
     successions = found.data.to_pylist() if found is not None else []
     issues = _list_issues(args.repo) if args.repo else []
-    to_file, to_close, to_recheck = plan(successions, issues, _get_predecessor_lookup())
+    to_file, to_close, to_recheck = plan(successions, issues, _get_predecessor_lookup(),
+                                           _get_link_only_lookup())
     print(f"{len(successions)} succession filings in the last {args.days} days; "
           f"{len(to_file)} to file, {len(to_close)} to close, {len(to_recheck)} to re-check")
 

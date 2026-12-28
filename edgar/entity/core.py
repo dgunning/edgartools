@@ -38,7 +38,13 @@ from edgar.exceptions import CompanyFactsNotFoundError, CompanyNotFoundError, Va
 from edgar.entity.tickers import get_icon_from_ticker
 from edgar.financials import Financials
 from edgar.display.formatting import cik_text, datefmt, reverse_name
-from edgar.reference.successors import Predecessor, get_predecessor, get_predecessor_chain, get_successor
+from edgar.reference.successors import (
+    Predecessor,
+    get_link_only_predecessors,
+    get_predecessor,
+    get_predecessor_chain,
+    get_successor,
+)
 from edgar.reference.tickers import find_cik
 from edgar.richtools import Docs, repr_rich
 
@@ -722,7 +728,18 @@ class Company(Entity):
         import warnings
         predecessor = get_predecessor(self.cik)
         if predecessor is None:
-            self._hint_unreviewed_succession(problem)
+            linked = get_link_only_predecessors(self.cik)
+            if not linked:
+                self._hint_unreviewed_succession(problem)
+                return
+            earlier = " and ".join(f"CIK {p.cik} (until {p.effective_date})" for p in linked)
+            calls = ", ".join(f"Company({p.cik})" for p in linked)
+            warnings.warn(
+                f"{self.name} (CIK {self.cik}) {problem}. It took over from {earlier}, but that history "
+                f"is not merged into this company's. See {calls} for the earlier filings.",
+                PredecessorHistoryWarning,
+                stacklevel=3,
+            )
             return
         # get_filings() already searched the predecessor's recent filings too (GH #2034),
         # so sending the user to Company(predecessor) would find nothing more.
