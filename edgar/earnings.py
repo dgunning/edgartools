@@ -969,7 +969,17 @@ def _table_context(table_node, title=None):
             content = getter() if callable(getter) else ''
         return content.strip() if isinstance(content, str) else ''
 
-    before = [text(s) for s in siblings[max(0, position - 3):position]]
+    # The three blocks above the table. Empty spacer paragraphs among them don't use up the
+    # window: it reaches further up for the blocks they displaced, as far as the previous
+    # table, whose unit line is its own (GH #2250).
+    start = max(0, position - 3)
+    before = [text(s) for s in siblings[start:position]]
+    if not any(_contains_table(s) for s in siblings[start:position]):
+        while start > 0 and sum(bool(b) for b in before) < 3:
+            start -= 1
+            if _contains_table(siblings[start]):
+                break
+            before.insert(0, text(siblings[start]))
     after = [text(s) for s in siblings[position + 1:position + 5]]
     return [title or '', *before], [s for s in after if s]
 
