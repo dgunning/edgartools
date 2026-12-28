@@ -10,6 +10,7 @@ parsing.
 from __future__ import annotations
 
 import logging
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Dict, List, Optional
 
@@ -572,6 +573,25 @@ def _parse_undimensioned_share_class(facts, fund_name: str) -> ShareClassInfo:
     )
 
 
+def _return_period_label(fact: dict) -> str:
+    """Use the filed column label or count whole years in the inclusive XBRL period."""
+    for key, value in fact.items():
+        if key.endswith("_ColumnAxis") and value:
+            return str(value)
+
+    end = fact.get("period_end") or ""
+    try:
+        start = date.fromisoformat(fact.get("period_start") or "")
+        stop = date.fromisoformat(end) + timedelta(days=1)
+    except (ValueError, OverflowError):
+        return end
+
+    years = stop.year - start.year
+    if years > 0 and (stop.month, stop.day) == (start.month, start.day):
+        return f"{years}-Year"
+    return end
+
+
 def _parse_annual_returns(facts, member_id: str) -> List[AnnualReturn]:
     """Extract average annual return data for a share class."""
     returns: List[AnnualReturn] = []
@@ -582,17 +602,9 @@ def _parse_annual_returns(facts, member_id: str) -> List[AnnualReturn]:
         return returns
     for r in results:
         try:
-            period_end = r.get("period_end", "")
             return_pct = _safe_decimal(r.get("value"))
-            # Look for a ColumnAxis dimension to get the period label (1yr, 5yr, etc.)
-            col_label = ""
-            for k, v in r.items():
-                if k.endswith("_ColumnAxis"):
-                    col_label = str(v)
-                    break
-            label = col_label or period_end
             returns.append(AnnualReturn(
-                period_label=label,
+                period_label=_return_period_label(r),
                 return_pct=return_pct,
             ))
         except Exception:
@@ -613,10 +625,9 @@ def _parse_annual_returns_undimensioned(facts) -> List[AnnualReturn]:
         if any(k.startswith("dim_") for k in r):
             continue
         try:
-            period_end = r.get("period_end", "")
             return_pct = _safe_decimal(r.get("value"))
             returns.append(AnnualReturn(
-                period_label=period_end,
+                period_label=_return_period_label(r),
                 return_pct=return_pct,
             ))
         except Exception:
