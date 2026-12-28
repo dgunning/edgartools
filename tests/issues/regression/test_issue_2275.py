@@ -184,3 +184,34 @@ def test_positive_concept_skips_dropping_q4_when_derivation_would_be_negative():
     assert len(quarters) == 1
     assert quarters[0].numeric_value == 100.0
     assert quarters[0].calculation_context is None
+
+
+def test_q4_only_charge_is_kept_when_only_another_year_has_nine_months():
+    """KBR's 2014 goodwill impairment was all in Q4, with no 2014 nine-month fact."""
+    concept = "us-gaap:GoodwillImpairmentLoss"
+    facts = [
+        _fact(date(2012, 1, 1), date(2012, 9, 30), 178_000_000.0, "Q3", 2012, date(2012, 10, 24), concept=concept),
+        _fact(date(2012, 7, 1), date(2012, 9, 30), 178_000_000.0, "Q3", 2012, date(2012, 10, 24), concept=concept),
+        _fact(date(2012, 1, 1), date(2012, 12, 31), 178_000_000.0, "FY", 2012, date(2013, 2, 20), "10-K", concept=concept),
+        # KBR FY2015 10-K, 0001357615-16-000245
+        _fact(date(2014, 1, 1), date(2014, 12, 31), 446_000_000.0, "FY", 2015, date(2016, 2, 26), "10-K", concept=concept),
+        _fact(date(2014, 10, 1), date(2014, 12, 31), 446_000_000.0, "FY", 2015, date(2016, 2, 26), "10-K", concept=concept),
+    ]
+    quarters = {q.period_end: q for q in TTMCalculator(facts).quarterize()}
+
+    assert quarters[date(2014, 12, 31)].numeric_value == 446_000_000.0
+    assert quarters[date(2014, 12, 31)].calculation_context is None
+
+
+def test_segment_count_is_not_derived():
+    """CRH's FY2024 10-K (0001628280-25-008179) reports 3 segments for the year and for Q4."""
+    concept = "us-gaap:NumberOfReportableSegments"
+    facts = [
+        _fact(date(2024, 1, 1), date(2024, 9, 30), 4.0, "Q3", 2024, date(2024, 11, 7), concept=concept, unit="segment"),
+        _fact(date(2024, 1, 1), date(2024, 12, 31), 3.0, "FY", 2024, date(2025, 2, 26), "10-K", concept=concept, unit="segment"),
+        _fact(date(2024, 10, 1), date(2024, 12, 31), 3.0, "FY", 2024, date(2025, 2, 26), "10-K", concept=concept, unit="segment"),
+    ]
+    q4 = {q.period_end: q for q in TTMCalculator(facts).quarterize()}[date(2024, 12, 31)]
+
+    assert q4.numeric_value == 3.0
+    assert q4.calculation_context is None

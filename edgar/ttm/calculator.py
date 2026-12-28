@@ -1108,6 +1108,9 @@ class TTMCalculator:
                 or fy.numeric_value in (None, 0)
                 or fy.period_end is None
                 or not self._is_additive_concept(fy)
+                # Currency only: counts such as reportable segments pass the
+                # additive check, but subtracting them gives nonsense.
+                or not re.fullmatch(r'[A-Z]{3}', fy.unit or '')
             ):
                 continue
 
@@ -1124,6 +1127,11 @@ class TTMCalculator:
             ytd9 = self._find_matching_ytd9(
                 ytd_9m, period_start=fy.period_start, before=fy.period_end
             )
+            # _find_matching_ytd9 falls back to another year's nine months. A
+            # charge taken only in Q4 often has no nine-month fact, so its
+            # reported Q4 rightly equals the full year: keep it.
+            if ytd9 is not None and ytd9.period_start != fy.period_start:
+                continue
             if ytd9 is not None:
                 if ytd9.numeric_value in (None, 0):
                     continue
