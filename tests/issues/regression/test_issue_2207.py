@@ -85,6 +85,28 @@ def test_matching_items_are_returned(monkeypatch):
     assert calls[0]["items"] == "1.05"
 
 
+def test_wrong_item_beyond_the_limit_raises(monkeypatch):
+    # EFTS's answer to items=5.02 for 2025 was the 19 filings for item 1.05 (seen
+    # 2026-12-28). Its first hit also lists 7.01, so items=7.01 with limit=1 kept only
+    # that hit, and the wrong total of 19 went unnoticed.
+    _serve(monkeypatch, [_body([
+        _hit("0001834584-25-000202", ["1.05", "7.01", "9.01"]),
+        _hit("0001834584-25-000196", ["1.05"]),
+    ])])
+
+    with pytest.raises(TransportError, match="1.05"):
+        efts.search_filings(items="7.01", limit=1)
+
+
+def test_limit_still_caps_the_results(monkeypatch):
+    _serve(monkeypatch, [RIGHT_ITEM_BODY])
+
+    result = efts.search_filings(items="1.05", limit=1)
+
+    assert [r.accession_number for r in result.results] == ["0000123456-26-000001"]
+    assert result.total == 2
+
+
 def test_wrong_item_on_later_page_raises(monkeypatch):
     # First page is correct, the second page (fetched by next()) has the wrong item.
     first_page = _body([_hit(f"0000123456-26-{i:06d}", ["1.05"]) for i in range(1, 3)])
