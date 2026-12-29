@@ -14,6 +14,8 @@ import pathlib
 import pytest
 
 from edgar.thirteenf.parsers.infotable_txt.format_multiline import (
+    _cusip_end_in_line,
+    _parse_table_with_columns,
     _value_start_for_marker,
     parse_multiline_format,
 )
@@ -48,6 +50,32 @@ class TestValueStartForMarker:
         assert _value_start_for_marker(line, 0) == 0
         assert _value_start_for_marker(line, 10) == 10
         assert _value_start_for_marker(line, -1) == -1
+
+    def test_does_not_rewind_into_adjacent_cusip(self):
+        # All-digit CUSIP touching the value column with no whitespace
+        line = "APPLE INC          COM     037833100532,173    1000"
+        cusip_end = _cusip_end_in_line(line, "037833100", 27, 36)
+        assert cusip_end == 36
+        # Marker right at start of value ('5') or inside value ('3')
+        assert line[_value_start_for_marker(line, 36, min_start=cusip_end):].startswith("532,173")
+        cusip_end_mid = _cusip_end_in_line(line, "037833100", 27, 37)
+        assert line[_value_start_for_marker(line, 37, min_start=cusip_end_mid):].startswith("532,173")
+
+    def test_does_not_rewind_into_spaced_alphanumeric_cusip(self):
+        line = "ACME CORP          COM     G3922B 10 7532,173    1000"
+        cusip_end = _cusip_end_in_line(line, "G3922B107", 27, 39)
+        assert line[_value_start_for_marker(line, 39, min_start=cusip_end):].startswith("532,173")
+
+    def test_parse_multiline_cusip_touching_value_does_not_absorb_cusip(self):
+        table = "\n".join([
+            "<S>                <C>     <C>      <C>        <C>     <C>",
+            "APPLE INC          COM     037833100532,173    1000    SOLE",
+        ])
+        rows = _parse_table_with_columns(table)
+        assert len(rows) == 1
+        assert rows[0]["Cusip"] == "037833100"
+        assert int(rows[0]["Value"]) == 532_173
+        assert int(rows[0]["SharesPrnAmount"]) == 1000
 
 
 @pytest.mark.fast
