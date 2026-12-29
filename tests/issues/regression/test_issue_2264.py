@@ -89,7 +89,23 @@ class TestMultilineValueTruncation:
         assert int(row["Value"]) == 484_242_253
         assert int(row["SharesPrnAmount"]) == 16_652_072
 
+    def test_advances_past_cusip_when_marker_lands_inside_cusip(self):
+        """Accession 0000783827-04-000006: marker inside CUSIP 002824100 must not rewind into it."""
+        line = "ABBOTT LABS                   COM      002824100     807     20,000 SH       SOLE"
+        cusip_start = line.index("002824100")
+        marker_inside = cusip_start + 3  # lands inside '002824100'
+        cusip_end = _cusip_end_in_line(line, "002824100", cusip_start, marker_inside)
+        assert cusip_end == cusip_start + 9
+        value_start = _value_start_for_marker(line, marker_inside, min_start=cusip_end)
+        assert line[value_start:].strip().startswith("807")
+
     def test_ggh_2008q4_total_value_preserved(self):
+        """Accession 0000922423-09-000197: parsed total is 3,374,399,200 across 216 rows.
+
+        The cover page declares 3,411,305,621 (217 entries); the difference is
+        Tencent, which the multiline parser currently drops (MGT Capital is
+        included after #2294).
+        """
         df = _parse("ggh_2008Q4.txt")
-        assert len(df) == 215
-        assert int(df["Value"].sum()) == 3_374_203_800
+        assert len(df) == 216
+        assert int(df["Value"].sum()) == 3_374_399_200

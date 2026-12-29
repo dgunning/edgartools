@@ -66,12 +66,14 @@ def _cusip_checksum_valid(cusip: str) -> bool:
 
 
 def _cusip_end_in_line(line: str, cusip: str, expected_start: int, marker_start: int) -> int:
-    """Return the index immediately after a ``cusip`` touching ``marker_start``, or 0.
+    """Return the index immediately after a ``cusip`` adjacent to or containing ``marker_start``, or 0.
 
     Guards against ``_value_start_for_marker`` rewinding across a CUSIP when no
-    whitespace separates the CUSIP from the value column (e.g. ``037833100532,173``).
-    Ignores matches containing wide whitespace gaps or extending past
-    ``marker_start`` so a cross-column checksum collision cannot clip the value.
+    whitespace separates the CUSIP from the value column (e.g. ``037833100532,173``),
+    or when ``marker_start`` lands inside the CUSIP itself (e.g. accession
+    ``0000783827-04-000006``). Ignores matches containing wide whitespace gaps or
+    ending strictly left of ``marker_start`` across whitespace so a cross-column
+    checksum collision cannot clip the value.
     """
     kept_chars = []
     kept_offsets = []
@@ -87,11 +89,14 @@ def _cusip_end_in_line(line: str, cusip: str, expected_start: int, marker_start:
     while idx != -1:
         start_off = kept_offsets[idx]
         end_off = kept_offsets[idx + len(target) - 1] + 1
+        touches_before = end_off <= marker_start and not any(
+            c.isspace() for c in line[end_off:marker_start]
+        )
+        marker_inside_cusip = start_off <= marker_start < end_off
         if (
             _expected_start_distance_ok(start_off, expected_start)
-            and end_off <= marker_start
             and '  ' not in line[start_off:end_off]
-            and not any(c.isspace() for c in line[end_off:marker_start])
+            and (touches_before or marker_inside_cusip)
         ):
             dist = abs(start_off - expected_start)
             if best_dist is None or dist < best_dist:
@@ -107,10 +112,13 @@ def _value_start_for_marker(line: str, marker_start: int, min_start: int = 0) ->
     Pre-2013 multiline 13F filings sometimes place the value column's leading
     digits left of the ``<C>`` marker offset. Slicing at ``marker_start`` then
     silently drops those digits (GH #2264). ``min_start`` prevents rewinding
-    across a preceding CUSIP when no whitespace separates the two fields.
+    across a preceding CUSIP when no whitespace separates the two fields, and
+    advances past the CUSIP when the marker lands inside it.
     """
     if marker_start <= 0 or marker_start >= len(line):
         return marker_start
+    if min_start > marker_start:
+        return min_start
     if line[marker_start] not in '0123456789,.':
         return marker_start
     start = marker_start
