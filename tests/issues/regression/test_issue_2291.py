@@ -72,6 +72,7 @@ def test_a_stated_rate_is_still_read(name, rate):
     ("The Fund's portfolio turnover rate was 1,250% of the average value of its portfolio.", Decimal("1250")),
     ("The Fund's portfolio turnover rate for the fiscal year was 35%.", Decimal("35")),
     ("Portfolio Turnover Rate: 35%", Decimal("35")),
+    ("The Fund's portfolio turnover rate was 0% of the average value of its portfolio.", Decimal("0")),
     ("A higher portfolio turnover may mean higher costs. The Fund invests at least 80% in bonds.", None),
     ("No portfolio turnover rate is presented because the Fund was organized in 2025 and invests "
      "at least 80% of its net assets in bonds.", None),
@@ -83,3 +84,10 @@ def test_only_a_stated_rate_is_read(text, rate):
     # Invented sentences, for wordings the recorded documents do not use
     metadata = extract_fund_metadata(f"<html><body><p>{text}</p></body></html>")
     assert metadata["portfolio_turnover"] == rate
+
+
+def test_a_rate_of_zero_is_shown_and_not_taken_for_missing():
+    html = "<html><body><p>The Fund's portfolio turnover rate was 0% of the average value of its portfolio.</p></body></html>"
+    prospectus = Prospectus497K.from_filing(SimpleNamespace(html=lambda: html))
+    assert prospectus.portfolio_turnover == Decimal("0")
+    assert "Portfolio Turnover: 0%" in prospectus.to_context()

@@ -494,7 +494,7 @@ class Prospectus497K:
         # Standard
         if self.series_id:
             lines.append(f"Series ID: {self.series_id}")
-        if self._portfolio_turnover:
+        if self._portfolio_turnover is not None:
             lines.append(f"Portfolio Turnover: {self._portfolio_turnover}%")
 
         lines.append("")
