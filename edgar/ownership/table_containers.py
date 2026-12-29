@@ -16,7 +16,7 @@ from rich.panel import Panel
 from edgar.core import get_bool
 from edgar.datatools import convert_to_numeric
 from edgar.display.formatting import yes_no
-from edgar.ownership.core import get_footnotes
+from edgar.ownership.core import base_form, get_footnotes
 from edgar.ownership.models import TransactionCode
 from edgar.ownership.tables import (
     DataHolder,
@@ -125,11 +125,13 @@ class NonDerivativeTable:
             ownership_nature_tag = find_element(holding_tag, "ownershipNature")
             if ownership_nature_tag is None:
                 continue
+            # child_text, because child_value adds the footnotes: "D [F1]" is still direct
+            ownership_code = child_text(ownership_nature_tag, 'directOrIndirectOwnership')
             holding = dict(
                 [
                     ('Security', child_value(holding_tag, 'securityTitle')),
                     ('Shares', child_value(holding_tag, 'sharesOwnedFollowingTransaction')),
-                    ('Direct', yes_no(child_value(ownership_nature_tag, 'directOrIndirectOwnership') == "D")),
+                    ('Direct', yes_no(ownership_code == "D") if ownership_code else ""),
                     ('NatureOfOwnership', child_value(ownership_nature_tag, 'natureOfOwnership') or ""),
                 ]
             )
@@ -212,7 +214,7 @@ class NonDerivativeTable:
         return NonDerivativeTransactions(transaction_df)
 
     def __rich__(self):
-        if self.form == "3":
+        if base_form(self.form) == "3":
             holding_or_transaction = self.holdings.__rich__()
         else:
             holding_or_transaction = self.transactions.__rich__()
@@ -373,7 +375,7 @@ class DerivativeTable:
 
     def __rich__(self):
         renderables = []
-        if self.form == "3":
+        if base_form(self.form) == "3":
             if self.has_holdings:
                 renderables.append(self.holdings)
         else:

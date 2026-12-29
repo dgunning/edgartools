@@ -12,7 +12,7 @@ from typing import List, Optional, Tuple, Union
 
 import pandas as pd
 
-from edgar.ownership.core import describe_ownership, safe_numeric
+from edgar.ownership.core import base_form, describe_ownership, safe_numeric
 from edgar.ownership.html_render import ownership_to_html
 from edgar.ownership.models import (
     Footnotes,
@@ -307,7 +307,7 @@ class Ownership:
 
     def get_ownership_summary(self) -> Union[InitialOwnershipSummary, TransactionSummary]:
         """Get the appropriate summary based on form type"""
-        if self.form == "3":
+        if base_form(self.form) == "3":
             # Form 3 - Initial ownership statement
             return InitialOwnershipSummary(
                 reporting_date=self.reporting_period,

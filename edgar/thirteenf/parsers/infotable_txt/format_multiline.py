@@ -230,7 +230,7 @@ def _is_header_or_skip_line(line):
     if any(kw in upper for kw in [
         'COLUMN 1', 'COLUMN 2', 'VOTING AUTHORITY', 'SHRS OR',
         'NAME OF ISSUER', 'FORM 13F', 'INFORMATION TABLE',
-        'TITLE OF', 'MARKET VALUE', 'INVESTMENT', 'PRINCIPAL',
+        'TITLE OF', 'MARKET VALUE',
     ]):
         return True
     return False
@@ -396,6 +396,16 @@ def _parse_table_with_columns(table_text: str):
 
         if _is_header_or_skip_line(raw_line):
             continue
+
+        # "Investment" and "Principal" are heading words, but also parts of company
+        # names, such as SEI Investments (GH #2263). A line with one of them is a
+        # heading, unless it has a CUSIP or ends within the name column.
+        upper = raw_line.upper()
+        if 'INVESTMENT' in upper or 'PRINCIPAL' in upper:
+            cusip_col = colspecs[CUSIP_COL]
+            cusip = _clean_cusip(_slice_col(raw_line, *cusip_col)) or _recover_cusip_near(raw_line, *cusip_col)
+            if cusip is None and raw_line[colspecs[CLASS_COL][0]:].strip():
+                continue
 
         # Check for end-of-table markers
         stripped = raw_line.strip().upper()

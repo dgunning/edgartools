@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 import pandas as pd
 from jinja2 import Environment, FileSystemLoader
 
-from edgar.ownership.core import format_numeric, format_price
+from edgar.ownership.core import base_form, format_numeric, format_price
 
 
 def _format_date(date_str: str) -> str:
@@ -58,6 +58,15 @@ def format_address(street1: Optional[str], street2: Optional[str], city: Optiona
     return "<br>".join(part for part in parts if part)
 
 
+def _direct_indirect_code(holding: dict) -> str:
+    """The form's D/I code for a non-derivative holding, whose data has a Yes/No ``Direct`` column instead."""
+    return {'Yes': 'D', 'No': 'I'}.get(holding.get('Direct', ''), '')
+
+
+def _blank_if_missing(value) -> str:
+    return '' if pd.isna(value) else str(value)
+
+
 def ownership_to_html(ownership: 'Ownership') -> str:
     """Convert an Ownership object to HTML format matching official SEC layout.
 
@@ -73,10 +82,10 @@ def ownership_to_html(ownership: 'Ownership') -> str:
     template = env.get_template('ownership_form.html')
 
     # Extract basic information and prepare context
-    form_type = ownership.form
+    form_type = base_form(ownership.form)
 
     # Prepare context dictionary for template rendering
-    context = {'form_type': form_type, 'html_title': f"SEC Form {form_type}", 'form_name_display': f"FORM {form_type}",
+    context = {'form_type': form_type, 'html_title': f"SEC Form {ownership.form}", 'form_name_display': f"FORM {ownership.form}",
                'form_title_display': {
                    '3': "INITIAL STATEMENT OF BENEFICIAL OWNERSHIP OF SECURITIES",
                    '4': "STATEMENT OF CHANGES IN BENEFICIAL OWNERSHIP",
@@ -144,7 +153,7 @@ def ownership_to_html(ownership: 'Ownership') -> str:
                 # Extract values using dictionary get() with defaults
                 security_title = str(holding.get('Security', ''))
                 shares_owned = format_numeric(str(holding.get('Shares', '')))
-                direct_indirect_code = str(holding.get('DirectIndirect', ''))
+                direct_indirect_code = _direct_indirect_code(holding)
                 nature_of_ownership = str(holding.get('NatureOfOwnership', ''))
 
                 # Clean footnotes from values for table display
@@ -159,8 +168,9 @@ def ownership_to_html(ownership: 'Ownership') -> str:
                 non_deriv_rows.append(row)
 
         # Form 4/5 - Transactions
-        elif form_type in ['4', '5'] and hasattr(non_derivative_table, 'transactions') and non_derivative_table.transactions is not None and not non_derivative_table.transactions.empty:
-            for transaction_tuple in non_derivative_table.transactions.data.itertuples(index=False):
+        elif form_type in ['4', '5']:
+            transactions = non_derivative_table.transactions
+            for transaction_tuple in [] if transactions.empty else transactions.data.itertuples(index=False):
                 # Convert tuple to dictionary for easier access with default values
                 transaction = {col: getattr(transaction_tuple, col, '') for col in transaction_tuple._fields}
 
@@ -204,7 +214,7 @@ def ownership_to_html(ownership: 'Ownership') -> str:
                     # Extract values using dictionary get() with defaults
                     security_title = str(holding.get('Security', ''))
                     shares_owned = format_numeric(str(holding.get('Shares', '')))
-                    direct_indirect_code = str(holding.get('DirectIndirect', ''))
+                    direct_indirect_code = _direct_indirect_code(holding)
                     nature_of_ownership = str(holding.get('NatureOfOwnership', ''))
 
                     # Clean footnotes from values for table display
@@ -234,10 +244,8 @@ def ownership_to_html(ownership: 'Ownership') -> str:
     if derivative_table:
         # Form 3 - Initial derivative holdings
         if form_type == '3' and hasattr(derivative_table, 'holdings') and derivative_table.holdings is not None and not derivative_table.holdings.empty:
-            for holding_tuple in derivative_table.holdings.data.itertuples(index=False):
-                # Convert tuple to dictionary for easier access with default values
-                holding = {col: getattr(holding_tuple, col, '') for col in holding_tuple._fields}
-
+            # Not itertuples: it renames 'Nature Of Ownership', which has spaces
+            for holding in derivative_table.holdings.data.to_dict('records'):
                 # Extract values using dictionary get() with defaults
                 security_title = str(holding.get('Security', ''))
                 conversion_price = format_price(holding.get('ExercisePrice', ''))
@@ -247,35 +255,29 @@ def ownership_to_html(ownership: 'Ownership') -> str:
                 underlying_title = str(holding.get('Underlying', ''))
                 underlying_shares = format_numeric(holding.get('UnderlyingShares', ''))
                 title_amount_underlying = f"{underlying_title} - {underlying_shares}"
-                direct_indirect_code = holding.get('DirectIndirect', '')
-                nature_of_ownership = str(holding.get('Nature Of Ownership', ''))
+                direct_indirect_code = _blank_if_missing(holding.get('DirectIndirect'))
+                nature_of_ownership = _blank_if_missing(holding.get('Nature Of Ownership'))
 
                 # Clean footnotes from values for table display
                 security_title_clean = re.sub(r'<[Ss][Uu][Pp]>.*?</[Ss][Uu][Pp]>', '', security_title).strip()
                 exercisable_expiration_clean = re.sub(r'<[Ss][Uu][Pp]>.*?</[Ss][Uu][Pp]>', '', exercisable_expiration).strip()
                 title_amount_underlying_clean = re.sub(r'<[Ss][Uu][Pp]>.*?</[Ss][Uu][Pp]>', '', title_amount_underlying).strip()
 
+                # Form 3's Table II has 6 columns, in a different order from Form 4's 14
                 row = [
                     f'<td class="TableCell">{security_title_clean}</td>',
-                    f'<td class="TableCell Right">{conversion_price}</td>',
-                    '<td class="TableCell">N/A</td>',  # Transaction Date (blank for F3 initial holding)
-                    '<td class="TableCell">N/A</td>',  # Deemed Execution Date (blank for F3 initial holding)
-                    '<td class="TableCell">N/A</td>',  # Transaction Code (blank for F3 initial holding)
-                    '<td class="TableCell">N/A</td>',  # V (blank for F3 initial holding)
-                    '<td class="TableCell">N/A</td>',  # Shares in transaction (blank for F3 initial holding)
-                    '<td class="TableCell">N/A</td>',  # A/D (blank for F3 initial holding)
                     f'<td class="TableCell">{exercisable_expiration_clean}</td>',
                     f'<td class="TableCell">{title_amount_underlying_clean}</td>',
-                    '<td class="TableCell">N/A</td>',  # Price (blank for F3 initial holding)
-                    '<td class="TableCell">N/A</td>',  # Amount owned after transaction (blank for F3 initial holding)
+                    f'<td class="TableCell Right">{conversion_price}</td>',
                     f'<td class="TableCell Centered">{direct_indirect_code}</td>',
                     f'<td class="TableCell">{nature_of_ownership}</td>'
                 ]
                 deriv_rows.append(row)
 
         # Form 4/5 - Derivative Transactions
-        elif form_type in ['4', '5'] and hasattr(derivative_table, 'transactions') and derivative_table.transactions is not None and not derivative_table.transactions.empty:
-            for transaction_tuple in derivative_table.transactions.data.itertuples(index=False):
+        elif form_type in ['4', '5']:
+            transactions = derivative_table.transactions
+            for transaction_tuple in [] if transactions.empty else transactions.data.itertuples(index=False):
                 # Convert tuple to dictionary for easier access with default values
                 transaction = {col: getattr(transaction_tuple, col, '') for col in transaction_tuple._fields}
 
@@ -324,10 +326,7 @@ def ownership_to_html(ownership: 'Ownership') -> str:
 
             # Process Holdings for Forms 4/5
             if hasattr(derivative_table, 'holdings') and derivative_table.holdings:
-                for holding_tuple in derivative_table.holdings.data.itertuples(index=False):
-                    # Convert tuple to dictionary for easier access with default values
-                    holding = {col: getattr(holding_tuple, col, '') for col in holding_tuple._fields}
-
+                for holding in derivative_table.holdings.data.to_dict('records'):
                     # Extract values using dictionary get() with defaults
                     security_title = str(holding.get('Security', ''))
                     conversion_price = format_price(holding.get('ExercisePrice', ''))
@@ -338,8 +337,8 @@ def ownership_to_html(ownership: 'Ownership') -> str:
                     underlying_shares = format_numeric(holding.get('UnderlyingShares', ''))
                     title_amount_underlying = f"{underlying_title} - {underlying_shares}"
                     owned_after_transaction = format_numeric(holding.get('Remaining', ''))
-                    direct_indirect_code = holding.get('DirectIndirect', '')
-                    nature_of_ownership = str(holding.get('NatureOfOwnership', ''))
+                    direct_indirect_code = _blank_if_missing(holding.get('DirectIndirect'))
+                    nature_of_ownership = _blank_if_missing(holding.get('Nature Of Ownership'))
 
                     # Clean footnotes from values for table display
                     security_title_clean = re.sub(r'<[Ss][Uu][Pp]>.*?</[Ss][Uu][Pp]>', '', security_title).strip()
