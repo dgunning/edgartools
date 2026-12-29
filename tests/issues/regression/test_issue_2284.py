@@ -255,6 +255,96 @@ class TestRecommendationWordingSynthetic:
         assert _extract_recommendation("Board Recommendation: FOR", proposal_num=3) == "FOR"
 
 
+class TestNeighbouringAndAlternativeWordings:
+    """Wordings from filings outside the first sample; each one gave a wrong or missing answer."""
+
+    @staticmethod
+    def _recs(text):
+        return {p.number: p.board_recommendation for p in extract_voting_proposals(text)}
+
+    def test_list_header_does_not_describe_the_item_above_it(self):
+        """Walt Disney 2022 (0001193125-22-012592) proxy card."""
+        recs = self._recs(
+            "Proposal 1: Election of Directors\n"
+            "Proposal 3: Consideration of an advisory vote to approve executive compensation.\n"
+            "The Board of Directors recommends you vote AGAINST the following proposals:\n"
+            "4. Shareholder proposal requesting an annual report\n"
+        )
+        assert recs[3] is None
+
+    def test_shareholder_list_header_does_not_describe_auditor_item(self):
+        """Walmart 2023 (0000104169-23-000034): "Ratification of" is cut short, so its type is unknown."""
+        text = "The Board recommends a vote AGAINST each of the following shareholder proposals, in each case if properly presented"
+        assert _extract_recommendation(text, proposal_num=4) is None
+
+    def test_numbered_list_header_is_still_read(self):
+        """Starbucks 2026 (0001213900-26-007780) proxy card."""
+        text = "The Board of Directors recommends you vote FOR the following proposals 2 and 3:"
+        assert _extract_recommendation(text, proposal_num=3) == "FOR"
+        assert _extract_recommendation(text, proposal_num=4) is None
+
+    def test_clause_wrapped_over_blank_lines_stays_with_directors(self):
+        """Walt Disney 2021 (0001193125-21-011571) voting page."""
+        text = "The Board of Directors recommends you vote FOR\n\n\n  each of\n  the following Directors:\n"
+        assert _extract_recommendation(text, proposal_num=4) is None
+        assert _extract_recommendation(text, proposal_num=1, is_director_election=True) == "FOR"
+
+    @pytest.mark.parametrize("text, expected", [
+        # UPS 2026 (0001628280-26-019856)
+        ("Board Recommendation: Vote AGAINST this proposal because: ...", "AGAINST"),
+        # Cato 2026 (0001206774-26-000206)
+        ("The directors recommend that shareholders vote FOR the proposal to ratify the selection", "FOR"),
+        # Aehr Test Systems 1999 (0000950005-99-000845)
+        ("MANAGEMENT RECOMMENDS THAT SHAREHOLDERS VOTE FOR THE AMENDMENT TO 1996 STOCK OPTION PLAN", "FOR"),
+        # BlackRock North American 1997 (0000950007-97-000064)
+        ('The Board of Directors of each Trust recommends that you vote "FOR" the ratification', "FOR"),
+        # Exxon Mobil 2023 (0001193125-23-100079)
+        ("The Board carefully considered this proposal and recommends you vote AGAINST it", "AGAINST"),
+        # Costco 2024 (0000909832-24-000072)
+        ("The Audit Committee and Board of Directors unanimously recommend that you vote FOR Proposal 2.", "FOR"),
+    ])
+    def test_other_recommendation_wordings(self, text, expected):
+        assert _extract_recommendation(text, proposal_num=2) == expected
+
+    @pytest.mark.parametrize("title", [
+        "ELECTION OF CLASS I DIRECTORS",  # Super Micro 2026 (0001375365-26-000008)
+        "Elect M. Michele Burns, Josh Silverman, and Fred Wilson as Class II directors",  # Etsy 2026 (0001370637-26-000026)
+    ])
+    def test_election_titles_that_do_not_say_election_of_directors(self, title):
+        recs = self._recs(f"Proposal 1: {title}\nOur Board recommends a vote FOR each nominee for director.\n")
+        assert recs[1] == "FOR"
+
+    def test_neighbours_against_does_not_stop_the_search_for_say_on_pay(self):
+        """Honeywell 2026 (0000773840-26-000029): the summary discusses proposal 5 first."""
+        recs = self._recs(
+            "Proposal 1: Election of Directors\n"
+            "Proposal 2: Advisory Vote to Approve Executive Compensation\n"
+            "Honeywell's Board recommends \u201cAGAINST\u201d this proposal.\n"
+            "PROPOSAL 2: Advisory Vote to Approve Executive Compensation\n"
+            "THE BOARD OF DIRECTORS UNANIMOUSLY RECOMMENDS A VOTE FOR THIS PROPOSAL.\n"
+        )
+        assert recs[2] == "FOR"
+
+    def test_director_and_pay_advice_do_not_reach_shareholder_proposals(self):
+        """NIKE 2026 (0000320187-26-000089) and UPS 2026 (0001628280-26-019856)."""
+        nike = "The Board of Directors recommends that the Class A Shareholders vote FOR the election of each of the applicable nominees listed below."
+        assert _extract_recommendation(nike, proposal_num=5) is None
+        recs = self._recs(
+            "Proposal 1: Election of Directors\n"
+            "Proposal 6: Shareowner Proposal Requesting a Third-Party Evaluation\n"
+            "The board recommends you vote FOR the advisory vote to approve NEO compensation.\n"
+        )
+        assert recs[6] is None
+
+    def test_against_a_shareholder_proposal_does_not_reach_item_one(self):
+        """Home Depot 2026 (0000354950-26-000090): item 1 is the director election, under a garbled title."""
+        recs = self._recs(
+            "ELECTION OF DIRECTORS\n(ITEM 1 ON THE PROXY CARD)\n"
+            "The Board recommends that you vote against this shareholder proposal.\n"
+        )
+        assert recs[1] is None
+
+
 class TestRecommendationCommittedFixtures:
     def test_amzn_and_ko_2026_def14a_recommendations_preserved(self):
         amzn = {p.number: p for p in extract_voting_proposals(_load_text("amzn_tm261382-1_def14a.htm"))}

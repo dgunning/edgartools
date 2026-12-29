@@ -89,7 +89,14 @@ _RECOMMENDATION_PATTERNS = [
         r'["\u201c]?(FOR|AGAINST|ABSTAIN)\b',
         re.I,
     ),
-    re.compile(r'recommendation\s*:\s*["\u201c]?(FOR|AGAINST|ABSTAIN)\b', re.I),
+    # Other subjects and longer wordings: "the directors recommend that shareholders vote FOR",
+    # "Management recommends ...", "the Board of Directors of each Trust recommends that you vote FOR"
+    re.compile(
+        r'\b(?:board|directors|trustees|management)\b[^.:;]{0,60}?\brecommends?\b[^.:;]{0,60}?'
+        r'\bvot(?:e|ing)\s+["\u201c]?(FOR|AGAINST|ABSTAIN)\b',
+        re.I,
+    ),
+    re.compile(r'recommendation\s*:\s*(?:a\s+)?(?:vote\s+)?["\u201c]?(FOR|AGAINST|ABSTAIN)\b', re.I),
     # Proxy card patterns — "FOR  Against  Abstain" column header followed by checkbox-like layout
     re.compile(r'\b(FOR)\s+Against\s+Abstain\b', re.I),
 ]
@@ -109,7 +116,7 @@ _NOMINEES_AND_RE = re.compile(r'\b(?:nominees?|directors?)\b.*\band\s*$', re.I |
 
 # "FOR each Director nominee" / "FOR ALL SEVEN NOMINEES" with no numbered target belongs only to a director election.
 _DIRECTOR_ONLY_RE = re.compile(
-    rf'^\s*(?:(?:election|of|the|our|all|each|following|named|company[\'\u2019]s|'
+    rf'^\s*(?:(?:election|of|the|our|all|each|following|applicable|named|company[\'\u2019]s|'
     rf'board(?:[\'\u2019]s)?|class\s+[ivx]+|{_COUNT_WORD_RE}|nominated|director|trustee)\s+)*'
     rf'(?:nominees?|directors?|trustees?)\b',
     re.I,
@@ -122,11 +129,19 @@ _OTHER_SUBJECT_RE = re.compile(
     r'term\s+limits?|age\s+limits?|tenure|independence|ownership)\b',
     re.I,
 )
+# "AGAINST the following proposals:" heads a list, so it never describes the item printed above it.
+_LIST_HEADER_RE = re.compile(r'^["\u201d]?\s*(?:each\s+of\s+)?the\s+following\s+(?:(?:share|stock|shareowner|management)\w*\s+)?(?:proposals?|items?|matters?)\b(?!\s+(?:no\.?\s*)?\d)', re.I)
+# A line break inside a clause: "vote FOR\n\n\neach of\nthe following Directors"
+_WRAPPED_CLAUSE_RE = re.compile(r'^(["\u201d]?)\s*\n\s*(?=[a-z])')
+_ELECTION_WORD_RE = re.compile(r'\b(?:elect(?:ion)?|directors?|nominees?|trustees?)\b', re.I)
 # Omit re.I intentionally so (?=[A-Z]) rejects lowercase prose like "Proposal 2 is...".
 _NEXT_PROPOSAL_HEADING_RE = re.compile(
     r'(?:^|\n)[ \t]*(?:[Pp][Rr][Oo][Pp][Oo][Ss][Aa][Ll]\s+(?:[Nn][Oo]\.?\s*)?|[Ii][Tt][Ee][Mm]\s+)'
     r'(\d+)(?!\.\d)(?:[ \t]*[:\-\u2014\u2013.][ \t\n]*|[ \t]+)(?=[A-Z])'
 )
+
+
+_MANAGEMENT_TYPES = frozenset({'director_election', 'auditor_ratification', 'say_on_pay'})
 
 
 def _is_director_only_target(clause: str) -> bool:
@@ -191,7 +206,10 @@ def _extract_recommendation(
             if is_column_header:
                 return rec
 
-            tail = normalized[m.end():m.end() + 300]
+            tail = _WRAPPED_CLAUSE_RE.sub(r'\1 ', normalized[m.end():m.end() + 300])
+            if _LIST_HEADER_RE.match(tail):
+                saw_other_target = True
+                continue
             sentence = _SENTENCE_SPLIT_RE.split(tail, maxsplit=1)[0]
             first_split = _COMPOUND_REC_RE.search(sentence)
             if first_split:
@@ -358,7 +376,11 @@ def extract_voting_proposals(text: str) -> List[VotingProposal]:
         )
         desc_term = description.lower()[:30]
 
-        is_director_election = _classify_proposal(description) == 'director_election'
+        proposal_type = _classify_proposal(description)
+        # Proposal 1 is often titled "Election of Class I Directors" or "Elect Jane Doe and ..."
+        is_director_election = proposal_type == 'director_election' or (
+            num == 1 and proposal_type == 'company_proposal' and bool(_ELECTION_WORD_RE.search(description))
+        )
         fallback_rec = None
         for _attempt in range(12):
             context_end = min(len(text_normalized), search_pos + 5000)
@@ -387,6 +409,13 @@ def extract_voting_proposals(text: str) -> List[VotingProposal]:
                     proposal_num=num,
                     is_director_election=is_director_election,
                 )
+                # Boards back their own auditor, pay vote and nominees and oppose shareholder
+                # proposals. An unnumbered answer the other way is nearly always about a
+                # neighbouring item, so keep looking. Numbered ones are still believed.
+                if (fallback_rec == 'AGAINST' and (num == 1 or proposal_type in _MANAGEMENT_TYPES)) or (
+                    fallback_rec == 'FOR' and proposal_type == 'shareholder_proposal'
+                ):
+                    fallback_rec = None
 
             # Find next occurrence for retry (bounded so "Proposal 1" skips "Proposal 10")
             next_idx = -1
@@ -410,7 +439,7 @@ def extract_voting_proposals(text: str) -> List[VotingProposal]:
             number=num,
             description=description,
             board_recommendation=recommendation,
-            proposal_type=_classify_proposal(description),
+            proposal_type=proposal_type,
         ))
 
     proposals.sort(key=lambda p: p.number)
