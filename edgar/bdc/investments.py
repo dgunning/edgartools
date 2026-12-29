@@ -6,6 +6,7 @@ from a BDC's Schedule of Investments (SOI).
 """
 import logging
 import re
+from collections import Counter
 from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from datetime import date
@@ -1920,7 +1921,7 @@ def _parse_known_identifier(
 
     descriptor_pipe = re.fullmatch(
         r'(?P<company>.+?)\s+\|\s+[^|]*?\b(?P<type>Debt|Equity)\s+Investment'
-        r'(?:\s+\d+(?:\.\d+)*)?(?:\s+\|\s+.+)?',
+        r'(?:\s+\d+(?:\.\d+)*)?(?:\s*\|\s*.+)?',
         identifier,
         re.IGNORECASE,
     )
@@ -2967,6 +2968,20 @@ def _names_only_a_company(inv: PortfolioInvestment) -> bool:
     return _strip_footnote_marks(inv.identifier).strip() == _strip_footnote_marks(inv.company_name or '').strip()
 
 
+def _company_acronyms(inv: PortfolioInvestment) -> set[str]:
+    """Uppercase initials (len >= 3) for each name key, skipping numeric tokens."""
+    return {
+        acronym
+        for key in _company_keys(inv)
+        if len(acronym := ''.join(w[0].upper() for w in key.split() if w[0].isalpha())) >= 3
+    }
+
+
+def _declared_rounding_tolerance(decimals: Optional[int]) -> Decimal:
+    """Half the declared XBRL rounding unit (e.g. decimals=-5 -> $50,000)."""
+    return Decimal(10) ** (-decimals) / 2 if decimals is not None and decimals < 0 else Decimal(0)
+
+
 def _rounding_tolerance(value: Decimal) -> Decimal:
     """Half the unit a value was rounded to: 24,100,000 was reported to $0.1M."""
     unit = Decimal(1000)
@@ -2991,7 +3006,11 @@ def _type_coupon_suffixed(inv: PortfolioInvestment, member_candidates: tuple[str
     return replace(inv, company_name=company_name, investment_type=investment_type)
 
 
-def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Optional[Decimal] = None):
+def _exclude_restated_rows(
+    rows: list[PortfolioInvestment],
+    reported_total: Optional[Decimal] = None,
+    fv_decimals: Optional[dict[str, int]] = None,
+):
     """Split identifier rows into holdings and rows that restate holdings already counted.
 
     ``InvestmentIdentifierAxis`` members carry no hierarchy, so a filer's
@@ -3034,6 +3053,19 @@ def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Opti
     def drop(inv, reason):
         kept.remove(inv)
         excluded.append(ExcludedInvestment(inv, reason))
+
+    # Narrative footnotes can tag an unconsolidated fund's portfolio total at far
+    # coarser precision than the schedule (OBDC's BOCSO 2025/2026 at decimals=-7).
+    if fv_decimals:
+        costed_decs = [fv_decimals[i.identifier] for i in kept if i.cost is not None and i.identifier in fv_decimals]
+        if costed_decs:
+            sched_dec = Counter(costed_decs).most_common(1)[0][0]
+            for inv in list(kept):
+                dec = fv_decimals.get(inv.identifier)
+                if (dec is not None and dec <= sched_dec - 3 and inv.fair_value and _names_only_a_company(inv)
+                        and inv.principal_amount is None and inv.shares is None
+                        and inv.interest_rate is None and inv.percent_of_net_assets is None):
+                    drop(inv, 'narrative summary rounded far coarser than schedule')
 
     for inv in list(kept):
         if _is_explicit_schedule_total(inv.identifier):
@@ -3259,8 +3291,18 @@ def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Opti
             combined_keys = {issuer_key(name) for name in inv.company_name.split(' / ')}
             parts = [o for o in kept if o is not inv and (keys & _company_keys(o)
                      or not _names_only_a_company(o) and issuer_key(o.company_name) in combined_keys)]
-        if parts and abs(sum(map(fv, parts)) - fv(inv)) <= tolerance(len(parts)):
+        declared_tol = _declared_rounding_tolerance(fv_decimals.get(inv.identifier)) if fv_decimals else Decimal(0)
+        if parts and abs(sum(map(fv, parts)) - fv(inv)) <= max(tolerance(len(parts)), declared_tol):
             drop(inv, f"no cost, total of {len(parts)} row(s) for the same company")
+            continue
+        bare_name = _strip_footnote_marks(inv.company_name or '').strip()
+        if re.fullmatch(r'[A-Z]{3,}', bare_name):
+            matches = [o for o in kept if o is not inv and o.cost is not None and bare_name in _company_acronyms(o)]
+            if matches and (
+                abs(sum(map(fv, matches)) - fv(inv)) <= max(tolerance(len(matches)), declared_tol)
+                or sum(abs(fv(o) - fv(inv)) <= max(tolerance(1), declared_tol) for o in matches) == 1
+            ):
+                drop(inv, "no cost, acronym total of a costed holding")
 
     # Cost-less breakdowns of one costed row, listed consecutively. Only orphans:
     # a breakdown names entities the schedule lists nowhere else, and without
@@ -3287,16 +3329,24 @@ def _exclude_restated_rows(rows: list[PortfolioInvestment], reported_total: Opti
         run = []
     for run in runs:
         for start in range(len(run)):
+            if run[start] not in kept:
+                continue
             total = Decimal(0)
             slack = Decimal(0)
+            best = None
             for end in range(start, len(run)):
                 total += run[end].fair_value
                 slack += _rounding_tolerance(run[end].fair_value)
-                if end > start and any(abs(total - t) <= slack for t in targets):
-                    for part in run[start:end + 1]:
-                        if part in kept:
-                            drop(part, f"no cost, one of {end - start + 1} rows that add up to a costed row")
-                    break
+                if end > start:
+                    error = min((abs(total - t) for t in targets), default=None)
+                    if error is not None and error <= slack:
+                        if best is None or error < best[0] or (error == best[0] and end > best[1]):
+                            best = (error, end)
+            if best is not None:
+                _, best_end = best
+                for part in run[start:best_end + 1]:
+                    if part in kept:
+                        drop(part, f"no cost, one of {best_end - start + 1} rows that add up to a costed row")
 
     # Some filings tag a loan fund's own schedule on the same identifier axis.
     # Distinguish the relationship-labelled direct portfolio from the second
@@ -4012,6 +4062,7 @@ class PortfolioInvestments:
         # Group facts by investment identifier
         investments = {}
         member_units: dict = {}
+        fv_decimals: dict[str, int] = {}
         member_candidates = _get_investment_member_candidates(xbrl)
         for fact in all_facts:
             # Check if this is a relevant concept
@@ -4079,6 +4130,11 @@ class PortfolioInvestments:
                         continue
                     units[field_name] = unit
                     investments[inv_identifier][field_name] = Decimal(str(value))
+                    if field_name == 'fair_value' and fact.get('decimals') not in (None, 'INF'):
+                        try:
+                            fv_decimals[investments[inv_identifier]['identifier']] = int(fact['decimals'])
+                        except (ValueError, TypeError):
+                            pass
                 elif field_name == 'shares':
                     investments[inv_identifier][field_name] = int(float(value))
                 elif field_name in ('interest_rate', 'pik_rate', 'spread', 'percent_of_net_assets'):
@@ -4121,7 +4177,9 @@ class PortfolioInvestments:
         # parents of their own tranches, and a second schedule's copy of a row.
         # Before this every BDC measured summed 2-48% above its own balance sheet.
         portfolio = [_type_coupon_suffixed(inv, member_candidates) for inv in portfolio]
-        portfolio, excluded = _exclude_restated_rows(portfolio, reported_total=reported_total)
+        portfolio, excluded = _exclude_restated_rows(
+            portfolio, reported_total=reported_total, fv_decimals=fv_decimals,
+        )
         # BXSL and FSK omit the security type from many identifier labels.
         # Their tagged principal or share balance still establishes the
         # broad asset class without guessing a lien or a specific equity class.
