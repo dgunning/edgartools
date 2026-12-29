@@ -215,11 +215,9 @@ class NonDerivativeTable:
 
     def __rich__(self):
         if base_form(self.form) == "3":
-            holding_or_transaction = self.holdings.__rich__()
+            holding_or_transaction = self.holdings if self.has_holdings else Text("")
         else:
-            holding_or_transaction = self.transactions.__rich__()
-        if not holding_or_transaction:
-            holding_or_transaction = Text("")
+            holding_or_transaction = self.transactions if self.has_transactions else Text("")
         return Panel(holding_or_transaction, title="Common stock acquired, displosed or benefially owned")
 
     def __repr__(self):
