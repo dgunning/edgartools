@@ -1,0 +1,67 @@
+"""Regression tests for GH issue #2264: 13F TXT value column drops leading digits.
+
+GitHub Issue: https://github.com/dgunning/edgartools/issues/2264
+
+On pre-2013 multiline TXT 13F-HR infotables, ``colspecs[VALUE_COL][0]`` from the
+``<S>/<C>`` marker line can land inside a value that starts left of the marker.
+Slicing ``raw_line[value_start:]`` then silently drops the leading digits of the
+value (for example, Ryanair's ``484242253.8`` in GGH 2008-Q4 was parsed as
+``4242253``).
+"""
+
+import pathlib
+
+import pytest
+
+from edgar.thirteenf.parsers.infotable_txt.format_multiline import (
+    _value_start_for_marker,
+    parse_multiline_format,
+)
+
+FIXTURES = pathlib.Path(__file__).parent.parent.parent / "fixtures" / "issues" / "regression" / "issue_1072"
+
+
+def _parse(name: str):
+    return parse_multiline_format((FIXTURES / name).read_text(encoding="utf-8", errors="replace"))
+
+
+@pytest.mark.fast
+class TestValueStartForMarker:
+    def test_rewinds_when_marker_lands_inside_numeric_token(self):
+        line = "783513104000  484242253.8 16652072"
+        # Marker lands on '4' inside '484242253.8' (index 16)
+        start = _value_start_for_marker(line, 16)
+        assert line[start:].startswith("484242253.8")
+
+    def test_rewinds_across_commas_and_decimals(self):
+        line = "025816109    1,234,567.89    1000"
+        # Marker lands on ',' before 567 (index 18)
+        start = _value_start_for_marker(line, 18)
+        assert line[start:].startswith("1,234,567.89")
+
+    def test_does_not_rewind_when_marker_is_on_whitespace(self):
+        line = "025816109       12345    1000"
+        assert _value_start_for_marker(line, 12) == 12
+
+    def test_out_of_bounds_or_zero_marker_unchanged(self):
+        line = "12345"
+        assert _value_start_for_marker(line, 0) == 0
+        assert _value_start_for_marker(line, 10) == 10
+        assert _value_start_for_marker(line, -1) == -1
+
+
+@pytest.mark.fast
+class TestMultilineValueTruncation:
+    def test_ggh_2008q4_ryanair_value_not_truncated(self):
+        df = _parse("ggh_2008Q4.txt")
+        ryanair = df[df["Issuer"].str.contains("RYANAIR", case=False, na=False)]
+        assert len(ryanair) == 1
+        row = ryanair.iloc[0]
+        assert row["Cusip"] == "783513104"
+        assert int(row["Value"]) == 484_242_253
+        assert int(row["SharesPrnAmount"]) == 16_652_072
+
+    def test_ggh_2008q4_total_value_preserved(self):
+        df = _parse("ggh_2008Q4.txt")
+        assert len(df) == 215
+        assert int(df["Value"].sum()) == 3_374_203_800

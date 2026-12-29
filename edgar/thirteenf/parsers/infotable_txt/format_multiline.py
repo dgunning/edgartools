@@ -65,6 +65,23 @@ def _cusip_checksum_valid(cusip: str) -> bool:
     return (10 - total % 10) % 10 == int(cusip[8])
 
 
+def _value_start_for_marker(line: str, marker_start: int) -> int:
+    """Rewind a column marker to the start of a numeric token when it lands inside one.
+
+    Pre-2013 multiline 13F filings sometimes place the value column's leading
+    digits left of the ``<C>`` marker offset. Slicing at ``marker_start`` then
+    silently drops those digits (GH #2264).
+    """
+    if marker_start <= 0 or marker_start >= len(line):
+        return marker_start
+    if line[marker_start] not in '0123456789,.':
+        return marker_start
+    start = marker_start
+    while start > 0 and line[start - 1] in '0123456789,.':
+        start -= 1
+    return start
+
+
 def _expected_start_distance_ok(candidate_start: int, expected_start: int) -> bool:
     """Whether a recovered window's start sits within tolerance of the spec."""
     return abs(candidate_start - expected_start) <= _MAX_START_DRIFT
@@ -409,7 +426,7 @@ def _parse_table_with_columns(table_text: str):
 
             # Parse the numeric data after CUSIP
             # Gather everything from the value column onward as text, then split
-            value_start = colspecs[VALUE_COL][0]
+            value_start = _value_start_for_marker(raw_line, colspecs[VALUE_COL][0])
             after_cusip_text = raw_line[value_start:].strip() if value_start < len(raw_line) else ''
             data_parts = after_cusip_text.split()
 
@@ -432,7 +449,7 @@ def _parse_table_with_columns(table_text: str):
             if not current_cusip or not current_issuer:
                 continue
 
-            value_start = colspecs[VALUE_COL][0]
+            value_start = _value_start_for_marker(raw_line, colspecs[VALUE_COL][0])
             after_cusip_text = raw_line[value_start:].strip() if value_start < len(raw_line) else ''
             data_parts = after_cusip_text.split()
 
