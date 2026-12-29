@@ -933,9 +933,18 @@ _PRESCRIBED_RATE_RE = re.compile(
     re.IGNORECASE
 )
 _SHORT_RATE_RE = re.compile(
-    r'(?:\s+rate)?(?:[^.%:]{0,150}\b(?:was|were|is)|\s*:)\s*(?:approximately\s+)?(\d[\d,]*(?:\.\d+)?)\s*%',
+    r'(?:\s+rate)?(?:[^.%:]{0,150}\b(?:was|were|is)|(?:\s+for\s+(?:the\s+)?fiscal\s+year\b[^%:]{0,40})?\s*:)'
+    r'\s*(?:approximately\s+)?(\d[\d,]*(?:\.\d+)?)\s*%',
     re.IGNORECASE
 )
+# A small table with no sentence: "Period 1/1/2024 - 12/31/2024 24 %"
+_PERIOD_RATE_RE = re.compile(
+    r'\bPeriod\s+\d{1,2}/\d{1,2}/\d{4}\s*[-\u2013\u2014]\s*\d{1,2}/\d{1,2}/\d{4}\s+(\d[\d,]*(?:\.\d+)?)\s*%'
+)
+# Some filings leave out "portfolio": "The fund's turnover rate in the most recent fiscal year was 19%."
+_TURNOVER_MENTION_RE = re.compile(r'portfolio\s+turnover|\bturnover(?=\s+rate\b)', re.IGNORECASE)
+# The heading of the next section, not the same words in a sentence
+_STRATEGY_HEADING_RE = re.compile(r'\b(?:Principal\s+(?:Investment\s+)?Strateg|PRINCIPAL\s+(?:INVESTMENT\s+)?STRATEG)')
 
 
 def _portfolio_turnover_rate(text: str) -> Optional[str]:
@@ -943,11 +952,17 @@ def _portfolio_turnover_rate(text: str) -> Optional[str]:
     Return the portfolio turnover rate the filing states, or None if it states none.
 
     A new fund states no rate. The next "%" in its document is not a rate but, usually, its
-    "invests at least 80%" policy.
+    "invests at least 80%" policy, or the rate of another fund that its strategy section quotes.
     """
-    mentions = [m.end() for m in re.finditer(r'portfolio\s+turnover', text, re.IGNORECASE)]
-    for rate in [_PRESCRIBED_RATE_RE.search(text, end, end + 500) for end in mentions] + \
-                [_SHORT_RATE_RE.match(text, end) for end in mentions]:
+    mentions = [m.end() for m in _TURNOVER_MENTION_RE.finditer(text)]
+    if not mentions:
+        return None
+    heading = _STRATEGY_HEADING_RE.search(text, mentions[0])
+    stop = heading.start() if heading else len(text)
+    mentions = [end for end in mentions if end <= stop]
+    for rate in [_PRESCRIBED_RATE_RE.search(text, end, min(end + 500, stop)) for end in mentions] + \
+                [_SHORT_RATE_RE.match(text, end, stop) for end in mentions] + \
+                [_PERIOD_RATE_RE.search(text, end, min(end + 500, stop)) for end in mentions]:
         if rate:
             return rate.group(1).replace(',', '')
     return None

@@ -72,6 +72,9 @@ def test_a_stated_rate_is_still_read(name, rate):
     ("The Fund's portfolio turnover rate was 1,250% of the average value of its portfolio.", Decimal("1250")),
     ("The Fund's portfolio turnover rate for the fiscal year was 35%.", Decimal("35")),
     ("Portfolio Turnover Rate: 35%", Decimal("35")),
+    # The wording of 0000088053-14-001323 and of 0000928816-17-002105
+    ("Portfolio turnover rate for fiscal year 2014: 24%.", Decimal("24")),
+    ("The fund's turnover rate in the most recent fiscal year was 19%.", Decimal("19")),
     ("The Fund's portfolio turnover rate was 0% of the average value of its portfolio.", Decimal("0")),
     ("A higher portfolio turnover may mean higher costs. The Fund invests at least 80% in bonds.", None),
     ("No portfolio turnover rate is presented because the Fund was organized in 2025 and invests "
@@ -79,11 +82,34 @@ def test_a_stated_rate_is_still_read(name, rate):
     ("A higher portfolio turnover may mean higher costs. The Fund pays a fee of 0.25% of its average "
      "daily net assets.", None),
     ("A portfolio turnover rate of 100% would occur if every security were replaced in a year.", None),
+    ("A turnover rate of 100% would occur if every security were replaced in a year.", None),
 ])
 def test_only_a_stated_rate_is_read(text, rate):
     # Invented sentences, for wordings the recorded documents do not use
     metadata = extract_fund_metadata(f"<html><body><p>{text}</p></body></html>")
     assert metadata["portfolio_turnover"] == rate
+
+
+def test_a_rate_in_a_small_table_is_read():
+    # As in 0000933691-25-000062, which has no sentence with the rate
+    html = """<html><body>
+    <p><b>Portfolio Turnover (% of average value of portfolio).</b></p>
+    <p>A higher portfolio turnover rate may indicate higher transaction costs.</p>
+    <table><tr><td>Period</td><td></td></tr><tr><td>1/1/2024 - 12/31/2024</td><td>24</td><td>%</td></tr></table>
+    <p><b>Principal Investment Strategies.</b> The Fund invests at least 80% of its assets in stocks.</p>
+    </body></html>"""
+    assert extract_fund_metadata(html)["portfolio_turnover"] == Decimal("24")
+
+
+def test_the_rate_of_another_fund_is_not_read():
+    # Like 0001445546-26-007718, a new fund that quotes the rate of SPY after its own section
+    html = """<html><body>
+    <p><b>Portfolio Turnover</b></p><p>The Fund has not yet commenced operations, so it has no portfolio
+    turnover rate.</p>
+    <p><b>Principal Investment Strategies</b></p><p>The Fund invests at least 80% of its assets in options on SPY.
+    SPY's portfolio turnover rate was 3% of the average value of its portfolio.</p>
+    </body></html>"""
+    assert extract_fund_metadata(html)["portfolio_turnover"] is None
 
 
 def test_a_rate_of_zero_is_shown_and_not_taken_for_missing():
