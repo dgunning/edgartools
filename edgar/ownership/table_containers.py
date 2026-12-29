@@ -16,7 +16,7 @@ from rich.panel import Panel
 from edgar.core import get_bool
 from edgar.datatools import convert_to_numeric
 from edgar.display.formatting import yes_no
-from edgar.ownership.core import get_footnotes
+from edgar.ownership.core import base_form, get_footnotes
 from edgar.ownership.models import TransactionCode
 from edgar.ownership.tables import (
     DataHolder,
@@ -212,7 +212,7 @@ class NonDerivativeTable:
         return NonDerivativeTransactions(transaction_df)
 
     def __rich__(self):
-        if self.form == "3":
+        if base_form(self.form) == "3":
             holding_or_transaction = self.holdings.__rich__()
         else:
             holding_or_transaction = self.transactions.__rich__()
@@ -373,7 +373,7 @@ class DerivativeTable:
 
     def __rich__(self):
         renderables = []
-        if self.form == "3":
+        if base_form(self.form) == "3":
             if self.has_holdings:
                 renderables.append(self.holdings)
         else:

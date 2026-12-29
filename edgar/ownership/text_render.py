@@ -7,7 +7,7 @@ Plain-text / AI-context rendering for SEC ownership forms (3, 4, 5).
 """
 from typing import TYPE_CHECKING
 
-from edgar.ownership.core import format_numeric
+from edgar.ownership.core import base_form, format_numeric
 
 if TYPE_CHECKING:  # pragma: no cover
     from edgar.ownership.forms import Ownership
@@ -24,7 +24,7 @@ def ownership_to_context(ownership: "Ownership", detail: str = 'standard') -> st
     from edgar.display.formatting import format_currency_short
 
     form_label = f"FORM{ownership.form}"
-    is_initial = ownership.form == "3"
+    is_initial = base_form(ownership.form) == "3"
 
     lines = []
 
