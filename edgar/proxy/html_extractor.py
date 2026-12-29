@@ -54,8 +54,13 @@ class VotingProposal:
 
 # ── Proposal type classification ─────────────────────────────────────
 
+_COUNT_WORD_RE = (
+    r'(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|'
+    r'thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)'
+)
+
 _PROPOSAL_TYPE_PATTERNS: list[tuple[re.Pattern, ProposalType]] = [
-    (re.compile(r'elect(?:ion)?\s+(?:of\s+|as\s+)?(?:\d+\s+)?director', re.I), 'director_election'),
+    (re.compile(rf'elect(?:ion)?\s+(?:of\s+|as\s+)?(?:(?:{_COUNT_WORD_RE}|the|all)\s+)?(?:director|trustee)', re.I), 'director_election'),
     (re.compile(r'say[- ]on[- ]pay\s+frequency|frequency\s+of.*advisory\s+vote', re.I), 'say_on_pay_frequency'),
     (re.compile(r'say[- ]on[- ]pay|advisory\s+vote.*(?:executive\s+)?compensation|approve.*(?:executive\s+)?compensation', re.I), 'say_on_pay'),
     (re.compile(r'ratif(?:y|ication)\s+.*(?:account|audit|appoint)|appoint.*(?:account|audit)', re.I), 'auditor_ratification'),
@@ -75,10 +80,16 @@ def _classify_proposal(description: str) -> ProposalType:
 # ── Board recommendation extraction ──────────────────────────────────
 
 _RECOMMENDATION_PATTERNS = [
-    re.compile(r'board\s+(?:of\s+directors\s+)?recommends\s+(?:that\s+(?:the\s+)?(?:you|shareholders?|stockholders?)\s+vote\s+|a\s+vote\s+)?["\u201c]?(FOR|AGAINST|ABSTAIN)\b', re.I),
-    re.compile(r'(?:our|the)\s+board\s+recommends\s+["\u201c]?(FOR|AGAINST|ABSTAIN)\b', re.I),
-    re.compile(r'recommendation[:\s]+["\u201c]?(FOR|AGAINST|ABSTAIN)\b', re.I),
-    re.compile(r'vote\s+["\u201c]?(FOR|AGAINST|ABSTAIN)["\u201d]?\s+(?:this|the|each)\s+(?:proposal|nominee|director)', re.I),
+    re.compile(
+        r'board\s+(?:of\s+(?:directors|trustees)\s+)?'
+        r'(?:(?:(?:unanimously|therefore|also)\s+)?recommends|'
+        r'has\s+(?:(?:unanimously|therefore|also)\s+)?recommended)\s+'
+        r'(?:(?:that\s+)?(?:(?:the|our|all)\s+)?(?:you|shareholders?|stockholders?)\s+vote\s+|'
+        r'a\s+vote\s+|voting\s+)?'
+        r'["\u201c]?(FOR|AGAINST|ABSTAIN)\b',
+        re.I,
+    ),
+    re.compile(r'recommendation\s*:\s*["\u201c]?(FOR|AGAINST|ABSTAIN)\b', re.I),
     # Proxy card patterns — "FOR  Against  Abstain" column header followed by checkbox-like layout
     re.compile(r'\b(FOR)\s+Against\s+Abstain\b', re.I),
 ]
@@ -94,6 +105,42 @@ _COMPOUND_REC_RE = re.compile(r'\band\s+(FOR|AGAINST|ABSTAIN)\b\s*([^.:;\n]{0,12
 _SENTENCE_SPLIT_RE = re.compile(r'\.(?:\s|$|\d)|\n\n|[:;]')
 # "FOR each director nominee and proposals 2 and 3": the nominees are a target too
 _NOMINEES_AND_RE = re.compile(r'\b(?:nominees?|directors?)\b.*\band\s*$', re.I | re.S)
+
+
+# "FOR each Director nominee" / "FOR ALL SEVEN NOMINEES" with no numbered target belongs only to a director election.
+_DIRECTOR_ONLY_RE = re.compile(
+    rf'^\s*(?:(?:election|of|the|our|all|each|following|named|company[\'\u2019]s|'
+    rf'board(?:[\'\u2019]s)?|class\s+[ivx]+|{_COUNT_WORD_RE}|nominated|director|trustee)\s+)*'
+    rf'(?:nominees?|directors?|trustees?)\b',
+    re.I,
+)
+_OTHER_SUBJECT_RE = re.compile(
+    r'\b(?:proposals?|items?|ratif\w*|audit\w*|account\w*|compensat\w*|say[- ]on[- ]pay|'
+    r'equity|stock\s+plan|incentive|amend\w*|charter|bylaws?|adjourn\w*|'
+    r'polic(?:y|ies)|fees?|indemnif\w*|resign\w*|retire\w*|plans?|awards?|grants?|removal|'
+    r'guidelines?|standards?|majority\s+vot\w*|proxy\s+access|declassif\w*|'
+    r'term\s+limits?|age\s+limits?|tenure|independence|ownership)\b',
+    re.I,
+)
+# Omit re.I intentionally so (?=[A-Z]) rejects lowercase prose like "Proposal 2 is...".
+_NEXT_PROPOSAL_HEADING_RE = re.compile(
+    r'(?:^|\n)[ \t]*(?:[Pp][Rr][Oo][Pp][Oo][Ss][Aa][Ll]\s+(?:[Nn][Oo]\.?\s*)?|[Ii][Tt][Ee][Mm]\s+)'
+    r'(\d+)(?!\.\d)(?:[ \t]*[:\-\u2014\u2013.][ \t\n]*|[ \t]+)(?=[A-Z])'
+)
+
+
+def _is_director_only_target(clause: str) -> bool:
+    cleaned = clause.replace('"', '').replace('\u201c', '').replace('\u201d', '')
+    return bool(_DIRECTOR_ONLY_RE.search(cleaned)) and not bool(_OTHER_SUBJECT_RE.search(cleaned))
+
+
+def _section_end_before_next_proposal(text: str, start: int, proposal_num: int, max_end: int) -> int:
+    """Stop unscoped recommendation scans at the next distinct proposal heading."""
+    for m in _NEXT_PROPOSAL_HEADING_RE.finditer(text, start + 1, max_end):
+        other_num = int(m.group(1))
+        if 1 <= other_num <= 30 and other_num != proposal_num:
+            return m.start()
+    return max_end
 
 
 def _parse_proposal_targets(clause: str) -> Optional[set[int]]:
@@ -159,12 +206,20 @@ def _extract_recommendation(
                 if first_targets is not None:
                     saw_other_target = True
                     continue
+                if _is_director_only_target(first_clause):
+                    if is_director_election and proposal_num == 1:
+                        return rec
+                    saw_other_target = True
+                    continue
             else:
                 targets = _parse_proposal_targets(sentence)
                 if targets is not None:
                     head = _TARGET_REF_RE.split(sentence, maxsplit=1)[0]
                     if proposal_num in targets or (is_director_election and _NOMINEES_AND_RE.search(head)):
                         return rec
+                    saw_other_target = True
+                    continue
+                if not is_director_election and _is_director_only_target(sentence):
                     saw_other_target = True
                     continue
 
@@ -297,47 +352,57 @@ def extract_voting_proposals(text: str) -> List[VotingProposal]:
         # is absent — the actual recommendation is near the body section)
         recommendation = None
         search_pos = match.start()
-        search_terms = [
-            f'proposal {num}',
-            f'proposal no. {num}',
-            description.lower()[:30],
-        ]
+        retry_heading_re = re.compile(
+            rf'\b(?:proposal\s+(?:no\.?\s*)?|item\s+){num}(?![a-z\d]|\.\d)',
+            re.I,
+        )
+        desc_term = description.lower()[:30]
 
         is_director_election = _classify_proposal(description) == 'director_election'
-        for _attempt in range(4):
+        fallback_rec = None
+        for _attempt in range(12):
             context_end = min(len(text_normalized), search_pos + 5000)
             # Proxy cards often put the grouped recommendation header just
             # before "Proposal 1" or item titles (e.g. "recommends a vote FOR
             # all the nominees listed in Proposal 1 and FOR Proposals 2 and 3").
             # Only accept explicit target matches from the lookback prefix so
             # an earlier proposal's unscoped recommendation cannot bleed forward.
-            lookback_start = max(0, search_pos - 200)
-            if lookback_start < search_pos:
-                recommendation = _extract_recommendation(
-                    text_normalized[lookback_start:context_end],
-                    proposal_num=num,
-                    explicit_only=True,
-                    is_director_election=is_director_election,
-                )
-                if recommendation is not None:
-                    break
-
-            context = text_normalized[search_pos:context_end]
+            lookback_start = max(0, search_pos - 600)
             recommendation = _extract_recommendation(
-                context, proposal_num=num, is_director_election=is_director_election
+                text_normalized[lookback_start:context_end],
+                proposal_num=num,
+                explicit_only=True,
+                is_director_election=is_director_election,
             )
             if recommendation is not None:
                 break
 
-            # Find next occurrence for retry
+            if fallback_rec is None:
+                unscoped_cap = min(len(text_normalized), search_pos + 12000)
+                section_end = _section_end_before_next_proposal(
+                    text_normalized, search_pos, num, unscoped_cap
+                )
+                fallback_rec = _extract_recommendation(
+                    text_normalized[search_pos:section_end],
+                    proposal_num=num,
+                    is_director_election=is_director_election,
+                )
+
+            # Find next occurrence for retry (bounded so "Proposal 1" skips "Proposal 10")
             next_idx = -1
-            for term in search_terms:
-                idx = text_lower.find(term, search_pos + max(len(term), 10))
+            hm = retry_heading_re.search(text_normalized, search_pos + 10)
+            if hm:
+                next_idx = hm.start()
+            if desc_term:
+                idx = text_lower.find(desc_term, search_pos + max(len(desc_term), 10))
                 if idx >= 0 and (next_idx < 0 or idx < next_idx):
                     next_idx = idx
             if next_idx < 0:
                 break
             search_pos = next_idx
+
+        if recommendation is None:
+            recommendation = fallback_rec
 
         seen_numbers.add(num)
         seen_descriptions.add(desc_key)

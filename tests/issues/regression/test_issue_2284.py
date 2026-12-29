@@ -1,0 +1,292 @@
+"""Regression tests for false board_recommendation matches in voting_proposals.
+
+GitHub Issue: https://github.com/dgunning/edgartools/issues/2284
+
+Root causes reported against ProxyStatement.voting_proposals /
+extract_voting_proposals():
+1. The unscoped ``vote (FOR|AGAINST|ABSTAIN) (this|the|each) (proposal|nominee|director)``
+   pattern matched vote-counting prose (e.g. ATN International 0001104659-25-042478:
+   "they will have the effect of a vote against this proposal") and ordinary
+   prose (e.g. NextEra Energy 0001104659-26-038551: "one vote for each director
+   nominee").
+2. Neighbouring proposals bled into each other: an unscoped recommendation under
+   Proposal 4 (e.g. UnitedHealth 0001104659-25-036829: "The Board has recommended
+   a vote against this proposal") leaked back to Proposal 3, and a director-only
+   recommendation from the summary (e.g. Procter & Gamble 0001193125-25-191749:
+   "The Board of Directors recommends a vote FOR each Director nominee") leaked
+   onto Item 5.
+3. Adverb/auxiliary phrasing such as "Board unanimously recommends" and
+   "Board has recommended" missed the primary pattern, retries stopped after
+   4 occurrences without checking "Item N", and the loop stopped at the first
+   unscoped match instead of preferring a later explicit recommendation.
+4. Valid shareholder-proposal phrasing such as "The Board recommends you vote
+   AGAINST this proposal" (Exxon Mobil 0001193125-18-115091 and Walmart
+   0000104169-24-000078) must continue to return 'AGAINST'.
+
+The two module-level VCR tests replay cassettes recorded against main (5f58b38c)
+on 2026-12-28 (one request each, primary DEF 14A HTML):
+- UnitedHealth Group 2025 DEF 14A (0001104659-25-036829)
+- Exxon Mobil 2018 DEF 14A (0001193125-18-115091)
+TestRecommendationCommittedFixtures uses committed 2026 DEF 14A fixtures under
+tests/fixtures/html/proxy_7bl1/. TestRecommendationWordingSynthetic uses
+synthetic excerpts quoting the wording from the issue and sampled filings.
+"""
+from pathlib import Path
+
+import pytest
+
+from edgar.documents import HTMLParser, ParserConfig
+from edgar.documents.utils.html_utils import remove_xml_declaration
+from edgar.httprequests import download_file
+from edgar.proxy.html_extractor import _classify_proposal, _extract_recommendation, extract_voting_proposals
+
+pytestmark = pytest.mark.fast
+
+FIXTURES = Path(__file__).parents[2] / "fixtures" / "html" / "proxy_7bl1"
+UNH_2025_URL = "https://www.sec.gov/Archives/edgar/data/731766/000110465925036829/tm252303-2_def14a.htm"
+XOM_2018_URL = "https://www.sec.gov/Archives/edgar/data/34088/000119312518115091/d527562ddef14a.htm"
+
+
+def _load_text(filename: str) -> str:
+    html = remove_xml_declaration((FIXTURES / filename).read_text(encoding="utf-8"))
+    return HTMLParser(ParserConfig(form="DEF 14A")).parse(html).text()
+
+
+def _load_url_text(url: str) -> str:
+    html = remove_xml_declaration(download_file(url))
+    return HTMLParser(ParserConfig(form="DEF 14A")).parse(html).text()
+
+
+class TestRecommendationWordingSynthetic:
+    def test_abstention_vote_counting_text_is_not_a_recommendation(self):
+        """ATN International wording (0001104659-25-042478) quoted in the issue."""
+        text = (
+            "Proposal 1: Election of Directors\n"
+            "Abstentions will be counted for quorum purposes, and they will have "
+            "the effect of a vote against this proposal.\n"
+            "Proposal 2: Ratification of Independent Registered Public Accounting Firm\n"
+            "Abstentions will have the effect of a vote against this proposal.\n"
+        )
+        props = {p.number: p for p in extract_voting_proposals(text)}
+        assert props[1].board_recommendation is None
+        assert props[2].board_recommendation is None
+
+    def test_ordinary_prose_one_vote_for_each_director_nominee_ignored(self):
+        """NextEra Energy wording (0001104659-26-038551) quoted in the issue."""
+        prose = (
+            "Each share of common stock is entitled to one vote for each director "
+            "nominee and one vote for each other item to be voted on."
+        )
+        assert _extract_recommendation(prose, proposal_num=4) is None
+        assert _extract_recommendation(prose, proposal_num=1, is_director_election=True) is None
+
+    def test_proponent_urge_and_rule_14a_prose_ignored(self):
+        proponent = "For these reasons, we urge shareholders to vote FOR this proposal."
+        rule_prose = "Rule 14a-4(c) under the Securities Exchange Act of 1934 to vote against the proposal."
+        assert _extract_recommendation(proponent, proposal_num=4) is None
+        assert _extract_recommendation(rule_prose, proposal_num=4) is None
+
+    def test_neighbouring_proposal_unscoped_recommendation_does_not_bleed(self):
+        """UnitedHealth pattern (0001104659-25-036829) quoted in the issue."""
+        text = (
+            "Proposal 1: Election of Directors\n"
+            "The Board of Directors recommends a vote FOR each nominee.\n\n"
+            "Proposal 2: Ratification of Independent Auditors\n"
+            "The Board of Directors recommends a vote FOR ratification.\n\n"
+            "Proposal 3: Advisory Vote to Approve Executive Compensation\n"
+            "Shareholders are asked to approve executive compensation on an advisory basis.\n\n"
+            "Proposal 4: Shareholder Proposal Requesting a Report on Lobbying\n"
+            "The Board has recommended a vote against this proposal.\n"
+        )
+        props = {p.number: p for p in extract_voting_proposals(text)}
+        assert props[1].board_recommendation == "FOR"
+        assert props[2].board_recommendation == "FOR"
+        assert props[3].board_recommendation is None
+        assert props[4].board_recommendation == "AGAINST"
+
+    def test_director_nominee_summary_does_not_bleed_to_shareholder_item(self):
+        """Procter & Gamble pattern (0001193125-25-191749) quoted in the issue."""
+        text = "The Board of Directors recommends a vote FOR each Director nominee."
+        assert _extract_recommendation(text, proposal_num=1, is_director_election=True) == "FOR"
+        assert _extract_recommendation(text, proposal_num=5, is_director_election=False) is None
+
+        full_text = (
+            "Item 1: Election of Directors\n"
+            "Item 5: Shareholder Proposal Requesting a Report on Packaging\n"
+            "The Board of Directors recommends a vote FOR each Director nominee.\n"
+        )
+        props = {p.number: p for p in extract_voting_proposals(full_text)}
+        assert props[5].board_recommendation is None
+
+    def test_counted_and_quoted_nominee_phrases_stay_scoped_to_directors(self):
+        """Command Center (0001654954-18-005850) and Hasbro (0001193125-25-072854) wording."""
+        seven = "THE BOARD OF DIRECTORS RECOMMENDS THAT YOU VOTE \u201cFOR\u201d ALL SEVEN NOMINEES FOR THE BOARD OF DIRECTORS."
+        hasbro = "The Board of Directors unanimously recommends a vote \u201cFOR ALL\u201d of the following Board nominees."
+        assert _extract_recommendation(seven, proposal_num=1, is_director_election=True) == "FOR"
+        assert _extract_recommendation(seven, proposal_num=2, is_director_election=False) is None
+        assert _extract_recommendation(hasbro, proposal_num=1, is_director_election=True) == "FOR"
+        assert _extract_recommendation(hasbro, proposal_num=3, is_director_election=False) is None
+
+    def test_unanimously_recommends_beats_vote_counting_prose(self):
+        text = (
+            "Proposal 1: Election of Directors\n"
+            "Abstentions will have the effect of a vote against this proposal.\n"
+            "The Board unanimously recommends a vote FOR all director nominees.\n"
+        )
+        props = {p.number: p for p in extract_voting_proposals(text)}
+        assert props[1].board_recommendation == "FOR"
+
+    def test_later_explicit_recommendation_overrides_earlier_unscoped(self):
+        filler = "Background disclosure paragraph. " * 200
+        text = (
+            "Proposal 1: Election of Directors\n"
+            "The Board recommends a vote FOR each nominee.\n\n"
+            "Proposal 2: Advisory Vote on Executive Compensation\n"
+            "Proxy summary text. The Board recommends a vote AGAINST this proposal.\n\n"
+            "Proposal 3: Shareholder Proposal on Governance\n"
+            f"{filler}\n\n"
+            "Proxy Card\n"
+            "Proposal 2: Advisory Vote on Executive Compensation\n"
+            "The Board recommends a vote FOR Proposal 2.\n"
+        )
+        props = {p.number: p for p in extract_voting_proposals(text)}
+        assert props[2].board_recommendation == "FOR"
+
+    def test_retries_past_four_item_headings_and_skips_decimal_numbers(self):
+        """P&G Item 5 (0001193125-25-191749) pattern: >4 Item N hits plus Item 1.01/10/1A noise."""
+        repeated = "\n".join(f"Item 1 summary reference {i}." for i in range(5))
+        distractors = "\n".join([
+            "Item 1.01: Entry into a Material Definitive Agreement",
+            "Item 1.02: Termination of a Material Definitive Agreement",
+            "Item 1.03: Bankruptcy or Receivership",
+            "Item 1A: Risk Factors",
+            "Item 1B: Unresolved Staff Comments",
+            "Item 10: Directors, Executive Officers and Corporate Governance",
+            "Item 11: Executive Compensation",
+            "Item 12: Security Ownership",
+        ])
+        filler = "Background disclosure paragraph. " * 400
+        text = (
+            "Item 1: Election of Directors\n"
+            f"{repeated}\n"
+            f"{distractors}\n"
+            f"{filler}\n"
+            "Item 1: Nominees for the Board\n"
+            "The Board of Directors recommends a vote FOR each nominee.\n"
+        )
+        props = {p.number: p for p in extract_voting_proposals(text)}
+        assert props[1].board_recommendation == "FOR"
+
+    def test_compound_director_nominees_and_numbered_proposals(self):
+        """MKS Instruments (0001193125-25-069811) summary wording and misclassified shareholder guard."""
+        sentence = (
+            "The Board of Directors recommends that you vote FOR each director nominee "
+            "and FOR each of Proposals 2, 3, 4, 5, and 6."
+        )
+        assert _extract_recommendation(
+            sentence, proposal_num=1, explicit_only=True, is_director_election=True
+        ) == "FOR"
+        assert _extract_recommendation(
+            sentence, proposal_num=2, explicit_only=True, is_director_election=False
+        ) == "FOR"
+        # A shareholder proposal on majority voting for directors (num > 1) must not take P1's FOR.
+        assert _extract_recommendation(
+            sentence, proposal_num=7, explicit_only=True, is_director_election=True
+        ) is None
+        assert _extract_recommendation(
+            sentence, proposal_num=7, explicit_only=True, is_director_election=False
+        ) is None
+
+    def test_director_only_guard_handles_board_possessive_and_governance_policies(self):
+        board_nom = "The Board recommends a vote FOR all of the Board\u2019s nominees to serve until the next annual meeting of stockholders."
+        assert _extract_recommendation(board_nom, proposal_num=3, is_director_election=False) is None
+        assert _extract_recommendation(board_nom, proposal_num=1, is_director_election=True) == "FOR"
+        for text in (
+            "The Board recommends a vote FOR director resignation policy.",
+            "The Board recommends a vote AGAINST director bylaws.",
+            "The Board recommends a vote AGAINST director majority vote standard.",
+            "The Board recommends a vote AGAINST director term limits.",
+        ):
+            expected = "FOR" if "FOR" in text else "AGAINST"
+            assert _extract_recommendation(text, proposal_num=3, is_director_election=False) == expected
+
+    def test_explicit_proxy_card_header_within_600_chars(self):
+        """Exxon Mobil 2026 (0001193125-26-147614): header sits 474 chars before Item 6."""
+        gap = "Independent Chair, prior vote history and descriptive text. " * 7
+        text = (
+            "Item 1: Election of Directors\n"
+            "THE BOARD OF DIRECTORS RECOMMENDS A VOTE AGAINST PROPOSALS 5 AND 6:\n"
+            f"Item 5: {gap}\n"
+            "Item 6: Proposal requesting modification of retail voting program.\n"
+        )
+        props = {p.number: p for p in extract_voting_proposals(text)}
+        assert props[6].board_recommendation == "AGAINST"
+
+    def test_board_recommends_you_vote_against_preserved(self):
+        """Exxon Mobil (0001193125-18-115091) and Walmart (0000104169-24-000078) wording."""
+        text = (
+            "Proposal 1: Election of Directors\n"
+            "The Board recommends you vote FOR each nominee.\n\n"
+            "Proposal 2: Shareholder Proposal Requesting a Lobbying Report\n"
+            "The Board recommends you vote AGAINST this proposal.\n"
+        )
+        props = {p.number: p for p in extract_voting_proposals(text)}
+        assert props[1].board_recommendation == "FOR"
+        assert props[2].board_recommendation == "AGAINST"
+
+    def test_board_of_trustees_and_has_recommended_supported(self):
+        assert _classify_proposal("ELECTION OF TRUSTEES") == "director_election"
+        assert _extract_recommendation(
+            "THE BOARD OF TRUSTEES UNANIMOUSLY RECOMMENDS A VOTE \u201cFOR\u201d THE PROPOSAL.",
+            proposal_num=1,
+        ) == "FOR"
+        assert _extract_recommendation(
+            "The Board has recommended a vote against this proposal.",
+            proposal_num=4,
+        ) == "AGAINST"
+        assert _extract_recommendation(
+            "The Board of Directors unanimously recommends that shareholders vote FOR.",
+            proposal_num=2,
+        ) == "FOR"
+
+    def test_recommendation_without_colon_in_prose_ignored(self):
+        prose = "We considered the Committee's recommendation for executive compensation."
+        assert _extract_recommendation(prose, proposal_num=3) is None
+        assert _extract_recommendation("Board Recommendation: FOR", proposal_num=3) == "FOR"
+
+
+class TestRecommendationCommittedFixtures:
+    def test_amzn_and_ko_2026_def14a_recommendations_preserved(self):
+        amzn = {p.number: p for p in extract_voting_proposals(_load_text("amzn_tm261382-1_def14a.htm"))}
+        assert [amzn[n].board_recommendation for n in range(1, 8)] == [
+            "FOR", "FOR", "FOR", "AGAINST", "AGAINST", "AGAINST", "AGAINST"
+        ]
+        ko = {p.number: p for p in extract_voting_proposals(_load_text("ko_ko-20260429xdef14a.htm"))}
+        assert [ko[n].board_recommendation for n in (1, 2, 3, 6, 7, 8)] == [
+            "FOR", "FOR", "FOR", "AGAINST", "AGAINST", "AGAINST"
+        ]
+
+
+@pytest.mark.vcr
+def test_unitedhealth_2025_def14a_recommendations():
+    """UnitedHealth Group 2025 DEF 14A (0001104659-25-036829), cassette recorded on main."""
+    props = {p.number: p for p in extract_voting_proposals(_load_url_text(UNH_2025_URL))}
+    # Issue #2284: Proposal 3 returned AGAINST on main instead of FOR.
+    assert props[3].board_recommendation == "FOR"
+    assert props[1].board_recommendation == "FOR"
+    assert props[2].board_recommendation == "FOR"
+    assert props[5].board_recommendation == "AGAINST"
+
+
+@pytest.mark.vcr
+def test_exxon_mobil_2018_def14a_control_recommendations():
+    """Exxon Mobil 2018 DEF 14A (0001193125-18-115091) control, cassette recorded on main."""
+    props = {p.number: p for p in extract_voting_proposals(_load_url_text(XOM_2018_URL))}
+    # Control: shareholder proposals 4, 5, and 7 must stay AGAINST (and 6 becomes AGAINST).
+    assert props[4].board_recommendation == "AGAINST"
+    assert props[5].board_recommendation == "AGAINST"
+    assert props[6].board_recommendation == "AGAINST"
+    assert props[7].board_recommendation == "AGAINST"
+    assert props[1].board_recommendation == "FOR"
+    assert props[2].board_recommendation == "FOR"
+    assert props[3].board_recommendation == "FOR"
