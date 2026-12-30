@@ -132,8 +132,10 @@ async def edgar_compare(
 
     try:
         # Determine which companies to compare
+        not_compared: list[str] = []
         if identifiers:
             companies_to_compare = identifiers[:_MAX_COMPANIES]
+            not_compared = list(identifiers[_MAX_COMPANIES:])
         elif industry:
             companies_to_compare = await _get_industry_companies(
                 industry, min(max(int(limit), 1), _MAX_COMPANIES))
@@ -184,6 +186,9 @@ async def edgar_compare(
         if errors:
             result["errors"] = errors
 
+        if not_compared:
+            result["not_compared"] = not_compared
+
         if industry:
             result["industry"] = industry
 
@@ -191,6 +196,21 @@ async def edgar_compare(
             "Use edgar_company for detailed analysis of a specific company",
             "Use edgar_read to read specific filing sections"
         ]
+        if not_compared:
+            if len(not_compared) == 1:
+                next_steps.insert(
+                    0,
+                    f"Only {_MAX_COMPANIES} companies are compared per call; {not_compared[0]} was not compared. "
+                    f"Use edgar_company for {not_compared[0]} or call edgar_compare with a peer."
+                )
+            else:
+                preview = ", ".join(not_compared[:_MAX_COMPANIES])
+                suffix = f", and {len(not_compared) - _MAX_COMPANIES} more" if len(not_compared) > _MAX_COMPANIES else ""
+                next_steps.insert(
+                    0,
+                    f"Only {_MAX_COMPANIES} companies are compared per call; {len(not_compared)} were not compared ({preview}{suffix}). "
+                    "Call edgar_compare again with the remaining identifiers."
+                )
 
         return success(result, next_steps=next_steps)
 
