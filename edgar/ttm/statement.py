@@ -22,6 +22,7 @@ from edgar.ttm.calculator import (
     EPS_NUMERATOR_CONCEPTS,
     DurationBucket,
     TTMCalculator,
+    _period_labeller,
     numerator_agrees_within,
 )
 
@@ -547,10 +548,9 @@ class TTMStatementBuilder:
             # overwriting it in the caller's period dict. calculate_ttm_trend()
             # already does this for every other concept (GH #793); the EPS path
             # did not, which is why only EPS rows were wrong (GH #910).
-            from edgar.entity.enhanced_statement import detect_fiscal_year_ends
             # Detect the year ends from the same fact list the windows are built
             # from; it takes a list of facts, not an EntityFacts.
-            fiscal_year_ends = detect_fiscal_year_ends(net_income_facts)
+            label_period = _period_labeller(net_income_facts)
 
             shares_by_end, shares_by_end_annual, shares_cumulative = _share_count_maps(shares_facts)
             if not shares_by_end:
@@ -595,12 +595,12 @@ class TTMStatementBuilder:
                             avg_shares = min(avg_shares, basic_shares)
 
                 as_of_fact = window[-1]
-                label_fy = fiscal_year_ends.label_year(as_of_fact.period_end)
+                label_fy, label_fp = label_period(as_of_fact)
                 rows.append({
-                    "as_of_quarter": f"{as_of_fact.fiscal_period} {label_fy}",
+                    "as_of_quarter": f"{label_fp} {label_fy}",
                     "ttm_value": ttm_income / avg_shares,
                     "fiscal_year": label_fy,
-                    "fiscal_period": as_of_fact.fiscal_period,
+                    "fiscal_period": label_fp,
                     "as_of_date": as_of_fact.period_end,
                     "has_gaps": ni_calc._check_for_gaps(window),
                 })
