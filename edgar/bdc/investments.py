@@ -2936,6 +2936,9 @@ _NON_HOLDING_AXES = (
 )
 
 
+_RELATIONSHIP_TAIL_RE = re.compile(r'\s*\|\s*(?:Non\s*-\s*)?Affiliated Issuer\s*$', re.IGNORECASE)
+
+
 def _strip_footnote_marks(identifier: str) -> str:
     return _FOOTNOTE_MARK_RE.sub('', identifier)
 
@@ -2963,6 +2966,10 @@ def _names_only_a_company(inv: PortfolioInvestment) -> bool:
         if relationship and relationship.group('body') == inv.company_name:
             return True
         if inv.identifier.endswith('Member') and _compact_member_position(inv.identifier) == (inv.company_name, 'Unclassified'):
+            return True
+        # ARCC's affiliate roll-forward puts the relationship last:
+        # "Ivy Hill Asset Management, L.P. | Affiliated Issuer".
+        if _RELATIONSHIP_TAIL_RE.sub('', inv.identifier) == inv.company_name:
             return True
     return _strip_footnote_marks(inv.identifier).strip() == _strip_footnote_marks(inv.company_name or '').strip()
 
