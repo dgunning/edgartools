@@ -193,11 +193,12 @@ class TestRowRecovery:
 
     def test_ggh_2008q4_recovers_mode_b(self):
         # Mode B: slices wrong on BOTH sides ('H0023R105' never appears inside
-        # the sliced span). 215 of 217 recover; the remaining 2 rows have no
-        # checksum-valid window anywhere near the expected offset because the
-        # filer wrote the class column over the CUSIP field entirely.
+        # the sliced span). 216 of 217 rows come back. Tencent Holdings has no
+        # CUSIP in the filing and is missing. Hong Kong Exchanges has none either
+        # and comes back with COM679937. MGT Capital Investments was missing
+        # until GH #2263, because its name was taken for a heading.
         df = _parse("ggh_2008Q4.txt")
-        assert len(df) == 215
+        assert len(df) == 216
 
     def test_brk_2008q4_no_regression_on_good_rows(self):
         # 107 of 108 parsed before; the fix must keep all 107 AND add back
