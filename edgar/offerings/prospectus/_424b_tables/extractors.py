@@ -58,7 +58,10 @@ def extract_pricing_data(table: 'TableNode'):
         if 'offering price' in label_lower or 'subscription price' in label_lower:
             offering_price_vals = values
         elif 'proceeds' in label_lower:
-            proceeds_vals = values
+            # When holders sell alongside the company the table has a proceeds row for
+            # each. Keep the company's; the holders' only when it is the only one.
+            if not proceeds_vals or not re.search(r'selling\s+(?:stock|share|security|unit)', label_lower):
+                proceeds_vals = values
         elif any(kw in label_lower for kw in ('discount', 'commission', 'placement agent',
                                                 'agent fee', "agent's fee")):
             fee_vals = values
