@@ -285,4 +285,4 @@ Because 6-K has no item structure, there is no `items` property and no `['2.02']
 
 - [8-K Current Reports](../eightk-filings.md) -- the domestic equivalent, with item-based extraction
 - [Working with Filings](working-with-filing.md) -- general filing access patterns
-- [20-F Annual Reports](concepts/data-objects.md) -- annual reports from foreign private issuers
+- [20-F Annual Reports](working-with-filing.md#form-specific-objects) -- annual reports from foreign private issuers

@@ -940,6 +940,6 @@ Now that you can extract financial statements, explore these advanced topics:
 ## Related Documentation
 
 - **[Getting XBRL from Filings](../getting-xbrl.md)** - Original XBRL documentation
-- **[Company Financials](../company-financials.md)** - Company financials API
+- **[Company Financials](financial-data.md)** - Company financials API
 - **[XBRL API Reference](../api/xbrl.md)** - Complete XBRL class documentation
 - **[StatementType Quick Reference](../StatementType-Quick-Reference.md)** - Statement type enums and API comparison

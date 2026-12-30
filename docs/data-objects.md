@@ -55,7 +55,7 @@ eightk.items                               # list of reported event codes
 eightk.press_releases                      # attached press releases
 ```
 
-[:octicons-arrow-right-24: Current Events guide](guides/eightk-data-object-guide.md)
+[:octicons-arrow-right-24: Current Events guide](eightk-filings.md)
 
 ---
 
