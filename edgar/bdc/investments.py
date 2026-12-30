@@ -2920,6 +2920,8 @@ _COMPANY_TOTAL_RE = re.compile(r'\bTotal\s+(.+)$')
 # A footnote marker on a member name: "AAM Series 2.1 Aviation Feeder, LLC(d)"
 _FOOTNOTE_MARK_RE = re.compile(r'(?:\s*\([a-z0-9]{1,2}\))+\s*$', re.IGNORECASE)
 _DBA_RE = re.compile(r'\(\s*(?:dba|d/b/a|fka|f/k/a)\s+([^)]+)\)', re.IGNORECASE)
+# What follows a fund's name on a narrative row: "... Opportunities LLC (BOCSO 2025)"
+_TRAILING_PAREN_RE = re.compile(r'\s*\([^()]*\)\s*$')
 _NAME_SUFFIX_RE = re.compile(
     r'(?:\s+(?:inc|incorporated|corp|corporation|co|company|llc|l l c|lp|l p|ltd|limited|plc|holdings?))+$')
 
@@ -3056,16 +3058,22 @@ def _exclude_restated_rows(
 
     # Narrative footnotes can tag an unconsolidated fund's portfolio total at far
     # coarser precision than the schedule (OBDC's BOCSO 2025/2026 at decimals=-7).
+    # The filer's own stake in that fund is a costed row at schedule precision; without
+    # one the coarse row may be the only disclosure of a holding, so it stays.
     if fv_decimals:
         costed_decs = [fv_decimals[i.identifier] for i in kept if i.cost is not None and i.identifier in fv_decimals]
         if costed_decs:
-            sched_dec = Counter(costed_decs).most_common(1)[0][0]
+            coarse = Counter(costed_decs).most_common(1)[0][0] - 3
+            stakes = {key for o in kept if o.cost is not None and fv_decimals.get(o.identifier, coarse + 1) > coarse
+                      for key in _company_keys(o)}
             for inv in list(kept):
                 dec = fv_decimals.get(inv.identifier)
-                if (dec is not None and dec <= sched_dec - 3 and inv.fair_value and _names_only_a_company(inv)
+                if (dec is not None and dec <= coarse and inv.fair_value and _names_only_a_company(inv)
                         and inv.principal_amount is None and inv.shares is None
                         and inv.interest_rate is None and inv.percent_of_net_assets is None):
-                    drop(inv, 'narrative summary rounded far coarser than schedule')
+                    fund = replace(inv, company_name=_TRAILING_PAREN_RE.sub('', inv.company_name or ''))
+                    if stakes & (_company_keys(inv) | _company_keys(fund)):
+                        drop(inv, 'narrative summary rounded far coarser than schedule')
 
     for inv in list(kept):
         if _is_explicit_schedule_total(inv.identifier):
@@ -3333,20 +3341,18 @@ def _exclude_restated_rows(
                 continue
             total = Decimal(0)
             slack = Decimal(0)
-            best = None
+            last = None
             for end in range(start, len(run)):
                 total += run[end].fair_value
                 slack += _rounding_tolerance(run[end].fair_value)
-                if end > start:
-                    error = min((abs(total - t) for t in targets), default=None)
-                    if error is not None and error <= slack:
-                        if best is None or error < best[0] or (error == best[0] and end > best[1]):
-                            best = (error, end)
-            if best is not None:
-                _, best_end = best
-                for part in run[start:best_end + 1]:
+                # Take the longest run that fits: a shorter one can land on an unrelated
+                # holding, even closer than the whole breakdown does to its own row.
+                if end > start and any(abs(total - t) <= slack for t in targets):
+                    last = end
+            if last is not None:
+                for part in run[start:last + 1]:
                     if part in kept:
-                        drop(part, f"no cost, one of {best_end - start + 1} rows that add up to a costed row")
+                        drop(part, f"no cost, one of {last - start + 1} rows that add up to a costed row")
 
     # Some filings tag a loan fund's own schedule on the same identifier axis.
     # Distinguish the relationship-labelled direct portfolio from the second

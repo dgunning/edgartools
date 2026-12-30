@@ -138,7 +138,7 @@ def test_missing_space_before_trailing_pipe_keeps_company_name():
 
 
 @pytest.mark.fast
-def test_footnote_breakdown_prefers_closer_full_match_over_early_edge_match():
+def test_footnote_breakdown_prefers_full_match_over_early_edge_match():
     """OBDC 0001655888-26-000069: all 7 Windows rows ($147.3M) beat 6 rows ($139.2M vs $139.5M)."""
     parts = [
         ('Midwest Custom Windows, LLC', 25_600_000),
@@ -172,6 +172,37 @@ def test_footnote_breakdown_prefers_closer_full_match_over_early_edge_match():
 
 
 @pytest.mark.fast
+def test_footnote_breakdown_prefers_full_match_over_closer_short_match():
+    """OBDC 0001655888-26-000033: 5 Windows rows ($119.6M) land $6k from an unrelated
+    $119.606M loan, closer than all 7 ($138.7M) do to Windows Entities ($138.629M)."""
+    parts = [
+        ('Midwest Custom Windows, LLC', 24_100_000),
+        ('Greater Toronto Custom Windows, Corp.', 10_000_000),
+        ('Garden State Custom Windows, LLC', 33_400_000),
+        ('Long Island Custom Windows, LLC', 28_900_000),
+        ('Jemico, LLC', 23_200_000),
+        ('Atlanta Custom Windows, LLC', 11_500_000),
+        ('Fairchester Custom Windows', 7_600_000),
+    ]
+    loan = 'Hercules Borrower, LLC (dba The Vincit Group) | First lien senior secured loan | Non-Affiliated'
+    windows = 'Windows Entities | LLC Units | Non-Affiliated'
+    facts = [
+        _total(258_235_000),
+        _fact(loan, 'InvestmentOwnedAtFairValue', 119_606_000),
+        _fact(loan, 'InvestmentOwnedAtCost', 119_282_000),
+        _fact(windows, 'InvestmentOwnedAtFairValue', 138_629_000),
+        _fact(windows, 'InvestmentOwnedAtCost', 60_319_000),
+    ] + [
+        _fact(name, 'InvestmentOwnedAtFairValue', value, decimals='-5')
+        for name, value in parts
+    ]
+    portfolio = _portfolio(facts)
+    assert portfolio.total_fair_value == Decimal('258235000.0')
+    assert sorted(inv.identifier for inv in portfolio) == [loan, windows]
+    assert len(portfolio.excluded) == 7
+
+
+@pytest.mark.fast
 def test_coarse_narrative_portfolio_totals_are_excluded():
     """OBDC 0001655888-26-000069: decimals='-7' BOCSO portfolio totals are not OBDC holdings."""
     facts = [
@@ -199,6 +230,40 @@ def test_coarse_narrative_portfolio_totals_are_excluded():
         'Blue Owl Cross-Strategy Opportunities LLC (BOCSO 2025)',
         'Blue Owl Cross-Strategy Opportunities LLC (BOCSO 2026)',
     ]
+
+
+@pytest.mark.fast
+def test_coarse_fund_without_a_related_holding_is_kept():
+    """Silence check: a decimals='-6' fund on a schedule in thousands is the only
+    disclosure of that holding, and two coarse rows of one fund do not vouch for each other."""
+    funds = ['Granite Peak Credit Fund LP', 'Harbor Point Fund LP (Class A)', 'Harbor Point Fund LP (Class B)']
+    facts = [
+        _total(260_950_000),
+        _fact('Acme Lending LLC | First lien senior secured loan',
+              'InvestmentOwnedAtFairValue', 230_950_000),
+        _fact('Acme Lending LLC | First lien senior secured loan',
+              'InvestmentOwnedAtCost', 230_000_000),
+        _fact('Delta Corp | Second lien senior secured loan',
+              'InvestmentOwnedAtFairValue', 4_500_000),
+        _fact('Delta Corp | Second lien senior secured loan',
+              'InvestmentOwnedAtCost', 4_400_000),
+        _fact('Echo Holdings LLC | First lien senior secured loan',
+              'InvestmentOwnedAtFairValue', 3_500_000),
+        _fact('Echo Holdings LLC | First lien senior secured loan',
+              'InvestmentOwnedAtCost', 3_400_000),
+        _fact('Foxtrot Inc | First lien senior secured loan',
+              'InvestmentOwnedAtFairValue', 2_000_000),
+        _fact('Foxtrot Inc | First lien senior secured loan',
+              'InvestmentOwnedAtCost', 1_900_000),
+    ]
+    for name, value in zip(funds, (12_000_000, 5_000_000, 3_000_000)):
+        facts += [
+            _fact(name, 'InvestmentOwnedAtFairValue', value, decimals='-6'),
+            _fact(name, 'InvestmentOwnedAtCost', value, decimals='-6'),
+        ]
+    portfolio = _portfolio(facts)
+    assert portfolio.excluded == []
+    assert portfolio.total_fair_value == Decimal('260950000.0')
 
 
 @pytest.mark.fast
