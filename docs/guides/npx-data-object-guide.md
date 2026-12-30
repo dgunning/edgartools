@@ -201,7 +201,7 @@ Common vote categories in N-PX filings:
 | `other_managers` | `str` | Other managers (comma-separated) | `None` |
 | `how_voted` | `str` | How fund voted | `"FOR"` |
 | `shares_voted` | `float` | Shares voted in this record | `1500000.0` |
-| `management_recommendation` | `str` | Management's recommendation | `"FOR"` |
+| `management_recommendation` | `str` | Whether vote was `"FOR"` or `"AGAINST"` management's recommendation (Item 1(l)) | `"FOR"` |
 
 ### How Voted Values
 
