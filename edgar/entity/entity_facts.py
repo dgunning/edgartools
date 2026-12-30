@@ -2320,8 +2320,9 @@ class EntityFacts:
 
         query = query.by_statement_type('BalanceSheet')
 
-        # Point-in-time view - get latest instant facts as of the specified date
-        query = query.as_of(as_of).latest_instant()
+        # Point-in-time view - get latest instant facts as of the specified date,
+        # preferring the most recently filed value (e.g. 10-K/A) for each period.
+        query = query.as_of(as_of).latest_filed_per_period().latest_instant()
         facts = query.execute()
 
         if not facts:
