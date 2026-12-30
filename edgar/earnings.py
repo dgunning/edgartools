@@ -364,6 +364,12 @@ def _row_type_from_cells(row_type: RowType, marks: Optional[str]) -> RowType:
 
 # ── Period header parsing ──────────────────────────────────────────────────
 
+# A month written out or cut short, the full names first so "June" is not read as "Jun"
+_MONTH_NAME = (
+    r'(?:January|February|March|April|May|June|July|August|September|October|November|December'
+    r'|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)'
+)
+
 # A period-end date: "June 30, 2025", "Dec 27, 2025" or "11/30/2024"
 _DATE = (
     r'(?:(?P<month>[A-Za-z]+)\.?\s+(?P<day>\d{1,2}),?\s*(?P<year>\d{4})'
@@ -379,10 +385,9 @@ _DURATION_HEADER = re.compile(
     re.IGNORECASE,
 )
 
-# Regex for bare date headers like "December 31, 2024" or "11/30/2024"
+# Regex for bare date headers like "December 31, 2024", "Oct 3, 2026" or "11/30/2024"
 _BARE_DATE = re.compile(
-    r'^(?:(?P<month>January|February|March|April|May|June|July|August|September|'
-    r'October|November|December)\s+(?P<day>\d{1,2}),?\s*(?P<year>\d{4})'
+    r'^(?:(?P<month>' + _MONTH_NAME + r')\.?\s+(?P<day>\d{1,2}),?\s*(?P<year>\d{4})'
     r'|(?P<mm>\d{1,2})/(?P<dd>\d{1,2})/(?P<yyyy>\d{4}))$',
     re.IGNORECASE,
 )
@@ -2834,11 +2839,8 @@ def _find_date_header_rows(table_node, fiscal_rows: bool = True) -> Tuple[List[s
     return fiscal or ([], [])
 
 
-# A cell that starts with a month and day but has no year: "October 26,"
-_PARTIAL_DATE = re.compile(
-    r'^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+',
-    re.IGNORECASE
-)
+# A cell that starts with a month and day but has no year: "October 26,", "Oct 3,", "Sept. 27,"
+_PARTIAL_DATE = re.compile(r'^' + _MONTH_NAME + r'\.?\s+\d+', re.IGNORECASE)
 
 
 def _scan_date_row(texts: List[str]) -> Tuple[List[str], List[str], bool]:
@@ -3064,12 +3066,6 @@ def _dated_phrase(text: str) -> Optional[str]:
     except (ValueError, OverflowError):
         return None
     return text if period_end is not None else None
-
-
-_MONTH_DAY = re.compile(
-    r'^(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d',
-    re.IGNORECASE,
-)
 
 
 # A month and day anywhere in a cell, the month written out or cut short: "Jun. 30,",
@@ -3566,7 +3562,7 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     # Skip later rows that hold only dates, once the header was read from such a row. A header
     # of fiscal labels ("1Q24 | 2Q24 | FY24") holds no date or year, so a data row whose
     # values look like years (a target or maturity row) stays (GH #2082).
-    skip_date_rows = any(_YEAR_PATTERN.search(h) or _MONTH_DAY.match(h) for h in date_headers_from_rows)
+    skip_date_rows = any(_YEAR_PATTERN.search(h) or _PARTIAL_DATE.match(h) for h in date_headers_from_rows)
 
     header_texts = [[_header_text(c.content) for c in h if c.content.strip()]
                     for h in (table_node.headers or [])]
@@ -3586,24 +3582,19 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
         if skip_date_rows:
             non_empty_contents = [c.content.strip() for c in cells if c.content.strip()]
 
-            # Pattern for partial dates (month + day)
-            month_pattern = re.compile(
-                r'^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+',
-                re.IGNORECASE
-            )
             # Pattern for year-only cells
             year_only_pattern = re.compile(r'^(19|20)\d{2}$')
 
             is_date_only_row = (
                 all(
                     _YEAR_PATTERN.search(c) or
-                    month_pattern.match(c) or
+                    _PARTIAL_DATE.match(c) or
                     year_only_pattern.match(c) or
                     _is_scale_caption(c)
                     for c in non_empty_contents
                 )
                 and any(
-                    _YEAR_PATTERN.search(c) or month_pattern.match(c) or year_only_pattern.match(c)
+                    _YEAR_PATTERN.search(c) or _PARTIAL_DATE.match(c) or year_only_pattern.match(c)
                     for c in non_empty_contents
                 )
             )
