@@ -25,6 +25,8 @@ from edgar.sgml.text_extraction import ownership_xml_to_html
 NVIDIA = Path('tests/fixtures/ownership/nvidia_form4a_0002152188-26-000007.xml')
 # Snowflake Inc., Form 3 of Berkshire Hathaway: 6,125,376 Class A shares
 SNOWFLAKE = Path('data/form3.snow.nonderiv.xml')
+# Snowflake Inc., Form 3 of Mark Garrett: 134,018 preferred shares and five stock options, no common stock
+SNOWFLAKE_DERIVATIVES = Path('data/ownership/form3.snow.xml')
 
 
 @pytest.fixture(autouse=True)
@@ -42,11 +44,15 @@ def _table_one(html: str) -> list:
     return [[' '.join(cell.text_content().split()) for cell in row] for row in table.xpath('./tbody/tr')]
 
 
-@pytest.fixture
-def form3_amendment() -> Form3:
-    xml = SNOWFLAKE.read_text()
+def _amended_form3(path: Path) -> Form3:
+    xml = path.read_text()
     assert xml.count('<documentType>3</documentType>') == 1
     return Form3.parse_xml(xml.replace('<documentType>3</documentType>', '<documentType>3/A</documentType>'))
+
+
+@pytest.fixture
+def form3_amendment() -> Form3:
+    return _amended_form3(SNOWFLAKE)
 
 
 def test_form4_amendment_shows_its_transaction():
@@ -75,3 +81,26 @@ def test_form3_amendment_is_an_initial_statement(form3_amendment):
     assert form3_amendment.get_ownership_summary().total_shares == 6_125_376
     assert 'Class A Common Stock: 6,125,376 shares' in form3_amendment.to_context()
     assert '6,125,376' in repr(form3_amendment)
+
+
+def test_form3_amendment_prints_its_common_stock_table(form3_amendment):
+    printed = repr(form3_amendment.non_derivative_table)
+
+    assert 'Common Stock Holdings' in printed
+    assert '6,125,376' in printed
+
+
+def test_form3_amendment_prints_its_derivative_table():
+    form3 = _amended_form3(SNOWFLAKE_DERIVATIVES)
+    printed = repr(form3.derivative_table)
+
+    assert 'Series E Preferred' in printed and '134,018' in printed
+    assert printed.count('Stock Option') == 5
+
+
+@pytest.mark.parametrize('document_type', ['3', '3/A'])
+def test_form3_with_only_derivatives_prints_an_empty_common_stock_table(document_type):
+    # This used to raise AttributeError
+    xml = SNOWFLAKE_DERIVATIVES.read_text().replace('<documentType>3</documentType>', f'<documentType>{document_type}</documentType>')
+
+    assert 'Holdings' not in repr(Form3.parse_xml(xml).non_derivative_table)
