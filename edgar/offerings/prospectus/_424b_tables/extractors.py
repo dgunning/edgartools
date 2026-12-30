@@ -22,6 +22,9 @@ from edgar.offerings.prospectus._424b_tables.helpers import (
 if TYPE_CHECKING:
     from edgar.documents.table_nodes import TableNode
 
+# "Proceeds to selling stockholders": what existing holders receive, not the company
+_HOLDERS_RE = re.compile(r'selling\s+(?:stock|share|security|unit)')
+
 
 def extract_pricing_data(table: 'TableNode'):
     """
@@ -60,7 +63,7 @@ def extract_pricing_data(table: 'TableNode'):
         elif 'proceeds' in label_lower:
             # When holders sell alongside the company the table has a proceeds row for
             # each. Keep the company's; the holders' only when it is the only one.
-            if not proceeds_vals or not re.search(r'selling\s+(?:stock|share|security|unit)', label_lower):
+            if not proceeds_vals or not _HOLDERS_RE.search(label_lower):
                 proceeds_vals = values
         elif any(kw in label_lower for kw in ('discount', 'commission', 'placement agent',
                                                 'agent fee', "agent's fee")):
@@ -79,7 +82,7 @@ def extract_pricing_data(table: 'TableNode'):
             if cn:
                 col_headers.append(cn)
         # Map header labels to column indices
-        price_idx = fee_idx = proceeds_idx = None
+        price_idx = fee_idx = proceeds_idx = holders_idx = None
         for idx, h in enumerate(col_headers):
             if 'offering price' in h or 'price to public' in h:
                 price_idx = idx
@@ -87,7 +90,12 @@ def extract_pricing_data(table: 'TableNode'):
                                          'placement agent', "agent's fee")):
                 fee_idx = idx
             elif 'proceeds' in h:
-                proceeds_idx = idx
+                if _HOLDERS_RE.search(h):
+                    holders_idx = idx
+                else:
+                    proceeds_idx = idx
+        if proceeds_idx is None:
+            proceeds_idx, holders_idx = holders_idx, None
         if price_idx is not None or proceeds_idx is not None:
             # Determine column order from header positions
             detected = []
@@ -97,6 +105,9 @@ def extract_pricing_data(table: 'TableNode'):
                 detected.append((fee_idx, 'fee'))
             if proceeds_idx is not None:
                 detected.append((proceeds_idx, 'proceeds'))
+            if holders_idx is not None:
+                # Not reported, but it takes up a column
+                detected.append((holders_idx, 'holders'))
             detected.sort()
             field_order = [f for _, f in detected]  # e.g. ['price', 'fee', 'proceeds']
 

@@ -59,6 +59,25 @@ TOP = [["Public offering price", "$", "10.00", "$", "120,000,000"],
        ["Underwriting discount", "$", "0.70", "$", "8,400,000"]]
 
 
+# AppLovin's 424B4 (0001193125-21-117730) has a column for each instead: 22,500,000 shares
+# sold by the company and 2,500,000 by a holder, at $77.904 after the discount.
+PRICE = ("Price to Public", "80.00", "2,000,000,000")
+DISCOUNT = ("Underwriting Discounts and Commissions", "2.096", "52,400,000")
+US_COLUMN = ("Proceeds to Company", "77.904", "1,752,840,000")
+HOLDERS_COLUMN = ("Proceeds to Selling Stockholder", "77.904", "194,760,000")
+
+
+@pytest.mark.parametrize("columns, expected", [
+    ((PRICE, DISCOUNT, US_COLUMN, HOLDERS_COLUMN), "$1,752,840,000"),
+    ((PRICE, DISCOUNT, HOLDERS_COLUMN, US_COLUMN), "$1,752,840,000"),
+    ((PRICE, DISCOUNT, HOLDERS_COLUMN), "$194,760,000"),
+])
+def test_the_company_column_is_kept_whatever_the_order(columns, expected):
+    headers, per_share, total = zip(*columns, strict=True)
+    rows = [["", *headers], ["Per Share", *per_share], ["Total", *total]]
+    assert _total_proceeds(rows) == expected
+
+
 @pytest.mark.parametrize("rows, expected", [
     (TOP + [US, HOLDERS], "$93,000,000"),
     (TOP + [HOLDERS, US], "$93,000,000"),
