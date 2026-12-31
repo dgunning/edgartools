@@ -256,19 +256,16 @@ def test_proxy_votes_against_management():
     # Find votes against management
     dissent_votes = proxy_votes.against_management()
 
-    # KIM_LLC has at least one vote against management (ABSTAIN vs AGAINST recommendation)
-    # Check that we found some dissenting votes
-    assert len(dissent_votes) >= 1
+    # KIM_LLC has 2 votes against management (BigCommerce ABSTAIN/AGAINST and FREYR AGAINST/AGAINST)
+    assert len(dissent_votes) == 2
 
-    # Verify all returned votes actually have a mismatch
+    # Verify all returned votes actually have management_recommendation == AGAINST (Form N-PX Item 1(l))
     for pt in dissent_votes:
-        has_mismatch = False
-        for vr in pt.vote_records:
-            if vr.how_voted and vr.management_recommendation:
-                if vr.how_voted.upper() != vr.management_recommendation.upper():
-                    has_mismatch = True
-                    break
-        assert has_mismatch, f"Expected vote mismatch in {pt.issuer_name}"
+        has_dissent = any(
+            vr.management_recommendation and vr.management_recommendation.strip().upper() == "AGAINST"
+            for vr in pt.vote_records
+        )
+        assert has_dissent, f"Expected vote against management in {pt.issuer_name}"
 
 
 def test_proxy_votes_management_alignment_rate():

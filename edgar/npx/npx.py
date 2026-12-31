@@ -80,7 +80,7 @@ class ProxyVotes:
         VoteRecord fields (one row per vote record):
         - how_voted: How the fund voted (FOR, AGAINST, ABSTAIN, etc.)
         - shares_voted: Number of shares voted in this record
-        - management_recommendation: Management's recommendation
+        - management_recommendation: Whether the vote was FOR, AGAINST, or NONE relative to management's recommendation (Form N-PX Item 1(l))
         """
         records = []
         for proxy_table in self.proxy_tables:
@@ -177,10 +177,16 @@ class ProxyVotes:
         return ProxyVotes(proxy_tables=filtered)
 
     def against_management(self) -> 'ProxyVotes':
-        """Filter to proxy tables where votes went against management recommendation.
+        """Filter to proxy tables where votes went against management's recommendation.
 
-        Returns proxy tables containing at least one vote record where how_voted
-        differs from management_recommendation.
+        Per Form N-PX Item 1(l), ``management_recommendation`` records whether
+        the vote itself was ``"FOR"`` or ``"AGAINST"`` management's recommendation.
+        Returns proxy tables containing at least one vote record where
+        ``management_recommendation`` is ``"AGAINST"``.
+
+        A few filers seem to enter management's own recommendation in this field instead.
+        For them, votes that agree with management's ``"AGAINST"`` are returned here too.
+        If a filing's result looks wrong, compare ``how_voted`` with the proposal.
 
         Returns:
             ProxyVotes containing only matters with votes against management.
@@ -192,23 +198,19 @@ class ProxyVotes:
         filtered = []
         for pt in self.proxy_tables:
             for vr in pt.vote_records:
-                # Normalize for comparison (handle FOR vs FOR, AGAINST vs AGAINST, etc.)
-                how_voted = vr.how_voted.upper() if vr.how_voted else ""
-                mgmt_rec = vr.management_recommendation.upper() if vr.management_recommendation else ""
-
-                # Skip if either is empty or "NONE"
-                if not how_voted or not mgmt_rec or mgmt_rec == "NONE":
-                    continue
-
-                # Check for mismatch
-                if how_voted != mgmt_rec:
+                mgmt_rec = vr.management_recommendation.strip().upper() if vr.management_recommendation else ""
+                if mgmt_rec == "AGAINST":
                     filtered.append(pt)
                     break  # Only need one dissenting vote to include this proxy table
 
         return ProxyVotes(proxy_tables=filtered)
 
     def management_alignment_rate(self) -> float:
-        """Calculate the rate at which votes align with management recommendations.
+        """Calculate the rate at which votes align with management's recommendation.
+
+        Per Form N-PX Item 1(l), ``management_recommendation`` is ``"FOR"`` when
+        the vote aligned with management and ``"AGAINST"`` when it did not.
+        Records with ``"NONE"`` or empty values are excluded.
 
         Returns:
             Float between 0.0 and 1.0 representing the alignment rate.
@@ -223,15 +225,13 @@ class ProxyVotes:
 
         for pt in self.proxy_tables:
             for vr in pt.vote_records:
-                how_voted = vr.how_voted.upper() if vr.how_voted else ""
-                mgmt_rec = vr.management_recommendation.upper() if vr.management_recommendation else ""
+                mgmt_rec = vr.management_recommendation.strip().upper() if vr.management_recommendation else ""
 
-                # Skip if either is empty or management has no recommendation
-                if not how_voted or not mgmt_rec or mgmt_rec == "NONE":
+                if mgmt_rec not in ("FOR", "AGAINST"):
                     continue
 
                 total_count += 1
-                if how_voted == mgmt_rec:
+                if mgmt_rec == "FOR":
                     aligned_count += 1
 
         if total_count == 0:
@@ -279,8 +279,8 @@ class ProxyVotes:
                 for vr in pt.vote_records:
                     stats['total_votes'] += 1
 
-                    how_voted = vr.how_voted.upper() if vr.how_voted else ""
-                    mgmt_rec = vr.management_recommendation.upper() if vr.management_recommendation else ""
+                    how_voted = vr.how_voted.strip().upper() if vr.how_voted else ""
+                    mgmt_rec = vr.management_recommendation.strip().upper() if vr.management_recommendation else ""
 
                     # Count by vote type
                     if how_voted == "FOR":
@@ -292,12 +292,11 @@ class ProxyVotes:
                     else:
                         stats['other_votes'] += 1
 
-                    # Count management alignment
-                    if mgmt_rec and mgmt_rec != "NONE":
-                        if how_voted == mgmt_rec:
-                            stats['with_management'] += 1
-                        else:
-                            stats['against_management'] += 1
+                    # Count management alignment (Form N-PX Item 1(l): FOR = with, AGAINST = against)
+                    if mgmt_rec == "FOR":
+                        stats['with_management'] += 1
+                    elif mgmt_rec == "AGAINST":
+                        stats['against_management'] += 1
 
         # Convert to DataFrame
         records = [

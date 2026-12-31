@@ -201,7 +201,7 @@ Common vote categories in N-PX filings:
 | `other_managers` | `str` | Other managers (comma-separated) | `None` |
 | `how_voted` | `str` | How fund voted | `"FOR"` |
 | `shares_voted` | `float` | Shares voted in this record | `1500000.0` |
-| `management_recommendation` | `str` | Management's recommendation | `"FOR"` |
+| `management_recommendation` | `str` | Whether vote was `"FOR"` or `"AGAINST"` management's recommendation (Item 1(l)) | `"FOR"` |
 
 ### How Voted Values
 
@@ -499,7 +499,7 @@ For funds with multiple series:
 
 5. **Management Alignment**: The `management_alignment_rate()` method provides a key stewardship metric. High alignment (>95%) is typical; low alignment may indicate active voting policies.
 
-6. **Against Management Analysis**: Use `against_management()` to identify controversial votes where the fund disagreed with management's recommendation.
+6. **Against Management Analysis**: Use `against_management()` to identify controversial votes where the fund disagreed with management's recommendation. It relies on the filer following Form N-PX Item 1(l). A few filers seem to enter management's own recommendation in that field instead (for example `0001398344-26-013415`), and votes that agree with management can then be counted as against it.
 
 7. **Large Filings**: Major fund families (Vanguard, BlackRock, Fidelity) may have thousands of proxy votes. Consider pagination or lazy loading for UI.
 
