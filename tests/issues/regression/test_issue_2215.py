@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from edgar.documents.table_nodes import Cell, Row, TableNode
-from edgar.earnings import EarningsRelease, _extract_clean_dataframe, _parse_period_header
+from edgar.earnings import EarningsRelease, StatementType, _extract_clean_dataframe, _parse_period_header
 
 pytestmark = [pytest.mark.fast, pytest.mark.regression]
 
@@ -86,3 +86,54 @@ def test_abbreviated_balance_sheet_date_is_an_instant(header, expected):
 
 def test_a_word_that_only_starts_like_a_month_is_not_a_date():
     assert _parse_period_header("Mart 3, 2026")["period_end"] is None
+
+
+# A date alone over amounts that cover a period: the header lost the period's length, so the
+# facts have no period. They were labelled as balances on that one day.
+
+HTML_GZ = Path(__file__).parents[2] / "fixtures" / "html_gz"
+FLOW_STATEMENTS = (StatementType.INCOME_STATEMENT, StatementType.CASH_FLOW)
+
+
+def load_release(path):
+    html = gzip.decompress((HTML_GZ / path).read_bytes()).decode("utf-8")
+    return EarningsRelease(SimpleNamespace(content=html, document=Path(path).name[:-3]), None)
+
+
+@pytest.mark.parametrize("path, label, value", [
+    # Starbucks 8-K 0000829224-26-000154: North America net revenues, $7,328.4M for the quarter.
+    # "Quarter Ended" became the table's title, over columns named "Sep 27, 2026"
+    ("sbux/8k_2026/sbux-09272026xearningsrele.htm.gz", "Total net revenues", 7_328_400_000.0),
+    # Garmin 8-K 0001193125-26-435066: net sales of $1,986,076K for 13 weeks, the month in full
+    ("grmn/8k_2026/grmn-ex99_1.htm.gz", "Net sales", 1_986_076_000.0),
+    # Plexus 8-K 0000785786-25-000006: the return on invested capital table
+    ("plxs/8k_2025/plxsf25q1earningsrelease-e.htm.gz", "Operating income, as reported", None),
+])
+def test_a_date_alone_is_not_a_balance_date_in_a_flow_statement(path, label, value):
+    release = load_release(path)
+    bare = []
+    for table in release.financial_tables:
+        if table.statement_type not in FLOW_STATEMENTS:
+            continue
+        facts = table.to_facts_dataframe()
+        assert "instant" not in set(facts["period_type"])
+        if _parse_period_header(str(table.dataframe.columns[0]))["period_type"] == "instant":
+            bare.append(facts[facts["label"] == label])
+    rows = next(facts for facts in bare if len(facts))
+    if value is not None:
+        assert rows["numeric_value"].iloc[0] == value
+    first = rows.iloc[0]
+    assert first[["period_type", "period_start", "period_end"]].isna().all()
+
+
+def test_a_header_that_gives_the_length_and_a_balance_sheet_keep_their_dates():
+    release = load_release("sbux/8k_2026/sbux-09272026xearningsrele.htm.gz")
+
+    facts = release.to_facts_dataframe()
+    quarter = facts[(facts["label"] == "Company-operated coffeehouses") & (facts["numeric_value"] == 7_429_600_000.0)]
+    assert list(quarter["period_type"]) == ["duration"]
+    assert list(quarter["period_end"]) == [date(2026, 9, 27)]
+
+    cash = release.balance_sheet.to_facts_dataframe().iloc[0]
+    assert (cash["label"], cash["numeric_value"]) == ("Cash and cash equivalents", 3_679_900_000.0)
+    assert (cash["period_type"], cash["period_end"]) == ("instant", date(2026, 9, 27))

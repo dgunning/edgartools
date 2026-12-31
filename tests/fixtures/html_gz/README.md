@@ -83,4 +83,17 @@ holds the exhibit's bytes exactly as SEC serves them at
 |---|---|---|---|---|
 | `plxsf25q1earningsrelease-e.htm.gz` | 0000785786-25-000006 | 2025-01-22 | 273,913 bytes | `d8509a3155d77cd996658724739141d428dd52b3ee5c2d36cfd57e870c62888a` |
 
-Read by `tests/issues/regression/test_issue_2185.py`.
+Read by `tests/issues/regression/test_issue_2185.py` and `test_issue_2215.py`.
+
+## sbux, grmn/8k_2026: two earnings 8-Ks, saved 2026-12-31
+
+The EX-99.1 press release of each earnings 8-K, not a primary document. Each file
+holds the exhibit's bytes exactly as SEC serves them at
+`https://www.sec.gov/Archives/edgar/data/<CIK>/<accession without dashes>/<file name>`.
+
+| File | Company (CIK) | Accession | Filed | Raw size | SHA-256 (decompressed) |
+|---|---|---|---|---|---|
+| `sbux/8k_2026/sbux-09272026xearningsrele.htm.gz` | Starbucks Corp (829224) | 0000829224-26-000154 | 2026-10-29 | 855,024 bytes | `bffb34c582081adfbdff988dfba6c341c91ed02b3916eed52a532e5d0ce3d656` |
+| `grmn/8k_2026/grmn-ex99_1.htm.gz` | Garmin Ltd (1121788) | 0001193125-26-435066 | 2026-10-28 | 1,097,516 bytes | `2537d0504b2c0e5ed5fd7edc6952d7d4825ecef660ba9555b028b19a868a4eb0` |
+
+Read by `tests/issues/regression/test_issue_2215.py`.
