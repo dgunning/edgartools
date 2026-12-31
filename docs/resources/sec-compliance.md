@@ -218,18 +218,14 @@ Some SEC filings contain personal information. Be mindful of privacy concerns wh
 - Processing personal information in filings
 - Republishing or sharing filing data
 
-## Monitoring Your Usage
+## Checking Your Rate Limit
 
-To monitor your usage and ensure compliance:
+edgartools does not keep request statistics. To check the rate limit that is configured:
 
 ```python
-from edgar import get_request_stats
+from edgar.httpclient import get_edgar_rate_limit_per_sec
 
-# Get statistics about your requests
-stats = get_request_stats()
-print(f"Requests made: {stats['total_requests']}")
-print(f"Average rate: {stats['average_rate_per_second']:.2f} requests/second")
-print(f"Rate limit errors: {stats['rate_limit_errors']}")
+print(f"Rate limit: {get_edgar_rate_limit_per_sec()} requests/second")
 ```
 
 ## Conclusion
