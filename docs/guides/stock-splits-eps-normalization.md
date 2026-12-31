@@ -54,6 +54,7 @@ The `detect_splits()` function:
 2. **Filters stale data** - Rejects facts filed >280 days after the split date (historical echoes)
 3. **Validates duration** - Accepts instant facts or short-duration facts (≤31 days), rejects quarterly/annual aggregations
 4. **Deduplicates** - One split per year/ratio combination (same split reported in multiple filings)
+5. **Resolves conflicting ratios** - When filings give different ratios for the same date, keeps the one that matches the restated share counts, or else the latest filed
 
 The ratio represents the multiplier applied to share counts. A 10-for-1 split has `ratio=10.0`.
 
