@@ -21,6 +21,8 @@ from edgar.npx.npx import ProxyVotes
 from edgar.npx.parsing import ProxyVoteTableExtractor
 from tests.paths import REPO_ROOT
 
+pytestmark = [pytest.mark.fast, pytest.mark.regression]
+
 KIM_PROXY_VOTES_XML = (
     REPO_ROOT / "data" / "NPX" / "EDGAR Form N-PX XML Samples" / "KIM_LLC_proxy_votes.xml"
 )
@@ -38,7 +40,6 @@ def _make_table(issuer: str, records: list[VoteRecord], category: str = "CORPORA
     )
 
 
-@pytest.mark.fast
 def test_kim_llc_against_management_ground_truth():
     """KIM, LLC (0001021408-25-000030) has 2 votes against management: BigCommerce and FREYR Battery."""
     proxy_vote_table = ProxyVoteTableExtractor.from_file(KIM_PROXY_VOTES_XML).extract()
@@ -61,7 +62,6 @@ def test_kim_llc_against_management_ground_truth():
     assert row["against_management"] == 2
 
 
-@pytest.mark.fast
 def test_management_recommendation_matrix():
     """Every (how_voted, management_recommendation) combination follows Form N-PX Item 1(l)."""
     tables = [
@@ -100,7 +100,6 @@ def test_management_recommendation_matrix():
     assert row["against_management"] == 4
 
 
-@pytest.mark.fast
 def test_split_vote_and_case_normalization():
     """Split votes on one matter and lowercase/whitespace values are classified consistently."""
     tables = [

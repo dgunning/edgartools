@@ -184,6 +184,10 @@ class ProxyVotes:
         Returns proxy tables containing at least one vote record where
         ``management_recommendation`` is ``"AGAINST"``.
 
+        A few filers seem to enter management's own recommendation in this field instead.
+        For them, votes that agree with management's ``"AGAINST"`` are returned here too.
+        If a filing's result looks wrong, compare ``how_voted`` with the proposal.
+
         Returns:
             ProxyVotes containing only matters with votes against management.
 
