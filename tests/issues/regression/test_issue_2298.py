@@ -54,7 +54,11 @@ def test_airbnb_ipo_net_proceeds():
 
 
 US = ["Proceeds, before expenses, to us", "$", "9.30", "$", "93,000,000"]
+TO_COMPANY = ["Proceeds, before expenses, to the company", "$", "9.30", "$", "93,000,000"]
+TO_ISSUER = ["Proceeds, before expenses, to the issuer", "$", "9.30", "$", "93,000,000"]
 HOLDERS = ["Proceeds, before expenses, to the selling shareholders", "$", "9.30", "$", "18,600,000"]
+SELLING_HOLDERS = ["Proceeds, before expenses, to the selling holders", "$", "9.30", "$", "18,600,000"]
+NAMED_HOLDER = ["Proceeds, before expenses, to Acme Holdings, L.P.", "$", "9.30", "$", "18,600,000"]
 TOP = [["Public offering price", "$", "10.00", "$", "120,000,000"],
        ["Underwriting discount", "$", "0.70", "$", "8,400,000"]]
 
@@ -64,13 +68,21 @@ TOP = [["Public offering price", "$", "10.00", "$", "120,000,000"],
 PRICE = ("Price to Public", "80.00", "2,000,000,000")
 DISCOUNT = ("Underwriting Discounts and Commissions", "2.096", "52,400,000")
 US_COLUMN = ("Proceeds to Company", "77.904", "1,752,840,000")
+TO_US_COLUMN = ("Proceeds to Us", "77.904", "1,752,840,000")
+TO_ISSUER_COLUMN = ("Proceeds to the Issuer", "77.904", "1,752,840,000")
 HOLDERS_COLUMN = ("Proceeds to Selling Stockholder", "77.904", "194,760,000")
+NAMED_HOLDER_COLUMN = ("Proceeds to Acme Holdings, L.P.", "77.904", "194,760,000")
 
 
 @pytest.mark.parametrize("columns, expected", [
     ((PRICE, DISCOUNT, US_COLUMN, HOLDERS_COLUMN), "$1,752,840,000"),
     ((PRICE, DISCOUNT, HOLDERS_COLUMN, US_COLUMN), "$1,752,840,000"),
+    ((PRICE, DISCOUNT, US_COLUMN, NAMED_HOLDER_COLUMN), "$1,752,840,000"),
+    ((PRICE, DISCOUNT, NAMED_HOLDER_COLUMN, US_COLUMN), "$1,752,840,000"),
+    ((PRICE, DISCOUNT, TO_US_COLUMN, NAMED_HOLDER_COLUMN), "$1,752,840,000"),
+    ((PRICE, DISCOUNT, NAMED_HOLDER_COLUMN, TO_ISSUER_COLUMN), "$1,752,840,000"),
     ((PRICE, DISCOUNT, HOLDERS_COLUMN), "$194,760,000"),
+    ((PRICE, DISCOUNT, NAMED_HOLDER_COLUMN), "$194,760,000"),
 ])
 def test_the_company_column_is_kept_whatever_the_order(columns, expected):
     headers, per_share, total = zip(*columns, strict=True)
@@ -81,9 +93,15 @@ def test_the_company_column_is_kept_whatever_the_order(columns, expected):
 @pytest.mark.parametrize("rows, expected", [
     (TOP + [US, HOLDERS], "$93,000,000"),
     (TOP + [HOLDERS, US], "$93,000,000"),
+    (TOP + [US, SELLING_HOLDERS], "$93,000,000"),
+    (TOP + [US, NAMED_HOLDER], "$93,000,000"),
+    (TOP + [NAMED_HOLDER, US], "$93,000,000"),
+    (TOP + [TO_COMPANY, NAMED_HOLDER], "$93,000,000"),
+    (TOP + [TO_ISSUER, NAMED_HOLDER], "$93,000,000"),
     (TOP + [US], "$93,000,000"),
     # Only holders sell: their row is the only one there is.
     (TOP + [HOLDERS], "$18,600,000"),
+    (TOP + [NAMED_HOLDER], "$18,600,000"),
 ])
 def test_the_company_row_is_kept_whatever_the_order(rows, expected):
     assert _total_proceeds(rows) == expected

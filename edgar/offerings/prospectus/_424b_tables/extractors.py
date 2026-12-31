@@ -22,8 +22,19 @@ from edgar.offerings.prospectus._424b_tables.helpers import (
 if TYPE_CHECKING:
     from edgar.documents.table_nodes import TableNode
 
-# "Proceeds to selling stockholders": what existing holders receive, not the company
-_HOLDERS_RE = re.compile(r'selling\s+(?:stock|share|security|unit)')
+# Proceeds rows/columns may split company vs. selling holders (including named holders).
+# Prefer explicit company phrasing ("to us", "to the company", "to the issuer") over
+# generic/named labels, and both over explicit selling-holder labels.
+_COMPANY_PROCEEDS_RE = re.compile(r'\bto\s+(?:us|(?:the\s+)?(?:company|issuer))\b')
+_HOLDERS_RE = re.compile(r'\bselling\s+(?:stock|share|security|unit|holder)')
+
+
+def _proceeds_priority(label: str) -> int:
+    if _HOLDERS_RE.search(label):
+        return 0
+    if _COMPANY_PROCEEDS_RE.search(label):
+        return 2
+    return 1
 
 
 def extract_pricing_data(table: 'TableNode'):
@@ -48,6 +59,7 @@ def extract_pricing_data(table: 'TableNode'):
     offering_price_vals: list[str] = []
     fee_vals: list[str] = []
     proceeds_vals: list[str] = []
+    proceeds_rank = -1
     raw_rows: list[list[str]] = []
 
     for row in table.rows:
@@ -62,9 +74,12 @@ def extract_pricing_data(table: 'TableNode'):
             offering_price_vals = values
         elif 'proceeds' in label_lower:
             # When holders sell alongside the company the table has a proceeds row for
-            # each. Keep the company's; the holders' only when it is the only one.
-            if not proceeds_vals or not _HOLDERS_RE.search(label_lower):
+            # each. Prefer the company's row ("to us", "to the company", "to the issuer")
+            # over named or selling holders; fall back to holders when only they sell.
+            rank = _proceeds_priority(label_lower)
+            if rank >= proceeds_rank:
                 proceeds_vals = values
+                proceeds_rank = rank
         elif any(kw in label_lower for kw in ('discount', 'commission', 'placement agent',
                                                 'agent fee', "agent's fee")):
             fee_vals = values
@@ -82,7 +97,8 @@ def extract_pricing_data(table: 'TableNode'):
             if cn:
                 col_headers.append(cn)
         # Map header labels to column indices
-        price_idx = fee_idx = proceeds_idx = holders_idx = None
+        price_idx = fee_idx = None
+        proceeds_cols: list[tuple[int, int]] = []
         for idx, h in enumerate(col_headers):
             if 'offering price' in h or 'price to public' in h:
                 price_idx = idx
@@ -90,12 +106,8 @@ def extract_pricing_data(table: 'TableNode'):
                                          'placement agent', "agent's fee")):
                 fee_idx = idx
             elif 'proceeds' in h:
-                if _HOLDERS_RE.search(h):
-                    holders_idx = idx
-                else:
-                    proceeds_idx = idx
-        if proceeds_idx is None:
-            proceeds_idx, holders_idx = holders_idx, None
+                proceeds_cols.append((_proceeds_priority(h), idx, h))
+        proceeds_rank, proceeds_idx, _ = max(proceeds_cols, default=(None, None, ''))
         if price_idx is not None or proceeds_idx is not None:
             # Determine column order from header positions
             detected = []
@@ -105,9 +117,10 @@ def extract_pricing_data(table: 'TableNode'):
                 detected.append((fee_idx, 'fee'))
             if proceeds_idx is not None:
                 detected.append((proceeds_idx, 'proceeds'))
-            if holders_idx is not None:
-                # Not reported, but it takes up a column
-                detected.append((holders_idx, 'holders'))
+            for rank, idx, h in proceeds_cols:
+                # What a holder receives is not reported, but it takes up a column
+                if rank < proceeds_rank and re.search(r'proceeds.*\bto\b', h):
+                    detected.append((idx, 'holders'))
             detected.sort()
             field_order = [f for _, f in detected]  # e.g. ['price', 'fee', 'proceeds']
 
