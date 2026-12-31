@@ -512,6 +512,10 @@ def _align_duration_start(header: str, period_info: Dict[str, object],
     return {**period_info, 'period_start': None}
 
 
+# Statements whose amounts cover a period, so a date alone does not say what they cover
+_FLOW_STATEMENTS = (StatementType.INCOME_STATEMENT, StatementType.CASH_FLOW)
+
+
 def _parse_period_header(header: str) -> Dict[str, object]:
     """Parse a column header into period components.
 
@@ -1677,6 +1681,9 @@ class FinancialTable:
         Raises:
             ValidationError: if fiscal_year_end is not a "MMDD" string.
 
+        In an income or cash flow statement, a column headed by a date alone ("Sep 27, 2026") has
+        no period: its amounts cover a span the header does not give (GH #2215).
+
         A 52/53-week column with no week count in its own header gets no start here unless
         ``instant_dates`` is passed: the release-level method supplies the balance-sheet dates.
         """
@@ -1696,6 +1703,10 @@ class FinancialTable:
 
         def read_period(header: str) -> Dict[str, object]:
             info = _align_duration_start(header, _parse_period_header(header), instant_dates)
+            if info['period_type'] == 'instant' and self.statement_type in _FLOW_STATEMENTS:
+                # "Sep 27, 2026" over revenue ends a period whose length the header lost ("Quarter
+                # Ended" became the title). It is not a balance on that day (GH #2215)
+                info = _parse_period_header('')
             if info['period_end'] is not None:
                 # The header's calendar month says nothing about the fiscal quarter (GH #2074)
                 fiscal_year, fiscal_period = _fiscal_labels(
