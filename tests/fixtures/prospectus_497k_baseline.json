@@ -16,7 +16,7 @@
         "500": "initial investment under an automatic investment plan is $500,"
       },
       "portfolio_managers": [],
-      "portfolio_turnover": "80",
+      "portfolio_turnover": null,
       "prospectus_date": null
     },
     "performance": [],
@@ -220,7 +220,7 @@
       "investment_objective": "The investment objective of the Portfolio is to\nseek the highest total return for a specific period of time, consistent with the preservation of capital and liquidity needs. Total return is comprised of current income and capital appreciation. PORTFOLIO",
       "min_investments": {},
       "portfolio_managers": [],
-      "portfolio_turnover": "80",
+      "portfolio_turnover": null,
       "prospectus_date": null
     },
     "performance": [],
@@ -320,7 +320,7 @@
         "10000": "Initial Investment\nMinimum\nSubsequent Investment\nInvestor\nRegular Account\n$10,000"
       },
       "portfolio_managers": [],
-      "portfolio_turnover": "100",
+      "portfolio_turnover": null,
       "prospectus_date": null
     },
     "performance": [],
@@ -532,7 +532,7 @@
       "investment_objective": "Columbia Research Enhanced Real Estate ETF (the Fund) seeks\ninvestment results that, before",
       "min_investments": {},
       "portfolio_managers": [],
-      "portfolio_turnover": "80",
+      "portfolio_turnover": null,
       "prospectus_date": null
     },
     "performance": [],
@@ -554,7 +554,7 @@
       "investment_objective": "The Fund\u2019s primary investment objective\nis to provide current income. The Fund\u2019s secondary investment objective is to provide exposure to the price return of one or more\nexchange-traded products that hold bitcoin, subject to a limit on potential investment gains.",
       "min_investments": {},
       "portfolio_managers": [],
-      "portfolio_turnover": "80",
+      "portfolio_turnover": null,
       "prospectus_date": null
     },
     "performance": [],
