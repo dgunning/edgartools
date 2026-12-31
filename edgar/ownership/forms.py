@@ -397,7 +397,9 @@ class Ownership:
     @classmethod
     def from_xml(cls,
                  content: str):
-        return cls(**cls.parse_xml(content))
+        # Ownership parses to fields, while Form3, Form4 and Form5 already build the form.
+        parsed = cls.parse_xml(content)
+        return parsed if isinstance(parsed, cls) else cls(**parsed)
 
     @classmethod
     def parse_xml(cls,
