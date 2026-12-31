@@ -937,9 +937,10 @@ _SHORT_RATE_RE = re.compile(
     r'\s*(?:approximately\s+)?(\d[\d,]*(?:\.\d+)?)\s*%',
     re.IGNORECASE
 )
-# A small table with no sentence: "Period 1/1/2024 - 12/31/2024 24 %"
+# A small table with no sentence: "Period 1/1/2024 - 12/31/2024 24 %", or one per share class:
+# "Period Class A 1/1/2010 - 12/31/2010 160%"
 _PERIOD_RATE_RE = re.compile(
-    r'\bPeriod\s+\d{1,2}/\d{1,2}/\d{4}\s*[-\u2013\u2014]\s*\d{1,2}/\d{1,2}/\d{4}\s+(\d[\d,]*(?:\.\d+)?)\s*%'
+    r'\bPeriod\s+(?:Class\s+\w+\s+)?\d{1,2}/\d{1,2}/\d{4}\s*[-\u2013\u2014]\s*\d{1,2}/\d{1,2}/\d{4}\s+(\d[\d,]*(?:\.\d+)?)\s*%'
 )
 # Some filings leave out "portfolio": "The fund's turnover rate in the most recent fiscal year was 19%."
 _TURNOVER_MENTION_RE = re.compile(r'portfolio\s+turnover|\bturnover(?=\s+rate\b)', re.IGNORECASE)

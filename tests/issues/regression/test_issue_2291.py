@@ -101,6 +101,18 @@ def test_a_rate_in_a_small_table_is_read():
     assert extract_fund_metadata(html)["portfolio_turnover"] == Decimal("24")
 
 
+def test_a_rate_in_a_table_for_a_share_class_is_read():
+    # As in 0000933691-11-000164, whose table names the share class beside "Period"
+    html = """<html><body>
+    <p><b>Portfolio Turnover (% of average value of portfolio).</b></p>
+    <p>A higher portfolio turnover may indicate higher transaction costs.</p>
+    <table><tr><td>Period</td><td>Class A</td></tr><tr><td>1/1/2010 &#8211; 12/31/2010</td><td>160%</td></tr></table>
+    <table><tr><td>Period</td><td>Class B</td></tr><tr><td>1/1/2010 &#8211; 12/31/2010</td><td>160%</td></tr></table>
+    <p><b>Principal Investment Strategies.</b> The Fund invests at least 80% of its assets in sovereign debt.</p>
+    </body></html>"""
+    assert extract_fund_metadata(html)["portfolio_turnover"] == Decimal("160")
+
+
 def test_the_rate_of_another_fund_is_not_read():
     # Like 0001445546-26-007718, a new fund that quotes the rate of SPY after its own section
     html = """<html><body>
