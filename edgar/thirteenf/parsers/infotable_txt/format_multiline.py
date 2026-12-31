@@ -65,6 +65,70 @@ def _cusip_checksum_valid(cusip: str) -> bool:
     return (10 - total % 10) % 10 == int(cusip[8])
 
 
+def _cusip_end_in_line(line: str, cusip: str, expected_start: int, marker_start: int) -> int:
+    """Return the index immediately after a ``cusip`` adjacent to or containing ``marker_start``, or 0.
+
+    Guards against ``_value_start_for_marker`` rewinding across a CUSIP when no
+    whitespace separates the CUSIP from the value column (e.g. ``037833100532,173``),
+    or when ``marker_start`` lands inside the CUSIP itself (e.g. accession
+    ``0000783827-04-000006``). Ignores matches containing wide whitespace gaps or
+    ending strictly left of ``marker_start`` across whitespace so a cross-column
+    checksum collision cannot clip the value.
+    """
+    kept_chars = []
+    kept_offsets = []
+    for offset, ch in enumerate(line):
+        if ch not in (' ', '-'):
+            kept_chars.append(ch.upper())
+            kept_offsets.append(offset)
+    collapsed = ''.join(kept_chars)
+    target = cusip.upper()
+    best_end = 0
+    best_dist = None
+    idx = collapsed.find(target)
+    while idx != -1:
+        start_off = kept_offsets[idx]
+        end_off = kept_offsets[idx + len(target) - 1] + 1
+        touches_before = end_off <= marker_start and not any(
+            c.isspace() for c in line[end_off:marker_start]
+        )
+        marker_inside_cusip = start_off <= marker_start < end_off
+        if (
+            _expected_start_distance_ok(start_off, expected_start)
+            and '  ' not in line[start_off:end_off]
+            and (touches_before or marker_inside_cusip)
+        ):
+            dist = abs(start_off - expected_start)
+            if best_dist is None or dist < best_dist:
+                best_dist = dist
+                best_end = end_off
+        idx = collapsed.find(target, idx + 1)
+    return best_end
+
+
+def _value_start_for_marker(line: str, marker_start: int, min_start: int = 0) -> int:
+    """Rewind a column marker to the start of a numeric token when it lands inside one.
+
+    Pre-2013 multiline 13F filings sometimes place the value column's leading
+    digits left of the ``<C>`` marker offset. Slicing at ``marker_start`` then
+    silently drops those digits (GH #2264). ``min_start`` prevents rewinding
+    across a preceding CUSIP when no whitespace separates the two fields, and
+    advances past the CUSIP when the marker lands inside it.
+    """
+    if marker_start <= 0 or marker_start >= len(line):
+        return marker_start
+    if '\t' in line:  # tab-separated: marker offsets say nothing about where a value starts
+        return marker_start
+    if min_start > marker_start:
+        return min_start
+    if line[marker_start] not in '0123456789,.':
+        return marker_start
+    start = marker_start
+    while start > min_start and line[start - 1] in '0123456789,.':
+        start -= 1
+    return start
+
+
 def _expected_start_distance_ok(candidate_start: int, expected_start: int) -> bool:
     """Whether a recovered window's start sits within tolerance of the spec."""
     return abs(candidate_start - expected_start) <= _MAX_START_DRIFT
@@ -419,7 +483,10 @@ def _parse_table_with_columns(table_text: str):
 
             # Parse the numeric data after CUSIP
             # Gather everything from the value column onward as text, then split
-            value_start = colspecs[VALUE_COL][0]
+            cusip_end = _cusip_end_in_line(
+                raw_line, current_cusip, colspecs[CUSIP_COL][0], colspecs[VALUE_COL][0]
+            )
+            value_start = _value_start_for_marker(raw_line, colspecs[VALUE_COL][0], min_start=cusip_end)
             after_cusip_text = raw_line[value_start:].strip() if value_start < len(raw_line) else ''
             data_parts = after_cusip_text.split()
 
@@ -442,7 +509,7 @@ def _parse_table_with_columns(table_text: str):
             if not current_cusip or not current_issuer:
                 continue
 
-            value_start = colspecs[VALUE_COL][0]
+            value_start = _value_start_for_marker(raw_line, colspecs[VALUE_COL][0])
             after_cusip_text = raw_line[value_start:].strip() if value_start < len(raw_line) else ''
             data_parts = after_cusip_text.split()
 
