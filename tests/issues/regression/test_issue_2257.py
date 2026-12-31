@@ -6,6 +6,9 @@ QuantumScape Corp (CIK 1811414) restated its 2020-12-31 balance sheet in a 10-K/
 - 10-K   0001564590-21-007621 (filed 2021-02-23): us-gaap:Liabilities = 23,594,000 USD
 - 10-K/A 0001564590-21-025287 (filed 2021-05-07): us-gaap:Liabilities = 713,293,000 USD
 
+The next balance sheet is 2021-03-31, in the 10-Q 0001564590-21-028149 (filed 2021-05-17):
+us-gaap:Liabilities = 320,737,000 USD.
+
 Values and accessions were verified directly against SEC EDGAR filings.
 Before the fix, ``balance_sheet(as_of=date(2021, 5, 10))`` called
 ``FactQuery.as_of(as_of).latest_instant()`` without ``latest_filed_per_period()``,
@@ -19,11 +22,11 @@ import pytest
 from edgar.entity.entity_facts import EntityFacts
 from edgar.entity.models import FinancialFact
 
-pytestmark = pytest.mark.fast
+pytestmark = [pytest.mark.fast, pytest.mark.regression]
 
 ORIGINAL_LIABILITIES = 23_594_000.0
 AMENDED_LIABILITIES = 713_293_000.0
-Q1_2021_LIABILITIES = 400_000_000.0
+Q1_2021_LIABILITIES = 320_737_000.0
 
 
 def _instant_fact(
@@ -83,7 +86,7 @@ def _quantumscape_facts(reversed_order: bool = False) -> EntityFacts:
         period_end=date(2021, 3, 31),
         filing_date=date(2021, 5, 17),
         form_type="10-Q",
-        accession="0001564590-21-028000",
+        accession="0001564590-21-028149",
         fiscal_year=2021,
         fiscal_period="Q1",
     )
