@@ -315,12 +315,12 @@ Compare companies side-by-side or analyze an industry.
 
 | Parameter | Description |
 |-----------|-------------|
-| `identifiers` | List of tickers/CIKs to compare |
+| `identifiers` | List of tickers/CIKs to compare (2-10 per call; extras are listed in `not_compared`) |
 | `industry` | Alternative: industry name (auto-selects peers) |
 | `metrics` | Metrics: `revenue`, `net_income`, `gross_profit`, `operating_income`, `assets`, `liabilities`, `equity`, `margins`, `growth` |
 | `periods` | Number of periods (default: 3) |
 | `annual` | Annual (default: true) or quarterly |
-| `limit` | Max companies for industry comparison (default: 5) |
+| `limit` | Max companies for industry comparison (default: 5, max: 10) |
 
 **Try asking Claude:**
 
