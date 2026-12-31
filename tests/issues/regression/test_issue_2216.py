@@ -41,7 +41,8 @@ def test_plexus_balance_sheet_is_the_statement_not_cash_cycle_days():
     html = gzip.decompress(PLXS_FIXTURE.read_bytes()).decode("utf-8")
     release = EarningsRelease(SimpleNamespace(content=html, document=PLXS_FIXTURE.name[:-3]), None)
     bs = release.balance_sheet
-    assert len(bs.dataframe) == 34
+    # 33 rows: the "Dec 28, | Sep 28," header row is not one of them (GH #2215)
+    assert len(bs.dataframe) == 33
     assert bs.dataframe.loc["Total assets"].iloc[0] == 3071317.0
     assert bs.dataframe.loc["Total liabilities"].iloc[0] == 1752248.0
 
