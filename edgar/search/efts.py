@@ -171,7 +171,12 @@ class EFTSSearch:
 
     def __getitem__(self, index):
         if isinstance(index, slice):
-            return self._with_results(self.results[index])
+            page = self._with_results(self.results[index])
+            start, _, step = index.indices(len(self))
+            if step == 1:
+                # Pagination adds the visible length to the first hit's absolute position.
+                page._offset += start
+            return page
         return self.results[index]
 
     def __repr__(self):
@@ -251,7 +256,7 @@ class EFTSSearch:
 
     def tail(self, n: int) -> 'EFTSSearch':
         """Return a new EFTSSearch with only the last n results."""
-        return self._with_results(self.results[-n:] if n else [])
+        return self[-n:] if n else self[:0]
 
     def sample(self, n: int) -> 'EFTSSearch':
         """Return a new EFTSSearch with n randomly sampled results."""
