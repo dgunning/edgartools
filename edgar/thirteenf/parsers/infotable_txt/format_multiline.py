@@ -117,6 +117,8 @@ def _value_start_for_marker(line: str, marker_start: int, min_start: int = 0) ->
     """
     if marker_start <= 0 or marker_start >= len(line):
         return marker_start
+    if '\t' in line:  # tab-separated: marker offsets say nothing about where a value starts
+        return marker_start
     if min_start > marker_start:
         return min_start
     if line[marker_start] not in '0123456789,.':

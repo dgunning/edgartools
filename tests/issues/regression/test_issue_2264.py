@@ -109,3 +109,27 @@ class TestMultilineValueTruncation:
         df = _parse("ggh_2008Q4.txt")
         assert len(df) == 216
         assert int(df["Value"].sum()) == 3_374_399_200
+
+    def test_tab_separated_table_keeps_all_its_rows(self):
+        """Accession 0001300522-10-000016: five of its rows, with tabs between the fields.
+
+        Rewinding on the 3M line made it the only row the column parser could read,
+        so the fallback that reads the whole table never ran: 1 holding instead of 197.
+        """
+        table = "\n".join([
+            "<TABLE>",
+            "Form 13F Information Table",
+            "\t<C>" * 11,
+            "\tValue \tInvestment Discretion\tVoting Authority",
+            "\tISSUER\tClass\tCusip\t(x1000)\tShares\tSole\tNone\tShared Other\tSole\tShared\tNone",
+            "AFLAC INC\tCommon\t001055102\t1626\t31444\t30704\t740\t30840\t350\t254",
+            "AT&T INC\tCommon\t00206R102\t7385\t258212\t195433\t62779\t216914\t41298",
+            "ABBOTT LABS\tCommon\t002824100\t7968\t152528\t119137\t33391\t124592\t27586\t350",
+            "3M CO\tCommon\t88579Y101\t7538\t86934\t43922\t43012\t47325\t39609",
+            "TRANSCANADA CORP\tCommon\t89353D107\t524\t14127\t8070\t6057\t10970\t3157",
+            "</TABLE>",
+        ])
+        df = parse_multiline_format(table)
+        assert list(df["Cusip"]) == ["001055102", "00206R102", "002824100", "88579Y101", "89353D107"]
+        assert [int(v) for v in df["Value"]] == [1626, 7385, 7968, 7538, 524]
+        assert [int(v) for v in df["SharesPrnAmount"]] == [31444, 258212, 152528, 86934, 14127]
