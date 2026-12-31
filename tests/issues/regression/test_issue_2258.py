@@ -17,6 +17,8 @@ import pytest
 
 from edgar.ai.mcp.tools import compare
 
+pytestmark = [pytest.mark.fast, pytest.mark.regression]
+
 TWELVE_TICKERS = [
     "AAPL", "MSFT", "GOOGL", "AMZN", "META",
     "NVDA", "JPM", "BAC", "WFC", "XOM",
