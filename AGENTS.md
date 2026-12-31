@@ -40,7 +40,7 @@ hatch run verify-fix                      # shows your regression test fails on 
 - The `Filing.text()`, `Filing.html()` and `Attachment.empty` contracts are frozen. Fix text extraction in `FilingSGML` or `edgar/documents`, never by rerouting `Filing.*`.
 - Test cassettes are recorded from live SEC, against `main`, and never edited afterwards (CONTRIBUTING.md, "Test Cassettes").
 - Never edit `CHANGELOG.md`. Add a fragment instead: `changelog.d/<issue>.<section>.md` (see `changelog.d/README.md`).
-- A deprecation or breaking change needs an entry in the current upgrade guide, `docs/upgrade/6.9.md`. CI fails the PR without one.
+- A deprecation or breaking change needs an entry in the current upgrade guide, `docs/upgrade/6.10.md`. CI fails the PR without one.
 
 ## Definition of done
 
