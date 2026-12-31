@@ -477,5 +477,5 @@ Choose the approach that best fits your memory constraints, processing requireme
 
 ## Next Steps
 
-- **Guide**: [Working with Filings](working-with-filings.md)
+- **Guide**: [Working with Filings](working-with-filing.md)
 - **API Reference**: [Filings API](../api/filings.md)

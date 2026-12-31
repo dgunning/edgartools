@@ -260,5 +260,4 @@ if 'Item 8.01' in eight_k.items or 'Item 5.03' in eight_k.items:
 
 - [Stock Splits & EPS Normalization](guides/stock-splits-eps-normalization.md) -- detect split announcements and normalize metrics
 - [Working with Filings](guides/working-with-filing.md) -- general filing access patterns
-- [10-K Annual Reports](tenk-filings.md) -- annual report parsing
-- [10-Q Quarterly Reports](tenq-filings.md) -- quarterly report parsing
+- [10-K and 10-Q Reports](concepts/data-objects.md) -- annual and quarterly report parsing

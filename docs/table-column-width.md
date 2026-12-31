@@ -280,6 +280,5 @@ text = doc.text(table_max_col_width=500)
 
 ## See Also
 
-- [Text Extraction Guide](./text-extraction.md)
+- [Text Extraction](./guides/working-with-filing.md#get-plain-text)
 - [AI Integration](./ai-integration.md)
-- [Table Processing](./tables.md)
