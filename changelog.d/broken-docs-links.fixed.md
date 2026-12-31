@@ -1,1 +1,0 @@
-**Eleven documentation links led to pages that do not exist.** Among them, the 10-K and 10-Q links at the end of the 8-K guide returned a 404. Ten now open an existing page or script; the "Table Processing" link is removed because no such page exists.
