@@ -15,7 +15,7 @@ from typing import List, Optional
 import lxml.html
 from lxml.etree import ParserError, strip_elements
 
-from edgar.documents.utils.html_utils import create_lxml_parser
+from edgar.documents.utils.html_utils import create_lxml_parser, repair_html
 
 # A single numeric token: the first run of digits (with thousands commas and an
 # optional decimal). Matching only the first token stops trailing footnote
@@ -206,7 +206,7 @@ def _parse_html(html: str):
     if isinstance(html, str):
         html = html.encode('utf-8', errors='replace')
     try:
-        root = lxml.html.fromstring(html, parser=create_lxml_parser(remove_comments=False))
+        root = lxml.html.fromstring(repair_html(html), parser=create_lxml_parser(remove_comments=False))
     except ParserError:
         return None
     strip_elements(root, 'script', 'style', 'template', with_tail=False)

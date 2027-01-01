@@ -5,6 +5,7 @@ This module consolidates common HTML processing utilities used across
 the parser, preprocessor, and simple parser implementations.
 """
 
+import re
 from typing import List, Optional
 
 import lxml.html
@@ -100,6 +101,61 @@ def terminate_unclosed_comments(html: str) -> str:
         pos = newline
 
     return ''.join(out)
+
+
+# A numeric reference to 128-159, decimal or hex. These are Windows-1252 bytes
+# written as if they were Unicode: &#146; is meant as an apostrophe.
+_C1_REFERENCE = r'&#(?:0*(1[2-5][0-9])(?![0-9])|[xX]0*([89][0-9a-fA-F])(?![0-9a-fA-F]));?'
+_DOCTYPE = r'<![dD][oO][cC][tT][yY][pP][eE][^<>]*>'
+_QUOTED = r'"[^"]*"|\'[^\']*\''
+
+_STR_PATTERNS = tuple(re.compile(p) for p in (_C1_REFERENCE, _DOCTYPE, _QUOTED))
+_BYTES_PATTERNS = tuple(re.compile(p.encode('ascii')) for p in (_C1_REFERENCE, _DOCTYPE, _QUOTED))
+
+
+def _modern_reference(match):
+    decimal, hexadecimal = match.groups()
+    code = int(decimal) if decimal else int(hexadecimal, 16)
+    try:
+        char = bytes([code]).decode('cp1252') if 128 <= code <= 159 else None
+    except UnicodeDecodeError:  # five codes have no Windows-1252 character
+        char = None
+    if char is None:
+        return match.group()
+    reference = f'&#{ord(char)};'
+    return reference.encode('ascii') if isinstance(match.group(), bytes) else reference
+
+
+def repair_html(html):
+    """
+    Rewrite two things older libxml2 misreads, so every platform agrees.
+
+    lxml's Windows wheels bundle libxml2 2.11 and its Linux and Mac wheels 2.14.
+    The older one keeps ``&#146;`` as the control character U+0092 rather than an
+    apostrophe, and returns an empty document when the DOCTYPE has mismatched
+    quotes (GH #2308). Pass HTML through here on its way into ``lxml.html``.
+
+    Args:
+        html: HTML as ``str`` or ``bytes``
+
+    Returns:
+        The same type, with those references modernised and a DOCTYPE whose
+        quotes do not match removed
+
+    Examples:
+        >>> repair_html('Company&#146;s')
+        'Company&#8217;s'
+    """
+    c1_reference, doctype, quoted = _BYTES_PATTERNS if isinstance(html, bytes) else _STR_PATTERNS
+    html = c1_reference.sub(_modern_reference, html)
+
+    declaration = doctype.search(html)
+    if declaration:
+        empty, quotes = (b'', (b'"', b"'")) if isinstance(html, bytes) else ('', ('"', "'"))
+        unquoted = quoted.sub(empty, declaration.group())
+        if any(quote in unquoted for quote in quotes):
+            html = html[:declaration.start()] + html[declaration.end():]
+    return html
 
 
 def create_lxml_parser(
