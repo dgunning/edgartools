@@ -262,7 +262,7 @@ class TransactionSummary(OwnershipSummary):
     @property
     def has_only_derivatives(self) -> bool:
         """Check if filing only contains derivative transactions"""
-        return all(t.is_derivative for t in self.transactions)
+        return bool(self.transactions) and all(t.is_derivative for t in self.transactions)
 
     @property
     def has_non_derivatives(self) -> bool:
@@ -334,6 +334,9 @@ class TransactionSummary(OwnershipSummary):
     @property
     def primary_activity(self) -> str:
         """Determine the primary activity type for display purposes"""
+        if not self.transactions:
+            return "No Transactions"
+
         # Handle derivative-only case
         if self.has_only_derivatives:
             if "derivative_purchase" in self.transaction_types and "derivative_sale" in self.transaction_types:

@@ -1,0 +1,1 @@
+**`TransactionSummary.has_only_derivatives` returned `True` and `primary_activity` returned `"DERIVATIVE TRANSACTION"` on Form 4/5 filings with no transactions.** Holdings-only filings such as Consumers Bancorp's Form 5 (`0001437749-26-027005`) now report `has_only_derivatives=False` and `primary_activity="No Transactions"` in display and context output. (GH #2330)
