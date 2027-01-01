@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.9.1] - 2027-01-01
+
+Some results differ from 6.9.0. Annual and quarterly statements gain periods that were missing, so the newest column can be a later one. Annual columns are named by the year the period ends in, which moves L3Harris's labels back a year: net income of $1,502 million is now FY 2024, not FY 2025. `Deal.net_proceeds` is now the company's part where existing holders sold in the same offering.
+
+### Fixed
+
+- **Annual statements could drop a year the company had filed.** Filers that name their fiscal year by its start now keep every completed year, and annual columns are named by the year the period ends in. Target's year ended January 2026 appears as FY 2026, with $59,490 million in total assets. (GH #2315)
+- **`Deal.net_proceeds` returned what the selling stockholders received, not the company.** When existing holders sell in the same offering, the cover table has a proceeds row for each, and the last one was kept. Airbnb's IPO prospectus (`0001193125-20-315318`) gave $88,092,106 instead of $3,327,920,000. The company's row is now kept, and the holders' row is used only when it is the only one. (GH #2298)
+- **Some filings crashed or came back garbled on Windows.** lxml's Windows build uses an older libxml2 that reads `&#146;` as a control character instead of an apostrophe, and finds nothing after a DOCTYPE with mismatched quotes. ALLTEL's letter (0000065873-05-000060) now reads instead of raising "Document is empty", and Thomson Reuters' fee table (0001193125-25-057913) lists its 4 securities, not 5. (GH #2308)
+- **`TransactionSummary.has_only_derivatives` returned `True` and `primary_activity` returned `"DERIVATIVE TRANSACTION"` on Form 4/5 filings with no transactions.** Holdings-only filings such as Consumers Bancorp's Form 5 (`0001437749-26-027005`) now report `has_only_derivatives=False` and `primary_activity="No Transactions"` in display and context output. (GH #2330)
+- **`detect_splits()` returned one split twice when two filings disagree about its ratio.** KLA's 10-for-1 split is tagged 10000 in its 10-K and 10 in the next 10-Q, and both were applied, turning FY2025 diluted EPS of $30.37 into $0.0003 instead of $3.04. One ratio per date is now kept: the one matching the restated share counts, or else the latest filed. (GH #2318)
+- **Quarterly statements could drop the latest reported quarter as a future schedule.** Filers that label their fiscal year by its start now keep periods completed by the filing date. Target's October 2026 quarter shows $1,211 million in net earnings, ahead of the prior year's $689 million. (GH #2316)
+
 ## [6.9.0] - 2026-12-31
 
 ### Added
