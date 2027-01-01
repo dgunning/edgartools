@@ -1,0 +1,1 @@
+**`get_filings(form=...)` returned no filings in the first days of January.** Before SEC indexes the new year's first filings, `get_filings()` falls back to the last quarter, but adding a form skipped the fallback. On January 1, 2027, `get_filings(form="4")` returned 0 filings and now returns 70,991 from Q4 2026. If you ask for a year or filing date, there is still no fallback.

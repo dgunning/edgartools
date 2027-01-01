@@ -1394,6 +1394,9 @@ def get_filings(year: Optional[Years] = None,
     ⚠️  DATA FRESHNESS: This function uses quarterly indexes that are updated daily but typically
         lag by 1 business day. For today's filings or real-time data, use get_current_filings() instead.
 
+    With no year or filing_date you get the year to date. In the first days of January, before SEC has
+    indexed any filings for the new year, you get the last quarter of the year before.
+
     Examples
 
     >>> from edgar import get_filings
@@ -1440,6 +1443,7 @@ def get_filings(year: Optional[Years] = None,
                      filing_date is None and
                      index == "form" and
                      priority_sorted_forms is None)
+    year_given = bool(year)
     if filing_date:
         if not is_valid_filing_date(filing_date):
             print_warning(
@@ -1466,6 +1470,10 @@ def get_filings(year: Optional[Years] = None,
         )
         return None
     filing_index = get_filings_for_quarters(year_and_quarters, index=index)
+    if filing_index.num_rows == 0 and not year_given and not filing_date:
+        # In the first days of January SEC has no filings for the year yet, so use the last
+        # quarter. This comes before the filters, so get_filings(form="4") falls back too.
+        filing_index = get_filings_for_quarters([get_previous_quarter(year, quarter)], index=index)
 
     filings = Filings(filing_index)
 
@@ -1480,13 +1488,6 @@ def get_filings(year: Optional[Years] = None,
             _warn_use_current_filings("", latest_date)
 
     if not filings:
-        if defaults_used:
-            # Ensure at least some data is returned
-            previous_quarter = [get_previous_quarter(year, quarter)]
-            filing_index = get_filings_for_quarters(previous_quarter, index=index)
-            filings = Filings(filing_index)
-            sorted_filing_index = sort_filings_by_priority(filings.data, priority_sorted_forms)
-            return Filings(sorted_filing_index)
         # Return an empty filings object
         return Filings(_empty_filing_index())
 
