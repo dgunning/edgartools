@@ -44,6 +44,10 @@ from edgar.storage import get_edgar_data_directory, is_using_local_storage
 
 from edgar.exceptions import CompanyFactsNotFoundError, TransportError, ValidationError, http_status
 
+# A share count this much older than the company's last filing is no longer reported.
+# A year, because some companies only tag the total in their annual report.
+STALE_SHARES_DAYS = 365
+
 
 def download_company_facts_from_sec(cik: int) -> Dict[str, Any]:
     """
@@ -1661,27 +1665,44 @@ class EntityFacts:
         (e.g., GOOG) that don't report the DEI concept.
 
         Returns:
-            Number of shares outstanding as float, or None if not available
+            Number of shares outstanding as float, or None if not available.
+            Also None, with a warning, if the newest total is more than a year
+            older than the company's last filing.
 
         Example:
             shares = facts.shares_outstanding
             if shares:
                 print(f"Shares Outstanding: {shares:,.0f}")
         """
-        # Try DEI entity-level concept first (most authoritative)
-        # Suppress warnings during fallback chain — only warn if all attempts fail
+        # Suppress warnings during fallback chain: a missing concept is expected here
         old_suppress = getattr(self, '_suppress_warnings', False)
         self._suppress_warnings = True
         try:
-            fact = self.get_fact('dei:EntityCommonStockSharesOutstanding')
-            if fact:
-                return fact.numeric_value
-            # Fallback to US-GAAP balance sheet concept (covers multi-class companies like GOOG)
-            fact = self.get_fact('us-gaap:CommonStockSharesOutstanding')
-            if fact:
-                return fact.numeric_value
+            # DEI entity-level concept first (most authoritative), then the US-GAAP
+            # balance sheet concept (covers multi-class companies like GOOG)
+            candidates = [self.get_fact('dei:EntityCommonStockSharesOutstanding'),
+                          self.get_fact('us-gaap:CommonStockSharesOutstanding')]
         finally:
             self._suppress_warnings = old_suppress
+
+        found = [fact for fact in candidates if fact]
+        if not found:
+            return None
+
+        # Companies that start reporting shares per class leave their last total behind
+        # in Company Facts, so the newest fact can be years old (GH #2335).
+        last_filed = max(fact.filing_date for fact in self._facts if fact.filing_date)
+        for fact in found:
+            if (last_filed - fact.period_end).days <= STALE_SHARES_DAYS:
+                return fact.numeric_value
+
+        newest = max(found, key=lambda fact: fact.period_end)
+        warnings.warn(
+            f"{self.name} has no current total of shares outstanding in Company Facts. The newest is "
+            f"{newest.numeric_value:,.0f} as of {newest.period_end}, and the company last filed on "
+            f"{last_filed}. It may now report shares per class: see the cover page of its latest "
+            f"10-K or 10-Q.",
+            stacklevel=2)
         return None
 
     @property

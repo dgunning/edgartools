@@ -49,7 +49,7 @@ print(facts.name)  # "Apple Inc."
 #### DEI Properties
 
 #### `shares_outstanding: Optional[float]`
-Number of common shares outstanding.
+Number of common shares outstanding. `None`, with a warning, when the newest total is more than a year older than the company's last filing. This is common for companies that report shares per class.
 
 ```python
 shares = facts.shares_outstanding

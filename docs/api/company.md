@@ -178,7 +178,7 @@ print(company.not_found)  # False if found, True if not
 @property
 def shares_outstanding(self) -> Optional[float]
 ```
-Number of common shares outstanding, sourced from SEC company facts.
+Number of common shares outstanding, sourced from SEC company facts. `None`, with a warning, when the newest total is more than a year older than the company's last filing. This is common for companies that report shares per class.
 
 ```python
 company = Company("AAPL")
