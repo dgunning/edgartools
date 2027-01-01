@@ -363,18 +363,19 @@ def _row_type_from_cells(row_type: RowType, marks: Optional[str]) -> RowType:
 
 
 _PERCENTAGE_COLUMN = re.compile(
-    r'\bas\s+a\s+%\s+of\b'
-    r'|\bas\s+a\s+percentage\b'
-    r'|\b%\s+of\b'
-    r'|\(\s*%\s*\)'
+    r'\bpercentage\b'
     r'|\b(?:effective\s+)?tax\s+rate\b'
-    r'|\b(?:gross|operating|profit|net|ebitda|pretax|pre-tax|contribution)\s+(?:profit\s+|income\s+)?margin\b'
-    r'|\bpercent(?:age)?\b',
+    r'|\b(?:gross|operating|profit|net|ebitda|pretax|pre-tax|contribution)\s+(?:profit\s+|income\s+)?margin\b',
     re.IGNORECASE,
 )
 _CURRENCY_OR_SCALE_COLUMN = re.compile(
     r'\$|€|£|¥|\busd\b|\beur\b|\bgbp\b|\bjpy\b|\bdollars?\b|\byen\b|\beuros?\b'
     r'|\bin\s+(?:millions|billions|thousands)\b',
+    re.IGNORECASE,
+)
+_AMOUNT_OR_CURRENCY_COLUMN = re.compile(
+    r'\$|€|£|¥|\bamount\b|\busd\b|\beur\b|\bgbp\b|\bjpy\b|\bcad\b|\bchf\b'
+    r'|\bdollars?\b|\byen\b|\beuros?\b|\bpounds?\b',
     re.IGNORECASE,
 )
 _SHARES_COLUMN = re.compile(
@@ -400,7 +401,7 @@ def _column_unit_type(header: str) -> Optional[RowType]:
         return per_share_input
     if _classify_row_type(text) == RowType.PER_SHARE:
         return RowType.PER_SHARE
-    if _SHARES_COLUMN.search(text):
+    if _SHARES_COLUMN.search(text) and not _AMOUNT_OR_CURRENCY_COLUMN.search(text):
         return RowType.SHARES
     if _PERCENTAGE_COLUMN.search(text) and not _CURRENCY_OR_SCALE_COLUMN.search(text):
         return RowType.PERCENTAGE
@@ -1475,6 +1476,35 @@ class FinancialTable:
             return self.row_types.get(label, RowType.AMOUNT)
         return RowType.AMOUNT
 
+    def _column_unit_types(self) -> Dict[int, RowType]:
+        """Explicit unit-based RowType by column position for non-change columns (GH #2178)."""
+        return {
+            col_pos: unit_type
+            for col_pos, col in enumerate(self.dataframe.columns)
+            if (unit_type := _column_unit_type(str(col))) is not None
+        }
+
+    def _cell_row_type(
+        self,
+        label: str,
+        pos: int,
+        col_pos: int,
+        column_unit_types: Optional[Dict[int, RowType]] = None,
+        row_marks: Optional[List[Optional[str]]] = None,
+    ) -> RowType:
+        """Resolve the RowType for cell (pos, col_pos).
+
+        When a table has columns whose headers name a unit ("Effective Tax Rate",
+        "Operating Profit Margin", "Earnings per share - diluted", "Diluted Shares"),
+        column headers decide the cell type and rows whose numeric cells all carry '%'
+        stay PERCENTAGE (GH #2178). Tables with no unit-naming column keep row typing.
+        """
+        if column_unit_types:
+            if row_marks and pos < len(row_marks) and row_marks[pos] == 'percent':
+                return RowType.PERCENTAGE
+            return column_unit_types.get(col_pos, RowType.AMOUNT)
+        return self.get_row_type(label, pos)
+
     @property
     def per_share_rows(self) -> pd.DataFrame:
         """Return only per-share rows (EPS, dividends per share, etc.)."""
@@ -1486,7 +1516,7 @@ class FinancialTable:
     def scaled_dataframe(self) -> pd.DataFrame:
         """Return DataFrame with numeric values scaled by the detected scale factor.
 
-        Only AMOUNT rows are scaled. PER_SHARE, SHARES, and PERCENTAGE rows
+        Only AMOUNT cells are scaled. PER_SHARE, SHARES, and PERCENTAGE cells
         are left unchanged since they should not be multiplied by the table's
         scale factor. Columns whose header contains '%' and names no scale
         (YoY/QoQ change columns) are left unchanged too.
@@ -1495,10 +1525,10 @@ class FinancialTable:
             return self.dataframe.copy()
 
         df = self.dataframe.copy()
-        # Only scale AMOUNT rows — skip PER_SHARE, SHARES, PERCENTAGE
-        skip_positions = {pos for pos, idx in enumerate(df.index)
-                          if self.get_row_type(str(idx), pos) != RowType.AMOUNT}
-        skip_labels = {str(df.index[pos]) for pos in skip_positions}
+        column_unit_types = self._column_unit_types()
+        row_marks = df.attrs.get('_row_marks') or []
+        if len(row_marks) != len(df):
+            row_marks = [None] * len(df)
 
         for col_idx in range(len(df.columns)):
             header = str(df.columns[col_idx])
@@ -1509,10 +1539,10 @@ class FinancialTable:
             col_series = df.iloc[:, col_idx]
             numeric = pd.to_numeric(col_series, errors='coerce')
             mask = numeric.notna()
-            # Zero out mask for non-amount rows
-            for label in skip_labels:
-                if label in df.index:
-                    mask[label] = False
+            # Zero out mask for non-amount cells
+            for pos, idx in enumerate(df.index):
+                if self._cell_row_type(str(idx), pos, col_idx, column_unit_types, row_marks) != RowType.AMOUNT:
+                    mask.iloc[pos] = False
             df.iloc[mask.values, col_idx] = numeric[mask] * self.scale.value
         return df
 
@@ -1769,12 +1799,7 @@ class FinancialTable:
         # "Operating Profit Margin", "Earnings per share - diluted"), the column headers
         # decide the type for that table and other columns scale as amounts regardless of
         # the row label (GH #2178). Tables with no such column keep row-based typing.
-        column_unit_types = {
-            col_pos: unit_type
-            for col_pos, col in enumerate(df.columns)
-            if (unit_type := _column_unit_type(str(col))) is not None
-        }
-        has_unit_columns = bool(column_unit_types)
+        column_unit_types = self._column_unit_types()
         row_marks = df.attrs.get('_row_marks') or []
         if len(row_marks) != len(df):
             row_marks = [None] * len(df)
@@ -1793,12 +1818,7 @@ class FinancialTable:
             for pos, idx_label in enumerate(df.index):
                 period_info = by_block.get(block_periods[pos], column_period)
                 label = str(idx_label)
-                row_type = self.get_row_type(label, pos)
-                if has_unit_columns:
-                    if row_marks[pos] == 'percent':
-                        row_type = RowType.PERCENTAGE
-                    else:
-                        row_type = column_unit_types.get(col_pos, RowType.AMOUNT)
+                row_type = self._cell_row_type(label, pos, col_pos, column_unit_types, row_marks)
 
                 raw_val = df.iloc[pos, col_pos]
                 # Skip non-numeric cells (headers, subtitles, NaN)

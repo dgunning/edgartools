@@ -26,7 +26,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from edgar.earnings import EarningsRelease, RowType, Scale
+from edgar.earnings import EarningsRelease, Scale
 
 pytestmark = pytest.mark.fast
 
@@ -140,4 +140,50 @@ def test_table_without_unit_columns_keeps_row_typing():
         (6.18, "USD/shares"),
         (22.2, "pure"),
     ]
-    assert RowType.AMOUNT.value == "amount"
+
+
+def test_caterpillar_scaled_dataframe_uses_column_units(cat_release):
+    """Caterpillar scaled_dataframe scales $3,089M/$685M and leaves 22.2% and 14.3% unscaled."""
+    tax_table = cat_release.tables[10]
+    scaled = tax_table.scaled_dataframe
+
+    discrete = scaled.loc["Annual effective tax rate, excluding discrete items"]
+    assert list(discrete.values) == [3_089_000_000.0, 685_000_000.0, 22.2]
+
+    # GAAP Effective Tax Rate 14.3% stays 14.3 (not 14,300,000)
+    gaap_row = scaled.loc["Three Months Ended December 31, 2024 - U.S. GAAP"]
+    assert gaap_row["Effective Tax Rate"] == 14.3
+
+    # Table 9: GAAP Operating Profit Margin 18.0% stays 18.0 (not 18,000,000)
+    margin_table = cat_release.tables[9]
+    margin_scaled = margin_table.scaled_dataframe
+    assert margin_scaled.loc["Three Months Ended December 31, 2024 - U.S. GAAP", "Operating Profit Margin"] == 18.0
+
+
+def test_shares_column_with_amount_or_currency_header_is_amount():
+    """A header like 'Common Shares - Amount' or 'Common Shares (USD)' holds dollars, not share counts."""
+    html = """<html><body><p>CONSOLIDATED STATEMENTS OF INCOME</p><p>(Dollars in millions, except per share data)</p><table>
+<tr><td></td><td>Common Shares - Amount</td><td>Common Shares (USD)</td><td>Diluted Shares</td><td>Effective Tax Rate</td></tr>
+<tr><td>Annual effective tax rate, excluding discrete items</td><td>3,089</td><td>685</td><td>500</td><td>22.2</td></tr>
+<tr><td>Prior-year effective tax rate item</td><td>2,900</td><td>620</td><td>495</td><td>21.0</td></tr>
+<tr><td>Three-year effective tax rate item</td><td>2,750</td><td>580</td><td>490</td><td>20.5</td></tr>
+</table></body></html>"""
+    release = EarningsRelease(SimpleNamespace(content=html, document="ex99.htm"), "1231")
+    table = release.tables[0]
+    assert table.scale == Scale.MILLIONS
+
+    facts = table.to_facts_dataframe()
+    first = facts[facts["label"] == "Annual effective tax rate, excluding discrete items"]
+    assert list(zip(first["numeric_value"], first["unit"], strict=True)) == [
+        (3_089_000_000.0, "USD"),
+        (685_000_000.0, "USD"),
+        (500.0, "shares"),
+        (22.2, "pure"),
+    ]
+
+    scaled = table.scaled_dataframe
+    row = scaled.loc["Annual effective tax rate, excluding discrete items"]
+    assert row["Common Shares - Amount"] == 3_089_000_000.0
+    assert row["Common Shares (USD)"] == 685_000_000.0
+    assert row["Diluted Shares"] == 500.0
+    assert row["Effective Tax Rate"] == 22.2
