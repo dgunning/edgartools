@@ -141,8 +141,8 @@ def merge_predecessor_facts(successor_json: Dict[str, Any], predecessor_json: Di
     return merged
 
 
-# Revenue variants for get_revenue() and get_revenue_detailed(), in priority
-# order. The filed total, Revenues, comes first, as in the statement builder's
+# Revenue variants for get_revenue(), get_revenue_detailed() and get_ttm_revenue(),
+# in priority order. The filed total, Revenues, comes first, as in the statement builder's
 # _REVENUE_CONCEPTS and Financials.get_revenue() (edgartools-jrqvs).
 _REVENUE_VARIANTS = [
     'Revenues',
@@ -2042,15 +2042,9 @@ class EntityFacts:
 
     def get_ttm_revenue(self, as_of: Optional[Union[date, str]] = None, *,
                         filed_by: Optional[Union[date, str]] = None) -> 'TTMMetric':
-        """Get Trailing Twelve Months revenue using common revenue concepts."""
-        revenue_concepts = [
-            'Revenues',
-            'RevenueFromContractWithCustomerExcludingAssessedTax',
-            'SalesRevenueNet',
-            'Revenue',
-        ]
+        """Get Trailing Twelve Months revenue, from the same concepts as get_revenue()."""
         return self._best_ttm_across_concepts(
-            revenue_concepts, as_of, "Could not find revenue concept in company facts", filed_by=filed_by
+            _REVENUE_VARIANTS, as_of, "Could not find revenue concept in company facts", filed_by=filed_by
         )
 
     def get_ttm_net_income(self, as_of: Optional[Union[date, str]] = None, *,
