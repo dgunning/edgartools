@@ -16,7 +16,7 @@ import lxml.html
 import pytest
 
 import edgar.ownership.owners as owners_module
-from edgar.ownership.forms import Form3
+from edgar.ownership.forms import Form3, Form4
 from edgar.sgml.text_extraction import ownership_xml_to_html
 
 # NVIDIA Corp, Form 4/A of Nicholas P. Parker, accession 0002152188-26-000007: an award of
@@ -27,6 +27,8 @@ NVIDIA = Path('tests/fixtures/ownership/nvidia_form4a_0002152188-26-000007.xml')
 SNOWFLAKE = Path('data/form3.snow.nonderiv.xml')
 # Snowflake Inc., Form 3 of Mark Garrett: 134,018 preferred shares and five stock options, no common stock
 SNOWFLAKE_DERIVATIVES = Path('data/ownership/form3.snow.xml')
+# Vertex, Form 4 with derivatives only. Like the 4/A 0001193125-26-487139, it has no <nonDerivativeTable>
+VERTEX_DERIVATIVES = Path('data/ownership/VertexForm4.derivative-only.xml')
 
 
 @pytest.fixture(autouse=True)
@@ -104,3 +106,11 @@ def test_form3_with_only_derivatives_prints_an_empty_common_stock_table(document
     xml = SNOWFLAKE_DERIVATIVES.read_text().replace('<documentType>3</documentType>', f'<documentType>{document_type}</documentType>')
 
     assert 'Holdings' not in repr(Form3.parse_xml(xml).non_derivative_table)
+
+
+def test_form4_with_only_derivatives_prints_an_empty_common_stock_table():
+    # This used to raise AttributeError
+    form4 = Form4.parse_xml(VERTEX_DERIVATIVES.read_text())
+
+    assert not form4.non_derivative_table.has_transactions
+    assert 'Common stock' in repr(form4.non_derivative_table)

@@ -42,7 +42,7 @@ Access via `prospectus.deal`. Always returns a `Deal` object (never `None`). Ind
 | `price` | `float \| None` | Per-unit offering price |
 | `shares` | `int \| None` | Number of shares offered |
 | `gross_proceeds` | `float \| None` | Total offering amount (before fees) |
-| `net_proceeds` | `float \| None` | Proceeds after underwriting fees |
+| `net_proceeds` | `float \| None` | Proceeds to the company after underwriting fees, excluding selling holders (when only holders are selling, `net_proceeds` is still their amount) |
 | `security_type` | `str \| None` | Security description ("Common Stock", "Senior Notes") |
 | `offering_type` | `OfferingType` | Enum: `FIRM_COMMITMENT`, `ATM`, `BEST_EFFORTS`, etc. |
 | `is_atm` | `bool` | Whether this is an at-the-market offering |
