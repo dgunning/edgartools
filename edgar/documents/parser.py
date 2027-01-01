@@ -24,6 +24,7 @@ from edgar.documents.utils import get_cache_manager
 from edgar.documents.utils.html_utils import (
     create_lxml_parser,
     remove_xml_declaration,
+    repair_html,
     terminate_unclosed_comments,
 )
 
@@ -55,7 +56,7 @@ def parse_xbrl_tree(html: str) -> HtmlElement:
     )
     html = remove_xml_declaration(html)
     html = terminate_unclosed_comments(html)
-    return lxml.html.fromstring(html, parser=parser)
+    return lxml.html.fromstring(repair_html(html), parser=parser)
 
 
 class HTMLParser:
@@ -247,7 +248,7 @@ class HTMLParser:
             )
 
             # Parse HTML
-            tree = lxml.html.fromstring(html, parser=parser)
+            tree = lxml.html.fromstring(repair_html(html), parser=parser)
 
             # Ensure we have a proper document structure
             if tree.tag != 'html':
