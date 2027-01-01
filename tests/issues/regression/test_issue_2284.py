@@ -23,10 +23,18 @@ extract_voting_proposals():
    AGAINST this proposal" (Exxon Mobil 0001193125-18-115091 and Walmart
    0000104169-24-000078) must continue to return 'AGAINST'.
 
-The two module-level VCR tests replay cassettes recorded against main (5f58b38c)
+Two module-level VCR tests replay cassettes recorded against main (5f58b38c)
 on 2026-12-28 (one request each, primary DEF 14A HTML):
 - UnitedHealth Group 2025 DEF 14A (0001104659-25-036829)
 - Exxon Mobil 2018 DEF 14A (0001193125-18-115091)
+Three more, recorded against main (c3850956) on 2027-01-01, cover answers that were
+still blank after the first fix because the board's words sat outside the search:
+- Walt Disney 2022 DEF 14A (0001193125-22-012592): "FOR the following proposals:"
+  heads the ballot lines numbered 2 and 3 on the proxy card
+- Cavium 2012 DEF 14A (0001193125-12-178826): "FOR the following:" heads ballot line 1
+- Marygold 2026 DEF 14A (0001493152-26-043868): "FOR THE ELECTION OF EACH DIRECTOR
+  NOMINEE" follows 27,000 characters of biographies, past the 12,000 searched
+  (NextEra 2026, 0001104659-26-038551, has the same cause at 42,000 characters)
 TestRecommendationCommittedFixtures uses committed 2026 DEF 14A fixtures under
 tests/fixtures/html/proxy_7bl1/. TestRecommendationWordingSynthetic uses
 synthetic excerpts quoting the wording from the issue and sampled filings.
@@ -45,6 +53,9 @@ pytestmark = pytest.mark.fast
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "html" / "proxy_7bl1"
 UNH_2025_URL = "https://www.sec.gov/Archives/edgar/data/731766/000110465925036829/tm252303-2_def14a.htm"
 XOM_2018_URL = "https://www.sec.gov/Archives/edgar/data/34088/000119312518115091/d527562ddef14a.htm"
+DIS_2022_URL = "https://www.sec.gov/Archives/edgar/data/1744489/000119312522012592/d249883ddef14a.htm"
+CAVM_2012_URL = "https://www.sec.gov/Archives/edgar/data/1175609/000119312512178826/d336195ddef14a.htm"
+MGLD_2026_URL = "https://www.sec.gov/Archives/edgar/data/1005101/000149315226043868/formdef14a.htm"
 
 
 def _load_text(filename: str) -> str:
@@ -345,6 +356,91 @@ class TestNeighbouringAndAlternativeWordings:
         assert recs[1] is None
 
 
+class TestRecommendationOutsideTheSearchedSection:
+    """Explicit recommendations that came back None because of where they are printed."""
+
+    CARD = (
+        "The Board of Directors recommends you vote FOR each of the following Directors:\n"
+        "1. Election of Directors For Against Abstain\n"
+        "1a. Susan E. Arnold\n1b. Mary T. Barra\n"
+        "The Board of Directors recommends you vote FOR the following proposals: For Against Abstain\n"
+        "2. Ratification of the appointment of PricewaterhouseCoopers LLP as the Company\u2019s accountants\n"
+        "fiscal 2022.\n"
+        "3. Consideration of an advisory vote to approve executive compensation.\n"
+        "The Board of Directors recommends you vote AGAINST the following proposals: For Against Abstain\n"
+        "4. Shareholder proposal requesting an annual report disclosing information regarding lobbying\n"
+        "5. Shareholder proposal requesting amendment of the special meeting right\n"
+    )
+
+    @pytest.mark.parametrize("num, expected", [
+        (1, None), (2, "FOR"), (3, "FOR"), (4, "AGAINST"), (5, "AGAINST"), (6, None),
+    ])
+    def test_list_header_describes_the_ballot_lines_under_it(self, num, expected):
+        """Walt Disney 2022 (0001193125-22-012592) proxy card."""
+        assert _extract_recommendation(self.CARD, proposal_num=num, explicit_only=True) == expected
+
+    def test_numbered_nominees_are_not_read_as_proposals(self):
+        """Cavium 2012 (0001193125-12-178826) card header, with nominees numbered like ballot lines."""
+        card = (
+            "The Board of Directors recommends you vote FOR the following:\n"
+            "1. Election of Directors\nNominees\n{}"
+            "The Board of Directors recommends you vote FOR proposals 3 and 4.\n"
+        )
+        for nominees in ("01 Sanjay Mehrotra\n02 Anthony Pantuso\n", "1. Sanjay Mehrotra\n2. Anthony Pantuso\n",
+                         "2. Anthony Pantuso\n"):
+            text = card.format(nominees)
+            assert _extract_recommendation(text, proposal_num=1, explicit_only=True) == "FOR"
+            assert _extract_recommendation(text, proposal_num=2, explicit_only=True) is None
+
+    def test_numbered_lines_after_the_list_are_not_part_of_it(self):
+        text = (
+            "The Board recommends you vote FOR the following proposals:\n"
+            "2. Ratification of the appointment of the auditor\n"
+            "4. Shareholder proposal requesting a lobbying report\n"
+        )
+        assert _extract_recommendation(text, proposal_num=2, explicit_only=True) == "FOR"
+        assert _extract_recommendation(text, proposal_num=4, explicit_only=True) is None
+
+    @pytest.mark.parametrize("below", [
+        "The Board makes no recommendation on the following proposal:\n3. Approve the lobbying report\n",
+        "The Board takes no position on the following proposal:\n3. Approve the lobbying report\n",
+        "Shareholder Proposals\n3. Shareholder proposal requesting a lobbying report\n",
+        "3. Advisory vote on the frequency of say on pay votes. 1 Year 2 Years 3 Years\n",
+    ])
+    def test_for_list_does_not_run_into_items_the_board_did_not_back(self, below):
+        text = (
+            "The Board recommends you vote FOR the following proposals:\n"
+            "2. Ratification of the appointment of the auditor\n" + below
+        )
+        assert _extract_recommendation(text, proposal_num=2, explicit_only=True) == "FOR"
+        assert _extract_recommendation(text, proposal_num=3, explicit_only=True) is None
+
+    @staticmethod
+    def _long_election(sentence):
+        biographies = "Nominee biography and qualifications. " * 1200  # 45,600 characters
+        return (
+            "PROPOSAL 1: ELECTION AS DIRECTORS OF THE NOMINEES SPECIFIED IN THIS PROXY STATEMENT\n"
+            f"{biographies}\n{sentence}\n"
+            "PROPOSAL 2: RATIFICATION OF APPOINTMENT OF DELOITTE & TOUCHE LLP\n"
+        )
+
+    def test_nominee_recommendation_after_long_biographies(self):
+        """NextEra 2026 (0001104659-26-038551) wording, 42,000 characters below its heading."""
+        text = self._long_election("The Board unanimously recommends a vote FOR the election of all nominees.")
+        props = {p.number: p.board_recommendation for p in extract_voting_proposals(text)}
+        assert props == {1: "FOR", 2: None}
+
+    @pytest.mark.parametrize("sentence", [
+        "The Board recommends a vote AGAINST each nominee of the dissident group.",
+        "The Board does not recommend a vote FOR the nominees of the dissident group.",
+        "The Board recommends a vote FOR this proposal.",
+        "Each nominee was recommended by the Governance Committee.",
+    ])
+    def test_distant_text_that_does_not_back_the_nominees_stays_none(self, sentence):
+        props = {p.number: p.board_recommendation for p in extract_voting_proposals(self._long_election(sentence))}
+        assert props[1] is None
+
+
 class TestRecommendationCommittedFixtures:
     def test_amzn_and_ko_2026_def14a_recommendations_preserved(self):
         amzn = {p.number: p for p in extract_voting_proposals(_load_text("amzn_tm261382-1_def14a.htm"))}
@@ -380,3 +476,32 @@ def test_exxon_mobil_2018_def14a_control_recommendations():
     assert props[1].board_recommendation == "FOR"
     assert props[2].board_recommendation == "FOR"
     assert props[3].board_recommendation == "FOR"
+
+
+@pytest.mark.vcr
+def test_disney_2022_def14a_recommendations():
+    """Walt Disney 2022 DEF 14A (0001193125-22-012592), cassette recorded on main."""
+    props = {p.number: p for p in extract_voting_proposals(_load_url_text(DIS_2022_URL))}
+    # Proxy card: "recommends you vote FOR the following proposals:" heads items 2 and 3.
+    assert props[2].board_recommendation == "FOR"
+    assert props[3].board_recommendation == "FOR"
+    # "recommends you vote AGAINST the following proposals:" heads the shareholder items.
+    assert props[4].board_recommendation == "AGAINST"
+    assert props[5].board_recommendation == "AGAINST"
+
+
+@pytest.mark.vcr
+def test_cavium_2012_def14a_recommends_its_nominee():
+    """Cavium 2012 DEF 14A (0001193125-12-178826), cassette recorded on main."""
+    props = {p.number: p for p in extract_voting_proposals(_load_url_text(CAVM_2012_URL))}
+    assert props[1].proposal_type == "director_election"
+    assert props[1].board_recommendation == "FOR"
+
+
+@pytest.mark.vcr
+def test_marygold_2026_def14a_recommends_its_nominees():
+    """Marygold 2026 DEF 14A (0001493152-26-043868), cassette recorded on main."""
+    props = {p.number: p for p in extract_voting_proposals(_load_url_text(MGLD_2026_URL))}
+    assert props[1].proposal_type == "director_election"
+    assert props[1].board_recommendation == "FOR"
+    assert props[2].board_recommendation == "FOR"

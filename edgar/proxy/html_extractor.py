@@ -131,6 +131,14 @@ _OTHER_SUBJECT_RE = re.compile(
 )
 # "AGAINST the following proposals:" heads a list, so it never describes the item printed above it.
 _LIST_HEADER_RE = re.compile(r'^["\u201d]?\s*(?:each\s+of\s+)?the\s+following\s+(?:(?:share|stock|shareowner|management)\w*\s+)?(?:proposals?|items?|matters?)\b(?!\s+(?:no\.?\s*)?\d)', re.I)
+# The same header above numbered ballot lines does describe those: "FOR the following:\n1. Election of Directors"
+_BALLOT_LIST_RE = re.compile(rf'{_LIST_HEADER_RE.pattern}|^["\u201d]?\s*the\s+following\s*:', re.I)
+_BALLOT_LINE_RE = re.compile(r'^[ \t]*([1-9]\d?)[.)]?[ \t]+(?=[A-Z])([^\n]*)', re.M)
+# Words a ballot line uses and a numbered nominee name does not
+_BALLOT_SUBJECT_RE = re.compile(r'\b(?:elect|ratif|approv|amend|adopt|advis|compensat|(?:share|stock)(?:holder|owner)s?\s+proposal)', re.I)
+# A FOR list that runs into one of these without a new header does not say the board backs it
+_NOT_BACKED_BY_LIST_RE = re.compile(r'\b(?:(?:share|stock)(?:holder|owner)s?\s+proposal|frequency)\b', re.I)
+_BALLOT_LIST_END_RE = re.compile(r'\b(?:recommend|oppos|no\s+position)', re.I)
 # A line break inside a clause: "vote FOR\n\n\neach of\nthe following Directors"
 _WRAPPED_CLAUSE_RE = re.compile(r'^(["\u201d]?)\s*\n\s*(?=[a-z])')
 _ELECTION_WORD_RE = re.compile(r'\b(?:elect(?:ion)?|directors?|nominees?|trustees?)\b', re.I)
@@ -147,6 +155,41 @@ _MANAGEMENT_TYPES = frozenset({'director_election', 'auditor_ratification', 'say
 def _is_director_only_target(clause: str) -> bool:
     cleaned = clause.replace('"', '').replace('\u201c', '').replace('\u201d', '')
     return bool(_DIRECTOR_ONLY_RE.search(cleaned)) and not bool(_OTHER_SUBJECT_RE.search(cleaned))
+
+
+def _ballot_list_covers(text: str, start: int, proposal_num: int, rec: str) -> bool:
+    """True when a list header ending at ``start`` has ``proposal_num`` among the ballot lines under it.
+
+    The list ends at the next mention of a recommendation, at a gap in the
+    numbering, or at a numbered line that is not a ballot item (a nominee). A
+    FOR list also ends at a shareholder proposal or a frequency vote.
+    """
+    if not _BALLOT_LIST_RE.match(text[start:start + 300]):
+        return False
+    end = _BALLOT_LIST_END_RE.search(text, start)
+    previous = None
+    for m in _BALLOT_LINE_RE.finditer(text, start, end.start() if end else len(text)):
+        num = int(m.group(1))
+        if (previous is not None and num != previous + 1) or not _BALLOT_SUBJECT_RE.search(m.group(2)):
+            return False
+        if rec == 'FOR' and _NOT_BACKED_BY_LIST_RE.search(m.group(2)):
+            return False
+        if num == proposal_num:
+            return True
+        previous = num
+    return False
+
+
+def _recommends_nominees(text: str) -> bool:
+    """True when the board recommends a vote FOR its nominees in so many words, anywhere in ``text``."""
+    for pattern in _RECOMMENDATION_PATTERNS[:2]:
+        for m in pattern.finditer(text):
+            if m.group(1).upper() != 'FOR' or re.search(r'\bnot\b', m.group(0), re.I):
+                continue
+            clause = _SENTENCE_SPLIT_RE.split(_WRAPPED_CLAUSE_RE.sub(r'\1 ', text[m.end():m.end() + 300]), maxsplit=1)[0]
+            if _is_director_only_target(clause):
+                return True
+    return False
 
 
 def _section_end_before_next_proposal(text: str, start: int, proposal_num: int, max_end: int) -> int:
@@ -206,6 +249,8 @@ def _extract_recommendation(
             if is_column_header:
                 return rec
 
+            if _ballot_list_covers(normalized, m.end(), proposal_num, rec):
+                return rec
             tail = _WRAPPED_CLAUSE_RE.sub(r'\1 ', normalized[m.end():m.end() + 300])
             if _LIST_HEADER_RE.match(tail):
                 saw_other_target = True
@@ -432,6 +477,10 @@ def extract_voting_proposals(text: str) -> List[VotingProposal]:
 
         if recommendation is None:
             recommendation = fallback_rec
+        # The board's words on its nominees can follow many pages of biographies, past the
+        # section searched above. They name their subject, so they hold wherever they appear.
+        if recommendation is None and num == 1 and is_director_election and _recommends_nominees(text_normalized):
+            recommendation = 'FOR'
 
         seen_numbers.add(num)
         seen_descriptions.add(desc_key)
