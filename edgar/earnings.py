@@ -362,6 +362,51 @@ def _row_type_from_cells(row_type: RowType, marks: Optional[str]) -> RowType:
     return row_type
 
 
+_PERCENTAGE_COLUMN = re.compile(
+    r'\bas\s+a\s+%\s+of\b'
+    r'|\bas\s+a\s+percentage\b'
+    r'|\b%\s+of\b'
+    r'|\(\s*%\s*\)'
+    r'|\b(?:effective\s+)?tax\s+rate\b'
+    r'|\b(?:gross|operating|profit|net|ebitda|pretax|pre-tax|contribution)\s+(?:profit\s+|income\s+)?margin\b'
+    r'|\bpercent(?:age)?\b',
+    re.IGNORECASE,
+)
+_CURRENCY_OR_SCALE_COLUMN = re.compile(
+    r'\$|€|£|¥|\busd\b|\beur\b|\bgbp\b|\bjpy\b|\bdollars?\b|\byen\b|\beuros?\b'
+    r'|\bin\s+(?:millions|billions|thousands)\b',
+    re.IGNORECASE,
+)
+_SHARES_COLUMN = re.compile(
+    r'\b(?:weighted[\s-]average\s+(?:diluted\s+|basic\s+)?shares'
+    r'|(?:basic|diluted|common|diluted\s+common)\s+shares'
+    r'|share\s+count)\b',
+    re.IGNORECASE,
+)
+
+
+def _column_unit_type(header: str) -> Optional[RowType]:
+    """Explicit unit-based RowType when a column header names a unit, else None (GH #2178).
+
+    Columns such as "Effective Tax Rate", "Operating Profit Margin", "Profit per Share",
+    "Earnings per share - diluted", or "Diluted Shares" declare the unit of their values.
+    Change columns ("% Change", "Inc/(Dec)") return None because they are already excluded.
+    """
+    if _is_change_column(header):
+        return None
+    text = ' '.join(str(header).split())
+    per_share_input = _per_share_input(text, '')
+    if per_share_input is not None:
+        return per_share_input
+    if _classify_row_type(text) == RowType.PER_SHARE:
+        return RowType.PER_SHARE
+    if _SHARES_COLUMN.search(text):
+        return RowType.SHARES
+    if _PERCENTAGE_COLUMN.search(text) and not _CURRENCY_OR_SCALE_COLUMN.search(text):
+        return RowType.PERCENTAGE
+    return None
+
+
 # ── Period header parsing ──────────────────────────────────────────────────
 
 # A month written out or cut short, the full names first so "June" is not read as "Jun"
@@ -1720,6 +1765,20 @@ class FinancialTable:
         if len(block_periods) != len(df):
             block_periods = [None] * len(df)
 
+        # When a table has columns whose headers name a unit ("Effective Tax Rate",
+        # "Operating Profit Margin", "Earnings per share - diluted"), the column headers
+        # decide the type for that table and other columns scale as amounts regardless of
+        # the row label (GH #2178). Tables with no such column keep row-based typing.
+        column_unit_types = {
+            col_pos: unit_type
+            for col_pos, col in enumerate(df.columns)
+            if (unit_type := _column_unit_type(str(col))) is not None
+        }
+        has_unit_columns = bool(column_unit_types)
+        row_marks = df.attrs.get('_row_marks') or []
+        if len(row_marks) != len(df):
+            row_marks = [None] * len(df)
+
         # Columns are read by position: two periods may share a label ("September 30,")
         for col_pos, col in enumerate(df.columns):
             # A "% Change" column holds percentages, not amounts for a period (GH #1780)
@@ -1735,6 +1794,11 @@ class FinancialTable:
                 period_info = by_block.get(block_periods[pos], column_period)
                 label = str(idx_label)
                 row_type = self.get_row_type(label, pos)
+                if has_unit_columns:
+                    if row_marks[pos] == 'percent':
+                        row_type = RowType.PERCENTAGE
+                    else:
+                        row_type = column_unit_types.get(col_pos, RowType.AMOUNT)
 
                 raw_val = df.iloc[pos, col_pos]
                 # Skip non-numeric cells (headers, subtitles, NaN)
