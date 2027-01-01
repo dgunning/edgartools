@@ -3206,6 +3206,27 @@ def _exclude_restated_rows(
         if parts and abs(sum(map(fv, parts)) - fv(inv)) <= tolerance(len(parts)):
             drop(inv, f"company total of {len(parts)} holding(s)")
 
+    # Run-together member identifiers (Remora) all end in the same taxonomy
+    # ending, so a parent has no separator after its name. Compare the stems
+    # with the shared ending removed. Only a domain suffix longer than the
+    # generic "Member" ending qualifies; ordinary FooMember/FooBarMember
+    # identifiers share nothing but "Member" and must not enable this branch.
+    member_identifiers = [
+        _strip_footnote_marks(o.identifier) for o in kept
+        if _strip_footnote_marks(o.identifier).endswith('Member')
+    ]
+    shared_member_ending = ''
+    if len(member_identifiers) > 1:
+        shortest_member = min(member_identifiers, key=len)
+        for length in range(1, len(shortest_member) + 1):
+            suffix = shortest_member[-length:]
+            if all(identifier.endswith(suffix) for identifier in member_identifiers):
+                shared_member_ending = suffix
+            else:
+                break
+    if len(shared_member_ending) <= len('Member'):
+        shared_member_ending = ''
+
     # Parents of their own tranches or instruments, deepest first
     for inv in sorted(kept, key=lambda i: -len(i.identifier)):
         if not inv.fair_value:
@@ -3213,6 +3234,26 @@ def _exclude_restated_rows(
         ident = _strip_footnote_marks(inv.identifier)
         parts = [o for o in kept if o is not inv and o.identifier.startswith(ident)
                  and len(o.identifier) > len(ident) and not o.identifier[len(ident)].isalnum()]
+        if (not parts and shared_member_ending and ident.endswith(shared_member_ending)
+                and inv.principal_amount is None and inv.shares is None
+                and inv.interest_rate is None and inv.pik_rate is None and inv.spread is None
+                and inv.percent_of_net_assets is None):
+            parent_stem = ident[:-len(shared_member_ending)]
+            if parent_stem and inv.cost is not None:
+                run_together_parts = []
+                for o in kept:
+                    if o is inv:
+                        continue
+                    other = _strip_footnote_marks(o.identifier)
+                    if not other.endswith(shared_member_ending):
+                        continue
+                    stem = other[:-len(shared_member_ending)]
+                    if len(stem) > len(parent_stem) and stem.startswith(parent_stem):
+                        run_together_parts.append(o)
+                if (run_together_parts and all(o.cost is not None for o in run_together_parts)
+                        and abs(sum(o.cost for o in run_together_parts) - inv.cost)
+                        <= tolerance(len(run_together_parts))):
+                    parts = run_together_parts
         if parts and abs(sum(map(fv, parts)) - fv(inv)) <= tolerance(len(parts)):
             # A row with its own cost over one row is a holding unless the row
             # repeats that cost under a longer label. ARCC's "Proofpoint, Inc. |
@@ -3227,6 +3268,104 @@ def _exclude_restated_rows(
                 if not restated:
                     continue
             drop(inv, f"total of {len(parts)} row(s) that extend it")
+
+    if shared_member_ending:
+        def run_together_stem(inv) -> Optional[str]:
+            identifier = _strip_footnote_marks(inv.identifier)
+            if not identifier.endswith(shared_member_ending):
+                return None
+            return identifier[:-len(shared_member_ending)]
+
+        def has_no_investment_balance(inv) -> bool:
+            return (inv.principal_amount is None and inv.shares is None
+                    and inv.interest_rate is None and inv.pik_rate is None
+                    and inv.spread is None)
+
+        namespace_rows = [o for o in kept if run_together_stem(o) is not None]
+        percent_led = (len(namespace_rows) > 1
+                       and 4 * sum(o.percent_of_net_assets is not None for o in namespace_rows)
+                       >= 3 * len(namespace_rows))
+
+        # Run-together parents that carry a percentage of net assets are still
+        # totals: their children's percentages (or amounts, when available) sum
+        # to the parent's. Remora's Healthcare Providers & Services total only
+        # reconciles by percentage because two child rows are mis-scaled.
+        for inv in sorted(kept, key=lambda i: -len(i.identifier)):
+            stem = run_together_stem(inv)
+            if (stem is None or not has_no_investment_balance(inv)
+                    or inv.percent_of_net_assets is None or not percent_led):
+                continue
+            descendants = [
+                o for o in kept if o is not inv
+                and (other_stem := run_together_stem(o)) is not None
+                and len(other_stem) > len(stem) and other_stem.startswith(stem)
+            ]
+            if not descendants:
+                continue
+            child_percents = [o.percent_of_net_assets for o in descendants
+                              if o.percent_of_net_assets is not None]
+            percent_matches = (
+                bool(child_percents)
+                and abs(sum(child_percents) - inv.percent_of_net_assets)
+                <= 0.0001 * (len(descendants) + 1)
+            )
+            cost_matches = (
+                inv.cost is not None and all(o.cost is not None for o in descendants)
+                and abs(sum(o.cost for o in descendants) - inv.cost)
+                <= tolerance(len(descendants))
+            )
+            value_matches = abs(sum(map(fv, descendants)) - fv(inv)) <= tolerance(len(descendants))
+            zero_values = not fv(inv) and not inv.cost and all(
+                not fv(o) and not o.cost for o in descendants)
+            if percent_matches or zero_values or (cost_matches and value_matches and child_percents):
+                drop(inv, f"total of {len(descendants)} row(s) that extend it")
+
+        # Rows with no balance or rate fields in the run-together namespace are
+        # schedule totals, not positions. Drop the ones carrying no value, the
+        # duplicate total copies, the reported-total rows, and the grand total
+        # that combines those copies.
+        for inv in list(kept):
+            if (run_together_stem(inv) is not None
+                    and has_no_investment_balance(inv)
+                    and not inv.fair_value and not inv.cost):
+                drop(inv, 'run-together total with no invested balance')
+
+        duplicate_groups: dict = {}
+        for inv in list(kept):
+            if (run_together_stem(inv) is None or not has_no_investment_balance(inv)
+                    or not inv.fair_value or inv.cost is None):
+                continue
+            key = (inv.fair_value, inv.cost, inv.percent_of_net_assets)
+            duplicate_groups.setdefault(key, []).append(inv)
+        total_components = []
+        for group in duplicate_groups.values():
+            if len(group) > 1:
+                total_components.append(group[0])
+                for inv in group:
+                    drop(inv, 'run-together schedule total')
+
+        if reported_total:
+            for inv in list(kept):
+                if (run_together_stem(inv) is not None and has_no_investment_balance(inv)
+                        and inv.fair_value == reported_total
+                        and any(o is not inv and not has_no_investment_balance(o) for o in kept)):
+                    drop(inv, 'run-together schedule total')
+
+        for inv in list(kept):
+            if (run_together_stem(inv) is None or not has_no_investment_balance(inv)
+                    or not inv.fair_value):
+                continue
+            composite_total = (
+                reported_total is not None and inv.fair_value > reported_total
+                and any(o is not inv and o.fair_value == inv.fair_value - reported_total for o in rows)
+            ) or (
+                bool(total_components)
+                and inv.cost is not None
+                and sum(c.fair_value for c in total_components) == inv.fair_value
+                and sum(c.cost for c in total_components if c.cost is not None) == inv.cost
+            )
+            if composite_total:
+                drop(inv, 'run-together schedule grand total')
 
     # One identifier spelled two ways
     seen: dict = {}

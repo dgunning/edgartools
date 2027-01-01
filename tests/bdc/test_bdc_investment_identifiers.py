@@ -716,3 +716,17 @@ def test_company_total_with_security_matches_the_real_issuer():
     assert portfolio[0].company_name == 'Acme Holdings, LLC'
     assert portfolio.total_fair_value == Decimal('1000000')
     assert [row.investment.identifier for row in portfolio.excluded] == [subtotal]
+
+
+def test_run_together_suffix_requires_more_than_member():
+    """Ordinary FooMember / FooBarMember identifiers must not enable the branch."""
+    period = '2026-09-30'
+    facts = [
+        _fact(concept, period, 1000000, identifier)
+        for identifier in ('FooMember', 'FooBarMember')
+        for concept in ('InvestmentOwnedAtFairValue', 'InvestmentOwnedAtCost')
+    ]
+    portfolio = PortfolioInvestments.from_xbrl(_xbrl(facts, period), include_untyped=True)
+    assert len(portfolio) == 2
+    assert {investment.identifier for investment in portfolio} == {'FooMember', 'FooBarMember'}
+    assert not portfolio.excluded
