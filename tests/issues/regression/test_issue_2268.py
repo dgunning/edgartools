@@ -12,12 +12,12 @@ were therefore empty, and quarters that shared a wrong label were dropped.
 Every value below is e.l.f.'s NetIncomeLoss as filed in the accession named beside it.
 """
 from datetime import date
+from itertools import permutations
 
 import pytest
 
 from edgar.entity.models import FinancialFact
 from edgar.ttm import TTMCalculator
-from edgar.ttm.calculator import _period_labeller
 
 pytestmark = [pytest.mark.fast, pytest.mark.regression]
 
@@ -77,7 +77,18 @@ def test_quarters_keep_their_reported_label_when_the_year_end_is_unknown():
     assert [fp for _, fp in trend.iloc[0]["periods_included"]] == ["Q2", "Q3", "Q2", "Q2"]
 
 
+def test_fy_tagged_quarters_alone_do_not_set_the_year_end():
+    from edgar.ttm.calculator import _period_labeller
+
+    # Without the annual fact, ELF[4], the four quarters the 10-K tags "FY" end in four
+    # different months. The label must not depend on which of them comes first.
+    labels = {_period_labeller([*order, *ELF[5:]])(ELF[-1]) for order in permutations(ELF[:4])}
+    assert labels == {(2027, "Q2")}
+
+
 def test_sixteen_week_quarter_keeps_its_reported_label():
+    from edgar.ttm.calculator import _period_labeller
+
     # Kroger's first quarter ends in May, four months after its January year end
     label = _period_labeller([
         fact("2024-02-04", "2025-02-01", 2_665_000_000, 2025, "FY", "10-K", "2025-04-01",

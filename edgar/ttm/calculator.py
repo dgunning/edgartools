@@ -165,10 +165,16 @@ def _period_labeller(facts: List[FinancialFact]) -> Callable[[FinancialFact], Tu
     match no other line's column (GH #2268). The reported fiscal_period is kept
     where the dates cannot tell: without an annual fact the December year end is
     only a default, and a 16-week quarter does not end three months from one.
+    Quarters a 10-K tags 'FY' are not an annual fact: each ends in a different
+    month, so they do not say which month ends the year.
     """
     from edgar.entity.enhanced_statement import detect_fiscal_year_ends
+    fy_facts = [f for f in facts if f.fiscal_period == "FY" and f.period_end]
+    year_end_known = any(
+        f.period_start and 350 <= (f.period_end - f.period_start).days <= 380 for f in fy_facts)
+    if fy_facts and not year_end_known:
+        return lambda quarter: (quarter.fiscal_year, quarter.fiscal_period)
     fiscal_year_ends = detect_fiscal_year_ends(facts)
-    year_end_known = any(f.fiscal_period == "FY" and f.period_end for f in facts)
 
     def label(quarter: FinancialFact) -> Tuple[int, str]:
         end = quarter.period_end
