@@ -1762,8 +1762,9 @@ class EntityFacts:
         # Pass the company's FYE month so non-calendar-FYE companies (ADSK, WMT, MSFT)
         # don't have their forward-fiscal-year quarters incorrectly rejected.
         #
-        # This asks specifically whether the PERIOD runs ahead of the LABEL. Asking the
-        # weaker question -- do they merely disagree -- also throws out every comparative
+        # A period that ended by the filing date is historical even when the filer
+        # names the fiscal year by its start (GH #2316). Otherwise check whether
+        # the period runs ahead of the label. A mismatch alone would drop every comparative
         # re-filing, because the SEC tags those with the filing's fiscal year. On the
         # Snowflake ledger that discarded 4,093 real facts to exclude 6 schedule ones,
         # and the casualties included the six-month YTD that Q3 is derived from, so the
@@ -1778,7 +1779,8 @@ class EntityFacts:
                           if not is_forward_looking_schedule(
                               fact.fiscal_year, fact.period_end,
                               fiscal_year_ends.month_for(fact.period_end) if fact.period_end
-                              else fiscal_year_ends.current)]
+                              else fiscal_year_ends.current,
+                              filing_date=fact.filing_date)]
 
         concept_facts = defaultdict(list)
         for fact in filtered_facts:

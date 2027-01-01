@@ -1482,7 +1482,8 @@ def _transition_spans(facts: List[FinancialFact],
 
 def is_forward_looking_schedule(fiscal_year: Optional[int],
                                period_end: Optional[date],
-                               fiscal_year_end_month: int = 12) -> bool:
+                               fiscal_year_end_month: int = 12,
+                               filing_date: Optional[date] = None) -> bool:
     """Is this fact a forward-looking schedule disclosure rather than reported data?
 
     `validate_fiscal_year_period_end` answers "does this fiscal_year label agree
@@ -1502,9 +1503,13 @@ def is_forward_looking_schedule(fiscal_year: Optional[int],
     facts it excluded from the Snowflake ledger, including the six-month YTD figure
     that discrete-quarter derivation subtracts from (GH #1180).
 
-    Returns True only for the forward-looking case.
+    A filer can name the year by its start rather than its end (GH #2316).
+    A period already completed when the fact was filed is historical even
+    when its calculated year is ahead of the filing's label.
     """
     if fiscal_year is None or period_end is None:
+        return False
+    if filing_date is not None and period_end <= filing_date:
         return False
     if validate_fiscal_year_period_end(fiscal_year, period_end, fiscal_year_end_month):
         return False
@@ -2024,7 +2029,13 @@ class EnhancedStatementBuilder:
                 # reported quarters (GH #1180). See is_forward_looking_schedule.
                 fiscal_year = pk[0]
                 month = fiscal_year_ends.month_for(period_end_date) if year_end_changed else fiscal_year_end_month
-                if is_forward_looking_schedule(fiscal_year, period_end_date, month):
+                # A schedule and a later reported result can share the same
+                # period key. Check each filing before selecting this quarter.
+                period_facts[pk] = [
+                    fact for fact in period_facts[pk]
+                    if not is_forward_looking_schedule(fiscal_year, period_end_date, month, fact.filing_date)
+                ]
+                if not period_facts[pk]:
                     log.debug(
                         f"Skipping fiscal_year={fiscal_year} for quarterly period_end={period_end_date} "
                         f"(forward-looking schedule data - Issue #781)"
