@@ -614,7 +614,8 @@ count = len(facts)
 Alternative ways to create Company instances:
 
 ```python
-from edgar import get_company, get_entity
+from edgar import get_entity
+from edgar.entity import get_company
 
 # Factory function
 company = get_company("AAPL")

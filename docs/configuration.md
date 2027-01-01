@@ -633,8 +633,8 @@ use_local_storage(True)
 use_local_storage(False)
 
 # Check current setting
-from edgar.storage import using_local_storage
-print(f"Using local storage: {using_local_storage()}")
+from edgar import is_using_local_storage
+print(f"Using local storage: {is_using_local_storage()}")
 ```
 
 ### HTTP Client Configuration

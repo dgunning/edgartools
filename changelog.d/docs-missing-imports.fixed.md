@@ -1,0 +1,1 @@
+**Five documentation examples imported names that do not exist.** `from edgar import search_companies` in the troubleshooting guide raised `ImportError`; it now uses `find_company`. The local storage, `get_company` and `XBRLParser` examples import from where those names live, and the request statistics example is replaced because edgartools keeps no such statistics.

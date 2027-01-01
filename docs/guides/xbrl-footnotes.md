@@ -16,7 +16,7 @@ EdgarTools automatically extracts these relationships, making footnotes easily a
 ### Accessing Footnotes
 
 ```python
-from edgar.xbrl.parser import XBRLParser
+from edgar.xbrl.parsers import XBRLParser
 
 # Parse an XBRL instance document
 parser = XBRLParser()
@@ -362,7 +362,7 @@ def extract_footnotes_manually(xml_content):
     return footnotes
 
 # After (using EdgarTools)
-from edgar.xbrl.parser import XBRLParser
+from edgar.xbrl.parsers import XBRLParser
 
 parser = XBRLParser()
 parser.parse_instance_content(xml_content)

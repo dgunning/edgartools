@@ -142,10 +142,10 @@ filings = company.get_filings(
 company = Company("0000320193")  # Apple Inc. CIK
    
 # Or search for the company
-from edgar import search_companies
-results = search_companies("Apple")
-for r in results:
-    print(f"{r.name} - {r.ticker} - {r.cik}")
+from edgar import find_company
+results = find_company("Apple")
+for r in results.results.itertuples():
+    print(f"{r.company} - {r.ticker} - {r.cik}")
 ```
 
 2. **For delisted companies**, try using the CIK number directly.
