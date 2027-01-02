@@ -187,3 +187,95 @@ def test_shares_column_with_amount_or_currency_header_is_amount():
     assert row["Common Shares (USD)"] == 685_000_000.0
     assert row["Diluted Shares"] == 500.0
     assert row["Effective Tax Rate"] == 22.2
+
+
+def test_except_eps_and_except_per_share_headers_are_not_per_share_columns():
+    """Headers like 'First Quarter ($ billions, except EPS) - 2027' (P&G 0000080424-26-000250)
+    or '(in millions, except per share data)' must not be typed as PER_SHARE columns."""
+    html = """<html><body><p>CONSOLIDATED STATEMENTS OF EARNINGS</p><p>($ billions, except EPS)</p><table>
+<tr><td></td><td>First Quarter ($ billions, except EPS) - 2027</td><td>First Quarter ($ billions, except EPS) - 2026</td><td>First Quarter ($ billions, except EPS) - % Change</td></tr>
+<tr><td>Net Sales</td><td>23.3</td><td>22.4</td><td>4%</td></tr>
+<tr><td>Net Earnings</td><td>5.2</td><td>4.9</td><td>6%</td></tr>
+<tr><td>Diluted EPS</td><td>2.18</td><td>2.03</td><td>7%</td></tr>
+</table></body></html>"""
+    release = EarningsRelease(SimpleNamespace(content=html, document="ex99.htm"), "0930")
+    table = release.tables[0]
+    assert table.scale == Scale.BILLIONS
+    assert table._column_unit_types() == {}
+
+    facts = table.to_facts_dataframe()
+    net_sales = facts[facts["label"] == "Net Sales"]
+    assert list(zip(net_sales["numeric_value"], net_sales["unit"], strict=True)) == [
+        (23_300_000_000.0, "USD"),
+        (22_400_000_000.0, "USD"),
+    ]
+
+    scaled = table.scaled_dataframe
+    assert scaled.loc["Net Sales", "First Quarter ($ billions, except EPS) - 2027"] == 23_300_000_000.0
+    assert scaled.loc["Diluted EPS", "First Quarter ($ billions, except EPS) - 2027"] == 2.18
+
+
+def test_percent_row_with_blank_cells_stays_percentage_in_unit_header_table():
+    """Baxter (0000010456-26-000004) Table 1: blank cells in a '%'-marked row must not reach
+    _row_marks as 'nan' and turn 24.5% into $24.5M in a unit-header table."""
+    html = """<html><body><p>CONSOLIDATED STATEMENTS OF INCOME</p><p>(in millions, except per share data)</p><table>
+<tr><td></td><th>Three Months Ended September 30, 2026 - Gross Margin</th><th>Three Months Ended September 30, 2026 - SG&amp;A</th><th>Three Months Ended September 30, 2026 - Net Income</th><th>Three Months Ended September 30, 2026 - Diluted Earnings Per Share</th></tr>
+<tr><td>GAAP Operating Results</td><td>995</td><td>729</td><td>295</td><td>0.58</td></tr>
+<tr><td>Reported percent of net sales</td><td>33.4%</td><td>24.5%</td><td>9.9%</td><td></td></tr>
+<tr><td>Adjusted percent of net sales</td><td>38.3%</td><td>21.4%</td><td>11.2%</td><td></td></tr>
+</table></body></html>"""
+    release = EarningsRelease(SimpleNamespace(content=html, document="ex99.htm"), "0930")
+    table = release.tables[0]
+    assert table.scale == Scale.MILLIONS
+    assert table.dataframe.attrs["_row_marks"][1] == "percent"
+    assert table.dataframe.attrs["_row_marks"][2] == "percent"
+
+    facts = table.to_facts_dataframe()
+    reported = facts[facts["label"] == "Reported percent of net sales"]
+    assert (reported["unit"] == "pure").all()
+    reported_num = reported[reported["numeric_value"].notna()]
+    assert list(zip(reported_num["numeric_value"], reported_num["unit"], strict=True)) == [
+        (33.4, "pure"),
+        (24.5, "pure"),
+        (9.9, "pure"),
+    ]
+
+    scaled = table.scaled_dataframe
+    assert scaled.loc["Reported percent of net sales", "Three Months Ended September 30, 2026 - SG&A"] == 24.5
+    assert scaled.loc["GAAP Operating Results", "Three Months Ended September 30, 2026 - SG&A"] == 729_000_000.0
+    assert scaled.loc["GAAP Operating Results", "Three Months Ended September 30, 2026 - Gross Margin"] == 995.0
+    assert scaled.loc["GAAP Operating Results", "Three Months Ended September 30, 2026 - Diluted Earnings Per Share"] == 0.58
+
+
+def test_share_count_rows_stay_shares_in_non_unit_columns():
+    """Baxter (0000010456-26-000004) Table 2: share-count rows stay SHARES in columns that
+    do not name a unit (514 shares, not $514M), while dollar rows still scale as amounts."""
+    html = """<html><body><p>CONSOLIDATED STATEMENTS OF INCOME</p><p>(in millions, except per share data)</p><table>
+<tr><td></td><th>Three Months Ended September 30, 2026 - Gross Margin</th><th>Three Months Ended September 30, 2026 - Income From Continuing Operations</th><th>Three Months Ended September 30, 2026 - Diluted Earnings Per Share</th></tr>
+<tr><td>GAAP Operating Results</td><td>1,000</td><td>295</td><td>0.58</td></tr>
+<tr><td>Weighted-average diluted shares as reported</td><td></td><td>514</td><td></td></tr>
+<tr><td>Weighted-average diluted shares as adjusted</td><td></td><td>515</td><td></td></tr>
+</table></body></html>"""
+    release = EarningsRelease(SimpleNamespace(content=html, document="ex99.htm"), "0930")
+    table = release.tables[0]
+    assert table.scale == Scale.MILLIONS
+
+    facts = table.to_facts_dataframe()
+    shares_reported = facts[facts["label"] == "Weighted-average diluted shares as reported"]
+    shares_num = shares_reported[shares_reported["numeric_value"].notna()]
+    assert list(zip(shares_num["numeric_value"], shares_num["unit"], strict=True)) == [
+        (514.0, "shares"),
+    ]
+    dollar_row = facts[facts["label"] == "GAAP Operating Results"]
+    assert list(zip(dollar_row["numeric_value"], dollar_row["unit"], strict=True)) == [
+        (1000.0, "pure"),
+        (295_000_000.0, "USD"),
+        (0.58, "USD/shares"),
+    ]
+
+    scaled = table.scaled_dataframe
+    assert scaled.loc["Weighted-average diluted shares as reported", "Three Months Ended September 30, 2026 - Income From Continuing Operations"] == 514.0
+    assert scaled.loc["Weighted-average diluted shares as adjusted", "Three Months Ended September 30, 2026 - Income From Continuing Operations"] == 515.0
+    assert scaled.loc["GAAP Operating Results", "Three Months Ended September 30, 2026 - Income From Continuing Operations"] == 295_000_000.0
+    assert scaled.loc["GAAP Operating Results", "Three Months Ended September 30, 2026 - Diluted Earnings Per Share"] == 0.58
+

@@ -386,16 +386,21 @@ _SHARES_COLUMN = re.compile(
 )
 
 
+_EXCEPT_CLAUSE = re.compile(r'\bexcept\b[^,;)]*', re.IGNORECASE)
+
+
 def _column_unit_type(header: str) -> Optional[RowType]:
     """Explicit unit-based RowType when a column header names a unit, else None (GH #2178).
 
     Columns such as "Effective Tax Rate", "Operating Profit Margin", "Profit per Share",
     "Earnings per share - diluted", or "Diluted Shares" declare the unit of their values.
     Change columns ("% Change", "Inc/(Dec)") return None because they are already excluded.
+    Headers with exception clauses such as "($ billions, except EPS)" or
+    "(in millions, except per share data)" do not declare a unit.
     """
     if _is_change_column(header):
         return None
-    text = ' '.join(str(header).split())
+    text = _EXCEPT_CLAUSE.sub(' ', ' '.join(str(header).split()))
     per_share_input = _per_share_input(text, '')
     if per_share_input is not None:
         return per_share_input
@@ -1496,13 +1501,19 @@ class FinancialTable:
 
         When a table has columns whose headers name a unit ("Effective Tax Rate",
         "Operating Profit Margin", "Earnings per share - diluted", "Diluted Shares"),
-        column headers decide the cell type and rows whose numeric cells all carry '%'
-        stay PERCENTAGE (GH #2178). Tables with no unit-naming column keep row typing.
+        column headers decide the cell type for unit-naming columns, rows whose numeric
+        cells all carry '%' stay PERCENTAGE, and share-count rows stay SHARES in columns
+        that do not name a unit (GH #2178). Tables with no unit-naming column keep row typing.
         """
         if column_unit_types:
             if row_marks and pos < len(row_marks) and row_marks[pos] == 'percent':
                 return RowType.PERCENTAGE
-            return column_unit_types.get(col_pos, RowType.AMOUNT)
+            col_unit = column_unit_types.get(col_pos)
+            if col_unit is not None:
+                return col_unit
+            if self.get_row_type(label, pos) == RowType.SHARES:
+                return RowType.SHARES
+            return RowType.AMOUNT
         return self.get_row_type(label, pos)
 
     @property
@@ -3800,7 +3811,10 @@ def _finish_dataframe(df: pd.DataFrame, row_labels: List[str], row_parent_contex
     # Change columns ("% Change") carry a "%" on every row, so they are left out.
     periods = [i for i, col in enumerate(df.columns) if not _is_change_column(col)]
     df.attrs['_row_marks'] = [
-        _row_marks([str(row[i]) for i in periods if row[i] is not None])
+        _row_marks([
+            str(row[i]) for i in periods
+            if row[i] is not None and not (pd.api.types.is_scalar(row[i]) and pd.isna(row[i]))
+        ])
         for row in df.itertuples(index=False)
     ]
 
