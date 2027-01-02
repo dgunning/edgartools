@@ -41,23 +41,14 @@ edgartools makes it easy to comply with SEC requirements by providing a simple w
 from edgar import set_identity
 
 # Set your identity information
-set_identity(
-    name="Your Name",
-    email="your.email@example.com",
-    organization="Your Organization"  # Optional
-)
+set_identity("Your Name your.email@example.com")
 ```
 
 This identity information will be included in the `User-Agent` header of all requests made by edgartools.
 
 ### Default Behavior
 
-If you don't explicitly set your identity, edgartools will:
-
-1. Look for environment variables `EDGAR_NAME` and `EDGAR_EMAIL`
-2. If not found, use a generic identity that indicates edgartools usage
-
-However, it's strongly recommended to set your own identity to ensure compliance with SEC requirements.
+If you don't call `set_identity`, edgartools uses the `EDGAR_IDENTITY` environment variable, which holds the same string. If that is not set either, requests to the SEC raise `IdentityNotSetError`.
 
 ## Understanding SEC Rate Limits
 
@@ -109,10 +100,7 @@ edgartools will automatically handle 429 responses with retries, but persistent 
 ```python
 from edgar import set_identity
 
-set_identity(
-    name="Your Name",
-    email="your.email@example.com"
-)
+set_identity("Your Name your.email@example.com")
 ```
 
 ### 2. Use Local Storage
