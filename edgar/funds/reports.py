@@ -589,6 +589,7 @@ class FundReport:
         data = []
         for investment in investments_to_process:
             other_id = investment.identifiers.other
+            notional_amount, notional_currency = self._get_notional(investment)
             row_data = {
                 "name": investment.name,
                 "title": investment.title,
@@ -622,7 +623,8 @@ class FundReport:
                 if investment.security_lending else pd.NA,
                 # Derivative-specific fields
                 "derivative_type": investment.derivative_info.derivative_category if investment.derivative_info else pd.NA,
-                "notional_amount": self._get_notional_amount(investment),
+                "notional_amount": notional_amount,
+                "notional_currency": notional_currency,
                 "counterparty": self._get_counterparty(investment),
             }
 
@@ -660,37 +662,70 @@ class FundReport:
         """
         return self.investment_data(include_derivatives=False)
 
-    def _get_notional_amount(self, investment: InvestmentOrSecurity) -> Optional[Decimal]:
-        """Extract notional amount - check investment level first, then derivative-specific"""
+    def _get_notional(self, investment: InvestmentOrSecurity) -> tuple[Optional[Decimal], Optional[str]]:
+        """Extract (notional_amount, notional_currency) from the same source or forward leg."""
+        def _clean_currency(currency: Optional[str]) -> Optional[str]:
+            if not currency:
+                return None
+            cleaned = currency.strip()
+            if not cleaned or cleaned.upper() == "N/A":
+                return None
+            return cleaned
+
         # First check if investment balance represents notional (when desc_other_units indicates it)
         if (investment.desc_other_units and
             'notional' in investment.desc_other_units.lower() and
             investment.balance):
-            return investment.balance
+            return investment.balance, _clean_currency(
+                investment.currency_conditional_code or investment.currency_code
+            )
 
         if not investment.derivative_info:
-            return None
+            return None, None
 
         deriv = investment.derivative_info
         if deriv.swap_derivative:
-            return deriv.swap_derivative.notional_amount
+            swap = deriv.swap_derivative
+            currency = _clean_currency(swap.currency) if swap.notional_amount is not None else None
+            return swap.notional_amount, currency
         elif deriv.swaption_derivative:
             # For swaptions, notional is from the underlying swap
             if deriv.swaption_derivative.nested_swap:
-                return deriv.swaption_derivative.nested_swap.notional_amount
-            return None
+                swap = deriv.swaption_derivative.nested_swap
+                currency = _clean_currency(swap.currency) if swap.notional_amount is not None else None
+                return swap.notional_amount, currency
+            return None, None
         elif deriv.future_derivative:
-            return deriv.future_derivative.notional_amount
+            fut = deriv.future_derivative
+            currency = _clean_currency(fut.currency) if fut.notional_amount is not None else None
+            return fut.notional_amount, currency
         elif deriv.forward_derivative:
-            # For forwards, use the larger absolute amount as notional
-            sold = abs(deriv.forward_derivative.amount_sold) if deriv.forward_derivative.amount_sold else Decimal(0)
-            purchased = abs(deriv.forward_derivative.amount_purchased) if deriv.forward_derivative.amount_purchased else Decimal(0)
-            max_val = max(sold, purchased)
-            return max_val if max_val > 0 else None
+            # For forwards, use the larger absolute amount as notional,
+            # and take the currency from that same leg.
+            fwd = deriv.forward_derivative
+            sold = abs(fwd.amount_sold) if fwd.amount_sold else Decimal(0)
+            purchased = abs(fwd.amount_purchased) if fwd.amount_purchased else Decimal(0)
+            if sold == 0 and purchased == 0:
+                return None, None
+            if sold > purchased:
+                return sold, _clean_currency(fwd.currency_sold)
+            if purchased > sold:
+                return purchased, _clean_currency(fwd.currency_purchased)
+            return sold, _clean_currency(fwd.currency_sold) or _clean_currency(fwd.currency_purchased)
         elif deriv.option_derivative:
             # Options themselves don't have notional amounts at the derivative level
-            return None
-        return None
+            return None, None
+        return None, None
+
+    def _get_notional_amount(self, investment: InvestmentOrSecurity) -> Optional[Decimal]:
+        """Extract notional amount - check investment level first, then derivative-specific"""
+        amount, _ = self._get_notional(investment)
+        return amount
+
+    def _get_notional_currency(self, investment: InvestmentOrSecurity) -> Optional[str]:
+        """Extract the currency of the notional amount from the same source or forward leg."""
+        _, currency = self._get_notional(investment)
+        return currency
 
     def _get_payoff_profile(self, investment: InvestmentOrSecurity) -> Optional[str]:
         """Extract payoff profile from any derivative type"""
@@ -749,6 +784,9 @@ class FundReport:
     def get_base_derivative_data(self, investment):
         """Get base fields that ALL derivatives should have for consistency"""
         derivative = investment.derivative_info
+        notional_amount, notional_currency = (
+            self._get_notional(investment) if derivative else (None, None)
+        )
 
         return {
             # Basic investment info
@@ -782,7 +820,8 @@ class FundReport:
             "payoff_profile": self._get_payoff_profile(investment),
             "counterparty": self._get_counterparty(investment) if derivative else None,
             "counterparty_lei": self._get_counterparty_lei(derivative) if derivative else None,
-            "notional_amount": self._get_notional_amount(investment) if derivative else None,
+            "notional_amount": notional_amount,
+            "notional_currency": notional_currency,
             "currency": investment.currency_conditional_code or investment.currency_code,
             "unrealized_pnl": self._get_unrealized_pnl(investment),  # Now uses derivative-specific P&L
             "termination_date": self._get_termination_date(investment) if derivative else None,
@@ -1544,6 +1583,20 @@ class FundReport:
                 return "N/A"
             return moneyfmt(value, **kwargs)
 
+        def format_notional(amount, currency) -> str:
+            """Format a notional amount with its reported currency."""
+            if pd.isna(amount):
+                return "N/A"
+            if isinstance(currency, str):
+                code = currency.strip()
+                if code and code.upper() != "N/A":
+                    if code.upper() == "USD":
+                        return moneyfmt(amount, curr='$', places=0)
+                    sign = "-" if amount < 0 else ""
+                    magnitude = -amount if sign else amount
+                    return f"{sign}{code} {moneyfmt(magnitude, curr='', places=0)}"
+            return moneyfmt(amount, curr='', places=0)
+
         derivatives = self.derivatives_data()
         if not derivatives.empty:
             derivatives = derivatives.assign(
@@ -1551,7 +1604,10 @@ class FundReport:
                 Subtype=lambda df: df.subtype,
                 Reference=lambda df: df.reference,
                 Counterparty=lambda df: df.counterparty,
-                Notional=lambda df: df.notional_amount.apply(safe_moneyfmt, curr='$', places=0),
+                Notional=lambda df: [
+                    format_notional(amt, cur)
+                    for amt, cur in zip(df["notional_amount"], df["notional_currency"], strict=True)
+                ],
                 **{
                     'Unrealized P&L': lambda df: df.unrealized_pnl.apply(safe_moneyfmt, curr='$', places=0),
                     '% NAV': lambda df: df.pct_value.apply(safe_moneyfmt, curr='', places=2),

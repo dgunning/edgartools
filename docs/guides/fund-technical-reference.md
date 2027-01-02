@@ -154,6 +154,7 @@ All portfolio positions sorted by absolute USD value descending.
 | `is_default` | bool | Whether in default |
 | `derivative_type` | str | FWD/SWP/FUT/OPT/SWO or None |
 | `notional_amount` | float | Derivative notional |
+| `notional_currency` | str | ISO currency code of derivative notional |
 | `counterparty` | str | Derivative counterparty |
 
 When `include_ticker_metadata=True`, adds `ticker_resolution_method` and `ticker_resolution_confidence`.
@@ -166,7 +167,7 @@ Same as `investment_data(include_derivatives=False)`. Non-derivative positions o
 
 #### `derivatives_data()` -> DataFrame
 
-All derivative positions with columns: name, title, cusip, value_usd, pct_value, derivative_type, notional_amount, counterparty, reference, unrealized_pnl.
+All derivative positions with columns: name, title, cusip, value_usd, pct_value, derivative_type, notional_amount, notional_currency, counterparty, reference, unrealized_pnl.
 
 #### Specialized Derivative DataFrames
 
@@ -176,7 +177,7 @@ All derivative positions with columns: name, title, cusip, value_usd, pct_value,
 | `swaptions_data()` | DataFrame | put_or_call, exercise_price, expiration_date, delta, nested swap info |
 | `options_data()` | DataFrame | put_or_call, written_or_purchased, share_number, exercise_price, expiration_date, reference fields |
 | `forwards_data()` | DataFrame | currency_sold/purchased, amount_sold/purchased, settlement_date |
-| `futures_data()` | DataFrame | reference_entity, expiration_date, notional_amount |
+| `futures_data()` | DataFrame | reference_entity, expiration_date, notional_amount, notional_currency |
 
 ### Sub-Models
 

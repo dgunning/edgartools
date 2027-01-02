@@ -68,6 +68,7 @@ The `derivatives_data()` DataFrame adds columns specific to derivatives:
 | `reference` | Reference entity or index |
 | `counterparty` | Counterparty name |
 | `notional_amount` | Notional value |
+| `notional_currency` | ISO currency code of the notional |
 | `unrealized_pnl` | Unrealized appreciation/depreciation |
 | `termination_date` | Contract expiration date |
 | `pct_value` | Percentage of NAV |
@@ -94,7 +95,7 @@ report.futures_data()     # Futures with payoff profile and expiry
 report.swaptions_data()   # Swaption contracts
 ```
 
-All derivative DataFrames share common fields (`name`, `title`, `counterparty`, `notional_amount`, `unrealized_pnl`) plus type-specific columns. For example, `swaps_data()` includes directional receive/pay legs, and `options_data()` includes `strike_price`, `written_or_purchased`, and `shares_per_contract`.
+All derivative DataFrames share common fields (`name`, `title`, `counterparty`, `notional_amount`, `notional_currency`, `unrealized_pnl`) plus type-specific columns. For example, `swaps_data()` includes directional receive/pay legs, and `options_data()` includes `strike_price`, `written_or_purchased`, and `shares_per_contract`.
 
 ---
 
@@ -191,9 +192,15 @@ df.groupby('asset_category')['value_usd'].sum().sort_values(ascending=False)
 net_assets = report.fund_info.net_assets
 deriv = report.derivatives_data()
 if not deriv.empty:
-    total_notional = deriv['notional_amount'].abs().sum()
-    print(f"Derivative notional: ${total_notional:,.0f}")
-    print(f"As % of NAV: {total_notional / net_assets * 100:.1f}%")
+    deriv = deriv.dropna(subset=['notional_amount'])  # options often have no notional
+    for currency, group in deriv.groupby('notional_currency', dropna=False):
+        total_notional = group['notional_amount'].abs().sum()
+        if currency == 'USD' and net_assets:
+            pct = total_notional / net_assets * 100
+            print(f"USD derivative notional: ${total_notional:,.0f} ({pct:.1f}% of NAV)")
+        else:
+            label = currency if isinstance(currency, str) else "Unknown currency"
+            print(f"{label} derivative notional: {total_notional:,.0f}")
 ```
 
 ---
