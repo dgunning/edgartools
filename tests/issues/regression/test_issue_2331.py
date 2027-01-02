@@ -25,7 +25,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from edgar.earnings import EarningsRelease
+from edgar.earnings import EarningsRelease, Scale, StatementType
 
 pytestmark = pytest.mark.fast
 
@@ -86,3 +86,60 @@ def test_only_page_furniture_may_sit_between_the_tables():
     assert _columns("<div>(more)</div><div>16</div>") == [["2024", "2023"], ["2024", "2023"]]
     # A heading between them starts another table, which keeps columns of its own
     assert _columns("<p>Segment information</p>")[1] == ["Col_0", "Col_1"]
+
+
+def test_a_table_with_a_caption_of_its_own_does_not_continue():
+    second = _TABLE.format(header="", a="13,373", b="13,050", c="2,629", d="2,781")
+    second = second.replace("<table>", "<table><caption>Segment information</caption>", 1)
+    html = ("<html><body><div>"
+            + _TABLE.format(header=_HEADER, a="3,243", b="3,249", c="463", d="587")
+            + second + "</div></body></html>")
+    assert [str(c) for c in _release(html).tables[1].dataframe.columns] == ["Col_0", "Col_1"]
+
+
+_RATE_HEADER = ('<thead><tr><td>(Dollars in millions)</td><td colspan="2">Profit Before Taxes</td>'
+                '<td colspan="3">Effective Tax Rate</td></tr></thead>')
+
+
+def _rate_row(label, profit, rate, percent):
+    return f"<tr><td>{label}</td><td>$</td><td>{profit}</td><td></td><td>{rate}</td><td>{percent}</td></tr>"
+
+
+def _rate_tables(second_percent):
+    first = ("<table>" + _RATE_HEADER + _rate_row("Fourth quarter", "3,243", "14.3", "%")
+             + _rate_row("Excluding discrete items", "3,126", "20.9", "%") + "</table>")
+    second = ("<table>" + _rate_row("Prior year", "3,249", "18.1", second_percent)
+              + _rate_row("Prior year excluding discrete items", "3,152", "21.4", second_percent) + "</table>")
+    html = f"<html><body><div>{first}<div>(more)</div>{second}</div></body></html>"
+    return [[str(c) for c in t.dataframe.columns] for t in _release(html).tables]
+
+
+def test_figures_under_a_percent_column_need_the_percent_sign():
+    """Plain amounts where the table above prints rates with a "%" are laid out differently, so
+    they are not read as rates under its headers."""
+    assert _rate_tables("%")[1] == ["Profit Before Taxes", "Effective Tax Rate"]
+    assert _rate_tables("")[1] != ["Profit Before Taxes", "Effective Tax Rate"]
+
+
+def test_a_continued_table_keeps_the_scale_currency_and_statement_type():
+    """"(euros in thousands)" and the statement title are printed only above the first part;
+    the part after the page break holds amounts in the same unit, of the same statement."""
+    header = ('<thead><tr><td></td><td colspan="2">Three Months Ended March 31, 2024</td>'
+              '<td colspan="2">Three Months Ended March 31, 2023</td></tr></thead>')
+
+    def line(label, this_year, last_year):
+        return f"<tr><td>{label}</td><td></td><td>{this_year}</td><td></td><td>{last_year}</td></tr>"
+
+    html = ("<html><body><div><p>CONSOLIDATED STATEMENTS OF OPERATIONS</p><p>(euros in thousands)</p>"
+            "<table>" + header + line("Net sales", "9,000", "8,000") + line("Cost of sales", "5,000", "4,500")
+            + line("Gross profit", "4,000", "3,500") + line("Operating income", "2,000", "1,500") + "</table>"
+            "<div>(more)</div><div>5</div>"
+            "<table>" + line("Other items", "1,020", "1,010") + line("Remaining items", "1,030", "1,040")
+            + "</table></div></body></html>")
+    first, second = _release(html).tables
+
+    assert list(second.dataframe.columns) == list(first.dataframe.columns)
+    assert (second.scale, second.currency) == (first.scale, first.currency) == (Scale.THOUSANDS, "EUR")
+    assert second.statement_type == first.statement_type == StatementType.INCOME_STATEMENT
+    fact = second.to_facts_dataframe().iloc[0]
+    assert (fact["numeric_value"], fact["unit"]) == (1_020_000.0, "EUR")

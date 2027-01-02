@@ -1257,6 +1257,20 @@ def _grid_width(table_node) -> int:
     return max((sum(max(cell.colspan or 1, 1) for cell in cells) for cells in rows), default=0)
 
 
+def _figure_and_percent_columns(table_node) -> Tuple[set, set]:
+    """The grid columns of a table's body that hold figures, and those that hold a "%" (a
+    percent sign in a cell of its own, or at the end of a figure)."""
+    figures, percents = set(), set()
+    for _label, _end, values in _body_cells(table_node.rows):
+        for start, _stop, text in values:
+            text = text.strip()
+            if text.endswith('%'):
+                percents.add(start)
+            if any(ch.isdigit() for ch in text):
+                figures.add(start)
+    return figures, percents
+
+
 def _continued_headers(table_node, previous):
     """The header rows a table takes from the table it continues, else None (GH #2331).
 
@@ -1266,11 +1280,18 @@ def _continued_headers(table_node, previous):
     "Col_3", with the "%" after each rate in a column of its own. A table continues
     ``previous``, as (table node, header rows), when it has no header rows, it is the next
     block after that table in the same container with nothing between them but page furniture
-    (page numbers, "(more)", "(continued)"), and both span the same number of grid columns."""
-    if previous is None or table_node.headers:
+    (page numbers, "(more)", "(continued)"), and both span the same number of grid columns and
+    lay out their figures alike: its figures sit in grid columns that hold figures above, and
+    its "%" signs in the same columns as there. A table with a caption of its own starts a new
+    table."""
+    if previous is None or table_node.headers or (table_node.caption or '').strip():
         return None
     previous_node, header_rows = previous
     if not header_rows or _grid_width(previous_node) != _grid_width(table_node):
+        return None
+    figures, percents = _figure_and_percent_columns(table_node)
+    previous_figures, previous_percents = _figure_and_percent_columns(previous_node)
+    if not figures <= previous_figures or percents != previous_percents:
         return None
     siblings, position = _siblings_of_table(table_node)
     previous_siblings, previous_position = _siblings_of_table(previous_node)
@@ -2413,12 +2434,17 @@ class EarningsRelease:
 
         # The previous table and the header rows a table continuing it would take (GH #2331)
         previous = None
+        # The FinancialTable of the previous table, whose scale, currency and statement type
+        # a table that continues it shares
+        previous_table = None
         for idx, table_node in enumerate(self.document.tables):
             continued_headers = _continued_headers(table_node, previous)
             df = _extract_clean_dataframe(table_node, continued_headers=continued_headers)
+            continued_from = previous_table if df.attrs.get('_continued_headers') else None
+            previous_table = None
             if table_node.headers:
                 previous = (table_node, table_node.headers)
-            elif df.attrs.get('_continued_headers'):
+            elif continued_from is not None:
                 previous = (table_node, continued_headers)
             else:
                 previous = None
@@ -2454,6 +2480,17 @@ class EarningsRelease:
             periods = [c for c in df.columns
                       if c and str(c).strip() and _YEAR_PATTERN.search(str(c))]
 
+            if continued_from is not None:
+                # Only page furniture lies between this table and the one it continues, so
+                # the scale, currency and title printed above that one apply here too, and
+                # rows that alone do not say what statement they belong to keep its type
+                scale = continued_from.scale
+                currency = continued_from.currency
+                share_scale = continued_from.share_scale
+                title = title or continued_from.title
+                if statement_type == StatementType.UNKNOWN:
+                    statement_type = continued_from.statement_type
+
             table = FinancialTable(
                 dataframe=df,
                 scale=scale,
@@ -2466,6 +2503,7 @@ class EarningsRelease:
                 share_scale=share_scale,
             )
             tables.append(table)
+            previous_table = table
 
         return tables
 
