@@ -192,6 +192,7 @@ df.groupby('asset_category')['value_usd'].sum().sort_values(ascending=False)
 net_assets = report.fund_info.net_assets
 deriv = report.derivatives_data()
 if not deriv.empty:
+    deriv = deriv.dropna(subset=['notional_amount'])  # options often have no notional
     for currency, group in deriv.groupby('notional_currency', dropna=False):
         total_notional = group['notional_amount'].abs().sum()
         if currency == 'USD' and net_assets:
