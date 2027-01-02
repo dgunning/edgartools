@@ -288,6 +288,50 @@ _PROPOSAL_PATTERN = re.compile(
     re.I
 )
 
+# A proxy also cites the items of the company's annual or quarterly report:
+# "Item 7. Management's Discussion and Analysis", "Part II, Item 8". Those are not
+# on the ballot (GH #2295). Only titles that no ballot item would open with are
+# listed: "Business", "Properties", "Executive Compensation" and a bare "Financial
+# Statements" are left out because a real proposal can start with them.
+_REPORT_ITEM_TITLE_RE = re.compile(
+    r'["\u201c(\s]*(?:'
+    r'management[\'\u2019]?s\s+discussion\s+and\s+analysis|'
+    r'(?:consolidated\s+)?financial\s+statements\s+and\s+supplementary\s+data|'
+    r'selected\s+(?:consolidated\s+)?financial\s+data|'
+    r'quantitative\s+and\s+qualitative\s+disclosures?|'
+    r'controls\s+and\s+procedures|'
+    r'changes\s+in\s+and\s+disagreements\s+with\s+accountants|'
+    r'legal\s+proceedings|'
+    r'mine\s+safety\s+disclosures?|'
+    r'market\s+for\s+(?:the\s+)?(?:registrant|company|our)\b|'
+    r'directors,?\s+(?:and\s+)?executive\s+officers,?\s+(?:and\s+corporate\s+governance|of\s+the\s+registrant)|'
+    r'security\s+ownership\s+of\s+certain\s+beneficial\s+owners|'
+    r'certain\s+relationships\s+and\s+related|'
+    r'principal\s+account(?:ant|ing)\s+fees\s+and\s+services|'
+    r'exhibits?(?:,|\s+and)\s+financial\s+statement'
+    r')',
+    re.I,
+)
+# Any title counts when it is quoted and attributed: Executive Compensation" of our Form 10-K
+_QUOTED_REPORT_ITEM_RE = re.compile(
+    r'[^\n"\u201c\u201d]{3,100}["\u201d]\s+(?:in|of|to)\s+[^.;:"\u201c\u201d]{0,80}'
+    r'(?:\b10-[KQ]\b|\b(?:annual|quarterly)\s+report\b)',
+    re.I,
+)
+# The comma is required: "PART II" on its own can be a heading above a real item.
+_REPORT_PART_PREFIX_RE = re.compile(r'\bpart\s+(?:iv|i{1,3}),\s*$', re.I)
+
+
+def _is_report_item_citation(text: str, match: re.Match) -> bool:
+    """True when a ``_PROPOSAL_PATTERN`` match cites an item of a 10-K or 10-Q."""
+    if not match.group(0).lower().startswith('item'):
+        return False
+    return bool(
+        _REPORT_ITEM_TITLE_RE.match(text, match.start(2))
+        or _QUOTED_REPORT_ITEM_RE.match(text, match.start(2))
+        or _REPORT_PART_PREFIX_RE.search(text, max(0, match.start() - 20), match.start())
+    )
+
 
 def extract_voting_proposals(text: str) -> List[VotingProposal]:
     """
@@ -321,6 +365,9 @@ def extract_voting_proposals(text: str) -> List[VotingProposal]:
         num = int(match.group(1))
         # Skip invalid: 0, already seen, or unreasonably high (page numbers in TOC)
         if not num or num in seen_numbers or num > 30:
+            continue
+
+        if _is_report_item_citation(text_normalized, match):
             continue
 
         description = _clean_description(match.group(2))
