@@ -19,6 +19,7 @@ from typing import Callable, List, Optional, Tuple
 
 import pandas as pd
 
+from edgar.dates import fiscal_year_end_month
 from edgar.entity.models import FinancialFact
 
 # =============================================================================
@@ -153,6 +154,39 @@ def numerator_agrees_within(preferred: List[FinancialFact], substitute: List[Fin
         if abs(fact.numeric_value - other.numeric_value) > allowed:
             return False
     return True
+
+
+def _period_labeller(facts: List[FinancialFact]) -> Callable[[FinancialFact], Tuple[int, str]]:
+    """A function giving a quarter's (fiscal year, fiscal quarter) label from the date it ends.
+
+    A quarter carries the fiscal_period of the LAST filing that reported it, not
+    its own: a fourth quarter that a 10-K tags on its own reads 'FY', and a
+    quarter repeated in a later 10-Q takes that filing's quarter. Such labels
+    match no other line's column (GH #2268). The reported fiscal_period is kept
+    where the dates cannot tell: without an annual fact the December year end is
+    only a default, and a 16-week quarter does not end three months from one.
+    Quarters a 10-K tags 'FY' are not an annual fact: each ends in a different
+    month, so they do not say which month ends the year.
+    """
+    from edgar.entity.enhanced_statement import detect_fiscal_year_ends
+    fy_facts = [f for f in facts if f.fiscal_period == "FY" and f.period_end]
+    year_end_known = any(
+        f.period_start and 350 <= (f.period_end - f.period_start).days <= 380 for f in fy_facts)
+    if fy_facts and not year_end_known:
+        return lambda quarter: (quarter.fiscal_year, quarter.fiscal_period)
+    fiscal_year_ends = detect_fiscal_year_ends(facts)
+
+    def label(quarter: FinancialFact) -> Tuple[int, str]:
+        end = quarter.period_end
+        fiscal_period = quarter.fiscal_period
+        if year_end_known:
+            end_month = fiscal_year_end_month(end.month, end.day)
+            months_into_year = (end_month - fiscal_year_ends.month_for(end)) % 12 or 12
+            if months_into_year % 3 == 0:
+                fiscal_period = f"Q{months_into_year // 3}"
+        return fiscal_year_ends.label_year(end), fiscal_period
+
+    return label
 
 
 def facts_filed_by(facts: List[FinancialFact], filed_by: date) -> List[FinancialFact]:
@@ -401,16 +435,14 @@ class TTMCalculator:
         # year-end month, as calculate_ttm_trend does (GH #793): a quarter re-filed
         # as a comparative carries the LATER filing's fiscal_year, so AAPL's quarter
         # ending 2022-12-31 read as (2024, 'Q1') (GH #1699).
-        from edgar.entity.enhanced_statement import detect_fiscal_year_ends
-        fiscal_year_ends = detect_fiscal_year_ends(self.facts)
+        label_period = _period_labeller(self.facts)
         return TTMMetric(
             concept=ttm_quarters[0].concept,
             label=ttm_quarters[0].label,
             value=ttm_value,
             unit=ttm_quarters[0].unit,
             as_of_date=window_end,  # Most recent quarter
-            periods=[(fiscal_year_ends.label_year(q.period_end), q.fiscal_period)
-                     for q in ttm_quarters],
+            periods=[label_period(q) for q in ttm_quarters],
             period_facts=ttm_quarters,
             has_gaps=has_gaps,
             has_calculated_q4=has_calculated_q4,
@@ -462,8 +494,8 @@ class TTMCalculator:
         fiscal_year_ends = detect_fiscal_year_ends(self.facts)
         if len(in_year) == 4 and not self._check_for_gaps(in_year):
             period_facts = in_year
-            periods = [(fiscal_year_ends.label_year(q.period_end), q.fiscal_period)
-                       for q in in_year]
+            label_period = _period_labeller(self.facts)
+            periods = [label_period(q) for q in in_year]
         else:
             period_facts = [fy]
             periods = [(fiscal_year_ends.label_year(year_end), 'FY')]
@@ -565,8 +597,7 @@ class TTMCalculator:
         # _deduplicate_by_period_end keeps the most recently filed version, the
         # as_of_fact carries that comparative-shifted fy and produces collided
         # labels like "Q1 2025" for two distinct windows (GH #793).
-        from edgar.entity.enhanced_statement import detect_fiscal_year_ends
-        fiscal_year_ends = detect_fiscal_year_ends(self.facts)
+        label_period = _period_labeller(self.facts)
 
         # 4. Calculate only the requested number of TTM windows (from most recent)
         # For YoY growth, we need 4 extra quarters, so calculate a few more if available
@@ -594,8 +625,8 @@ class TTMCalculator:
             # Build result row. Derive the label fiscal_year from period_end + FYE
             # rather than trusting as_of_fact.fiscal_year (see GH #793).
             as_of_fact = sorted_facts[i]
-            label_fy = fiscal_year_ends.label_year(as_of_fact.period_end)
-            as_of_quarter = f"{as_of_fact.fiscal_period} {label_fy}"
+            label_fy, label_fp = label_period(as_of_fact)
+            as_of_quarter = f"{label_fp} {label_fy}"
             if as_of_quarter in seen_quarters:
                 # A quarter of a year-end transition carries its old-calendar
                 # fiscal_period, so it can take the label of a later quarter on the
@@ -607,14 +638,10 @@ class TTMCalculator:
                 'as_of_quarter': as_of_quarter,
                 'ttm_value': ttm_value,
                 'fiscal_year': label_fy,
-                'fiscal_period': as_of_fact.fiscal_period,
+                'fiscal_period': label_fp,
                 'as_of_date': as_of_fact.period_end,  # Add period_end for statement builder
                 'yoy_growth': yoy_growth,
-                'periods_included': [
-                    (fiscal_year_ends.label_year(q.period_end),
-                     q.fiscal_period)
-                    for q in ttm_window
-                ],
+                'periods_included': [label_period(q) for q in ttm_window],
                 'has_gaps': self._check_for_gaps(ttm_window),
             })
 
