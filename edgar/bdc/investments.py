@@ -1608,6 +1608,7 @@ def _is_explicit_schedule_total(identifier: str) -> bool:
         r'(?:CRFHJointVenture)?(?:Shortterm(?:Unrestricted|Restricted)|Debt|Warrant)Investments'
         r'(?:LifeScience|Healthcare|Technology|Sustainability)?Member|'
         r'Investments in Securities(?: and Cash Equivalents)?|Total Investments in Securities|Total Preferred Stock|'
+        r'Portfolio Investments(?: - (?:non-)?controlled/(?:non-)?affiliated| and Money Market Fund)|'
         r'Total Investments\s*[-–—]\s*\d+(?:\.\d+)?%+)',
         identifier, re.IGNORECASE,
     ):
@@ -1629,9 +1630,43 @@ def _is_explicit_schedule_total(identifier: str) -> bool:
     return not industry or industry in ('IT Consulting', 'IT Software') or _industry_key(industry) in _sector_vocabulary()
 
 
+_INVESTMENTS_PATH_RE = re.compile(
+    r'^Investments - (?:(?:non-)?controlled/(?:non-)?affiliated - )?(?P<type>[^-]+?) - (?P<rest>.+)$', re.IGNORECASE)
+_COUNTED_TRANCHE_RE = re.compile(
+    r'(\b(?:LLC|L\.L\.C\.|LP|L\.P\.|Inc\.?|Ltd\.?|Limited|Corp\.?|Corporation|Company)|\))\s*(?:One|Two|Three)$')
+
+
+def _investments_path_fields(identifier: str) -> Optional[tuple[str, str, Optional[str]]]:
+    """Company, investment type and industry from Remora's "Investments - <relationship> -
+    <instrument> - <industry> - <company>" (GH #2334). Its money market fund has no industry.
+
+    None for the schedule's own headings, which stop at the instrument or the industry.
+    """
+    path = _INVESTMENTS_PATH_RE.match(identifier)
+    if not path:
+        return None
+    investment_type, rest = path.group('type', 'rest')
+    if investment_type == 'Money Market Fund':
+        return rest, investment_type, None
+    industry, separator, company = rest.partition(' - ')
+    # "Equity Investments - Preferred Stock - Diversified Support Services" (Muzinich) is a heading
+    if (not separator or not _position_type(investment_type) or investment_type.endswith('Investments')
+            or not _looks_like_industry(industry) or _position_type(company.rpartition(' - ')[2])):
+        return None
+    company = _COUNTED_TRANCHE_RE.sub(r'\1', company)
+    facility = re.search(r'\s+\((Revolver|Delayed Draw)\)$', company)
+    if facility:
+        company = company[:facility.start()]
+        investment_type = f'{investment_type} - {facility.group(1)}'
+    return company, investment_type, industry
+
+
 def _parse_additional_identifier(identifier: str, member_candidates: tuple[str, ...]) -> Optional[tuple[str, str]]:
     if _is_explicit_schedule_total(identifier):
         return identifier, 'Unknown'
+    path = _investments_path_fields(identifier)
+    if path:
+        return path[:2]
     cash = re.match(r'^Portfolio Company Short-Term Investments\s+(?P<company>.+?)(?:,\s*\d+(?:\.\d+)?%)?$', identifier)
     if cash:
         return cash.group('company'), 'Short-Term Investments'
@@ -2486,6 +2521,9 @@ def identifier_industry(
         identifier = identifier.split(': ', 1)[1].strip()
     if _CASH_LINE_RE.match(identifier):
         return None
+    path = _investments_path_fields(identifier)
+    if path:
+        return path[2]
     strong = frozenset(_industry_key(candidate) for candidate in candidates)
     known = _sector_vocabulary() | strong
 
@@ -3243,6 +3281,14 @@ def _exclude_restated_rows(
         if loser is other:
             seen[key] = inv
         drop(loser, "same identifier and fair value as another row")
+
+    # Remora also tags its grand total "Portfolio Investments - Money Market Fund". That could
+    # name the fund itself, so the amount decides: the reported portfolio plus the cash rows.
+    for inv in list(kept):
+        if inv.identifier == 'Portfolio Investments - Money Market Fund' and reported_total:
+            cash = [o for o in kept if o is not inv and o._is_cash]
+            if cash and abs(reported_total + sum(map(fv, cash)) - fv(inv)) <= tolerance(1):
+                drop(inv, 'schedule total')
 
     # Cost-less copies from another schedule
     costed = {inv.fair_value for inv in kept if inv.cost is not None and inv.fair_value}
