@@ -101,7 +101,7 @@ class DefinitionParser(BaseParser):
     def parse_definition(self, file_path: Union[str, Path]) -> None:
         """Parse definition linkbase file and build dimensional structures."""
         try:
-            content = Path(file_path).read_text()
+            content = Path(file_path).read_text(encoding="utf-8")
             self.parse_definition_content(content)
         except Exception as e:
             raise XBRLProcessingError(f"Error parsing definition file {file_path}: {str(e)}") from e

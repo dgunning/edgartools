@@ -74,7 +74,7 @@ class SchemaParser(BaseParser):
     def parse_schema(self, file_path: Union[str, Path]) -> None:
         """Parse schema file and extract element information."""
         try:
-            content = Path(file_path).read_text()
+            content = Path(file_path).read_text(encoding="utf-8")
             self.parse_schema_content(content)
         except Exception as e:
             raise XBRLProcessingError(f"Error parsing schema file {file_path}: {str(e)}") from e
