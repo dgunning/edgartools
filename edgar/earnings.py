@@ -1248,6 +1248,42 @@ def _siblings_of_table(table_node) -> Tuple[list, Optional[int]]:
     return siblings, position
 
 
+_PAGE_FURNITURE = re.compile(r'\(?(?:more|continued)\)?|page|of|\d{1,4}|[-–—]', re.IGNORECASE)
+
+
+def _grid_width(table_node) -> int:
+    """The number of grid columns a table's widest row spans, header rows included."""
+    rows = list(table_node.headers or []) + [row.cells for row in table_node.rows]
+    return max((sum(max(cell.colspan or 1, 1) for cell in cells) for cells in rows), default=0)
+
+
+def _continued_headers(table_node, previous):
+    """The header rows a table takes from the table it continues, else None (GH #2331).
+
+    A statement that runs over a page break is often printed as one table per page, and only
+    the first has header rows: Caterpillar's tax rate reconciliation (Q4 2024 earnings 8-K,
+    0000018230-25-000004) continues in three tables whose columns were read as "Col_0" to
+    "Col_3", with the "%" after each rate in a column of its own. A table continues
+    ``previous``, as (table node, header rows), when it has no header rows, it is the next
+    block after that table in the same container with nothing between them but page furniture
+    (page numbers, "(more)", "(continued)"), and both span the same number of grid columns."""
+    if previous is None or table_node.headers:
+        return None
+    previous_node, header_rows = previous
+    if not header_rows or _grid_width(previous_node) != _grid_width(table_node):
+        return None
+    siblings, position = _siblings_of_table(table_node)
+    previous_siblings, previous_position = _siblings_of_table(previous_node)
+    if (position is None or previous_position is None or siblings is not previous_siblings
+            or previous_position >= position):
+        return None
+    for sibling in siblings[previous_position + 1:position]:
+        if _contains_table(sibling) or not all(_PAGE_FURNITURE.fullmatch(word)
+                                               for word in _node_text(sibling).split()):
+            return None
+    return header_rows
+
+
 def _lines_above_table(siblings, position) -> List[Tuple[str, int]]:
     """Non-empty lines of the four blocks before the table, nearest first, each with its block."""
     lines = []
@@ -2375,8 +2411,17 @@ class EarningsRelease:
         tables = []
         doc_scale = self.detected_scale  # Use document-level scale as fallback
 
+        # The previous table and the header rows a table continuing it would take (GH #2331)
+        previous = None
         for idx, table_node in enumerate(self.document.tables):
-            df = _extract_clean_dataframe(table_node)
+            continued_headers = _continued_headers(table_node, previous)
+            df = _extract_clean_dataframe(table_node, continued_headers=continued_headers)
+            if table_node.headers:
+                previous = (table_node, table_node.headers)
+            elif df.attrs.get('_continued_headers'):
+                previous = (table_node, continued_headers)
+            else:
+                previous = None
 
             if df.empty or df.shape[0] < 2:
                 logger.debug(f"Skipping table {idx}: empty or insufficient rows (shape={df.shape})")
@@ -3538,7 +3583,7 @@ def _span_rows_above(table_node, date_header_rows: List[int], dated: bool = Fals
     return sorted(found)
 
 
-def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFrame:
+def _extract_clean_dataframe(table_node, fiscal_rows: bool = True, continued_headers=None) -> pd.DataFrame:
     """
     Extract a clean DataFrame from a TableNode using Cell metadata.
 
@@ -3549,6 +3594,11 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     - Detecting date headers from early data rows (no <thead>)
 
     ``fiscal_rows=False`` does not look for a row of fiscal labels among the data rows.
+
+    ``continued_headers`` are the header rows of the table this one continues (see
+    ``_continued_headers``). They label the columns only when the table has no header of its
+    own, neither header rows nor a date row among its data rows, and its values line up under
+    them; the DataFrame's ``_continued_headers`` attribute then says so (GH #2331).
     """
     header_cols = _extract_header_columns(table_node)
 
@@ -3561,6 +3611,7 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
         date_headers_from_rows, date_header_rows = _find_date_header_rows(table_node, fiscal_rows)
         bare_years = bool(date_headers_from_rows) and all(_is_bare_year(h) for h in date_headers_from_rows)
         span_header_rows = _span_rows_above(table_node, date_header_rows, dated=bare_years)
+    inherited = continued_headers if not (header_cols or date_header_rows) else None
 
     row_labels = []
     row_data = []
@@ -3576,7 +3627,7 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     skip_date_rows = any(_YEAR_PATTERN.search(h) or _PARTIAL_DATE.match(h) for h in date_headers_from_rows)
 
     header_texts = [[_header_text(c.content) for c in h if c.content.strip()]
-                    for h in (table_node.headers or [])]
+                    for h in (table_node.headers or inherited or [])]
     body_cells = _body_cells(table_node.rows)
     # The period named in the label column over the current block of rows, and each data row's
     block_period = _corner_period(table_node.headers or [], body_cells)
@@ -3650,7 +3701,7 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     # cell in that row is a column too, so its values stay out of the period columns (GH #1780).
     # A "Three Months Ended" row above a date row found among the data rows names the
     # period, so it stays part of the column label (GH #2076).
-    header_rows = table_node.headers or [table_node.rows[i].cells for i in date_header_rows]
+    header_rows = table_node.headers or inherited or [table_node.rows[i].cells for i in date_header_rows]
     if date_header_rows:
         spans = [row for row in table_node.headers if _is_span_row(row, dated=bare_years)]
         header_rows = spans + [table_node.rows[i].cells for i in span_header_rows + date_header_rows]
@@ -3664,14 +3715,17 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     if aligned is not None:
         columns, padded_data = aligned
         df = pd.DataFrame(padded_data, columns=columns)
-        return _finish_dataframe(df, row_labels, row_parent_contexts, scale_labels, row_block_periods)
+        df = _finish_dataframe(df, row_labels, row_parent_contexts, scale_labels, row_block_periods)
+        if inherited:
+            df.attrs['_continued_headers'] = True
+        return df
 
     # A row of fiscal labels (they carry no four-digit year) is a header only when its labels
     # line up with the values under them. The left-to-right fallback below would zip "FY24 |
     # FY25" spanning "Low | High | Low | High" onto the first two values, so such a table is
     # read with no fiscal-label header, as before (GH #2082).
     if date_headers_from_rows and not any(_YEAR_PATTERN.search(h) for h in date_headers_from_rows):
-        return _extract_clean_dataframe(table_node, fiscal_rows=False)
+        return _extract_clean_dataframe(table_node, fiscal_rows=False, continued_headers=continued_headers)
 
     num_cols = len(header_cols) if header_cols else max(len(r) for r in row_data)
 
