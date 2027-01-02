@@ -952,11 +952,17 @@ def _table_unit_cells(table_node):
             if isinstance(t, str) and 0 < len(t) <= 60 and Scale.detect(t) != Scale.UNITS]
 
 
+def _currency_unit_cell(table_node) -> Optional[str]:
+    """The first of a table's own unit cells that names a currency ("(euros in thousands)")."""
+    return next((text for text in _table_unit_cells(table_node)
+                 if _names_currency(text) or _OTHER_CURRENCY.search(text)), None)
+
+
 def _table_currency(table_node, context):
     """Currency of one table: its own unit cells first, then the nearest declaration, else USD."""
-    for text in _table_unit_cells(table_node):
-        if _names_currency(text) or _OTHER_CURRENCY.search(text):
-            return _currency(text)
+    unit_cell = _currency_unit_cell(table_node)
+    if unit_cell is not None:
+        return _currency(unit_cell)
     units = _declared_table_units(context)
     return units[1] if units else 'USD'
 
@@ -1246,6 +1252,63 @@ def _siblings_of_table(table_node) -> Tuple[list, Optional[int]]:
     siblings = getattr(parent, 'children', None) or []
     position = next((i for i, sibling in enumerate(siblings) if sibling is node), None)
     return siblings, position
+
+
+_PAGE_FURNITURE = re.compile(r'\(?(?:more|continued)\)?|page|of|\d{1,4}|[-–—]', re.IGNORECASE)
+
+
+def _grid_width(table_node) -> int:
+    """The number of grid columns a table's widest row spans, header rows included."""
+    rows = list(table_node.headers or []) + [row.cells for row in table_node.rows]
+    return max((sum(max(cell.colspan or 1, 1) for cell in cells) for cells in rows), default=0)
+
+
+def _figure_and_percent_columns(table_node) -> Tuple[set, set]:
+    """The grid columns of a table's body that hold figures, and those that hold a "%" (a
+    percent sign in a cell of its own, or at the end of a figure)."""
+    figures, percents = set(), set()
+    for _label, _end, values in _body_cells(table_node.rows):
+        for start, _stop, text in values:
+            text = text.strip()
+            if text.endswith('%'):
+                percents.add(start)
+            if any(ch.isdigit() for ch in text):
+                figures.add(start)
+    return figures, percents
+
+
+def _continued_headers(table_node, previous):
+    """The header rows a table takes from the table it continues, else None (GH #2331).
+
+    A statement that runs over a page break is often printed as one table per page, and only
+    the first has header rows: Caterpillar's tax rate reconciliation (Q4 2024 earnings 8-K,
+    0000018230-25-000004) continues in three tables whose columns were read as "Col_0" to
+    "Col_3", with the "%" after each rate in a column of its own. A table continues
+    ``previous``, as (table node, header rows), when it has no header rows, it is the next
+    block after that table in the same container with nothing between them but page furniture
+    (page numbers, "(more)", "(continued)"), and both span the same number of grid columns and
+    lay out their figures alike: its figures sit in grid columns that hold figures above, and
+    its "%" signs in the same columns as there. A table with a caption of its own starts a new
+    table."""
+    if previous is None or table_node.headers or (table_node.caption or '').strip():
+        return None
+    previous_node, header_rows = previous
+    if not header_rows or _grid_width(previous_node) != _grid_width(table_node):
+        return None
+    figures, percents = _figure_and_percent_columns(table_node)
+    previous_figures, previous_percents = _figure_and_percent_columns(previous_node)
+    if not figures <= previous_figures or percents != previous_percents:
+        return None
+    siblings, position = _siblings_of_table(table_node)
+    previous_siblings, previous_position = _siblings_of_table(previous_node)
+    if (position is None or previous_position is None or siblings is not previous_siblings
+            or previous_position >= position):
+        return None
+    for sibling in siblings[previous_position + 1:position]:
+        if _contains_table(sibling) or not all(_PAGE_FURNITURE.fullmatch(word)
+                                               for word in _node_text(sibling).split()):
+            return None
+    return header_rows
 
 
 def _lines_above_table(siblings, position) -> List[Tuple[str, int]]:
@@ -2375,8 +2438,22 @@ class EarningsRelease:
         tables = []
         doc_scale = self.detected_scale  # Use document-level scale as fallback
 
+        # The previous table and the header rows a table continuing it would take (GH #2331)
+        previous = None
+        # The FinancialTable of the previous table, whose scale, currency and statement type
+        # a table that continues it shares
+        previous_table = None
         for idx, table_node in enumerate(self.document.tables):
-            df = _extract_clean_dataframe(table_node)
+            continued_headers = _continued_headers(table_node, previous)
+            df = _extract_clean_dataframe(table_node, continued_headers=continued_headers)
+            continued_from = previous_table if df.attrs.get('_continued_headers') else None
+            previous_table = None
+            if table_node.headers:
+                previous = (table_node, table_node.headers)
+            elif continued_from is not None:
+                previous = (table_node, continued_headers)
+            else:
+                previous = None
 
             if df.empty or df.shape[0] < 2:
                 logger.debug(f"Skipping table {idx}: empty or insufficient rows (shape={df.shape})")
@@ -2409,6 +2486,21 @@ class EarningsRelease:
             periods = [c for c in df.columns
                       if c and str(c).strip() and _YEAR_PATTERN.search(str(c))]
 
+            if continued_from is not None:
+                # Only page furniture lies between this table and the one it continues, so
+                # the scale, currency and title printed above that one apply here too, unless
+                # this one states its own ("(euros in thousands)" in a row above its figures).
+                # Rows that alone do not say what statement they belong to keep its type
+                if _title_row_scale(table_node) is None:
+                    scale = continued_from.scale
+                if _currency_unit_cell(table_node) is None:
+                    currency = continued_from.currency
+                if share_scale is None:
+                    share_scale = continued_from.share_scale
+                title = title or continued_from.title
+                if statement_type == StatementType.UNKNOWN:
+                    statement_type = continued_from.statement_type
+
             table = FinancialTable(
                 dataframe=df,
                 scale=scale,
@@ -2421,6 +2513,7 @@ class EarningsRelease:
                 share_scale=share_scale,
             )
             tables.append(table)
+            previous_table = table
 
         return tables
 
@@ -2672,6 +2765,20 @@ def _title_rows(table_node):
             return
 
 
+def _title_row_scale(table_node) -> Optional[Scale]:
+    """The scale a table states in its title rows ("(in millions)"), else None."""
+    for row in _title_rows(table_node):
+        for cell in row.cells:
+            content = _without_share_unit(cell.content).lower()
+            if 'in millions' in content or '(millions)' in content:
+                return Scale.MILLIONS
+            elif 'in thousands' in content or '(thousands)' in content:
+                return Scale.THOUSANDS
+            elif 'in billions' in content or '(billions)' in content:
+                return Scale.BILLIONS
+    return None
+
+
 # No filer reports an amount near $10 trillion (JPMorgan's total assets are about $4.5T).
 _IMPLAUSIBLE_AMOUNT = 1e13
 
@@ -2728,15 +2835,9 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     # 3. Check the title rows: a statement often prints its company name, title,
     # "(Unaudited)" and period rows before "(in millions)" (Mueller Water: row 6;
     # GH #1779). Scanning only the first 3 rows missed it.
-    for row in _title_rows(table_node):
-        for cell in row.cells:
-            content = _without_share_unit(cell.content).lower()
-            if 'in millions' in content or '(millions)' in content:
-                return Scale.MILLIONS
-            elif 'in thousands' in content or '(thousands)' in content:
-                return Scale.THOUSANDS
-            elif 'in billions' in content or '(billions)' in content:
-                return Scale.BILLIONS
+    scale = _title_row_scale(table_node)
+    if scale is not None:
+        return scale
 
     # 4. Check footer rows
     if table_node.footer:
@@ -3538,7 +3639,7 @@ def _span_rows_above(table_node, date_header_rows: List[int], dated: bool = Fals
     return sorted(found)
 
 
-def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFrame:
+def _extract_clean_dataframe(table_node, fiscal_rows: bool = True, continued_headers=None) -> pd.DataFrame:
     """
     Extract a clean DataFrame from a TableNode using Cell metadata.
 
@@ -3549,6 +3650,11 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     - Detecting date headers from early data rows (no <thead>)
 
     ``fiscal_rows=False`` does not look for a row of fiscal labels among the data rows.
+
+    ``continued_headers`` are the header rows of the table this one continues (see
+    ``_continued_headers``). They label the columns only when the table has no header of its
+    own, neither header rows nor a date row among its data rows, and its values line up under
+    them; the DataFrame's ``_continued_headers`` attribute then says so (GH #2331).
     """
     header_cols = _extract_header_columns(table_node)
 
@@ -3561,6 +3667,7 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
         date_headers_from_rows, date_header_rows = _find_date_header_rows(table_node, fiscal_rows)
         bare_years = bool(date_headers_from_rows) and all(_is_bare_year(h) for h in date_headers_from_rows)
         span_header_rows = _span_rows_above(table_node, date_header_rows, dated=bare_years)
+    inherited = continued_headers if not (header_cols or date_header_rows) else None
 
     row_labels = []
     row_data = []
@@ -3576,7 +3683,7 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     skip_date_rows = any(_YEAR_PATTERN.search(h) or _PARTIAL_DATE.match(h) for h in date_headers_from_rows)
 
     header_texts = [[_header_text(c.content) for c in h if c.content.strip()]
-                    for h in (table_node.headers or [])]
+                    for h in (table_node.headers or inherited or [])]
     body_cells = _body_cells(table_node.rows)
     # The period named in the label column over the current block of rows, and each data row's
     block_period = _corner_period(table_node.headers or [], body_cells)
@@ -3650,7 +3757,7 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     # cell in that row is a column too, so its values stay out of the period columns (GH #1780).
     # A "Three Months Ended" row above a date row found among the data rows names the
     # period, so it stays part of the column label (GH #2076).
-    header_rows = table_node.headers or [table_node.rows[i].cells for i in date_header_rows]
+    header_rows = table_node.headers or inherited or [table_node.rows[i].cells for i in date_header_rows]
     if date_header_rows:
         spans = [row for row in table_node.headers if _is_span_row(row, dated=bare_years)]
         header_rows = spans + [table_node.rows[i].cells for i in span_header_rows + date_header_rows]
@@ -3664,14 +3771,17 @@ def _extract_clean_dataframe(table_node, fiscal_rows: bool = True) -> pd.DataFra
     if aligned is not None:
         columns, padded_data = aligned
         df = pd.DataFrame(padded_data, columns=columns)
-        return _finish_dataframe(df, row_labels, row_parent_contexts, scale_labels, row_block_periods)
+        df = _finish_dataframe(df, row_labels, row_parent_contexts, scale_labels, row_block_periods)
+        if inherited:
+            df.attrs['_continued_headers'] = True
+        return df
 
     # A row of fiscal labels (they carry no four-digit year) is a header only when its labels
     # line up with the values under them. The left-to-right fallback below would zip "FY24 |
     # FY25" spanning "Low | High | Low | High" onto the first two values, so such a table is
     # read with no fiscal-label header, as before (GH #2082).
     if date_headers_from_rows and not any(_YEAR_PATTERN.search(h) for h in date_headers_from_rows):
-        return _extract_clean_dataframe(table_node, fiscal_rows=False)
+        return _extract_clean_dataframe(table_node, fiscal_rows=False, continued_headers=continued_headers)
 
     num_cols = len(header_cols) if header_cols else max(len(r) for r in row_data)
 
