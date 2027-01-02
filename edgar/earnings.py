@@ -362,6 +362,57 @@ def _row_type_from_cells(row_type: RowType, marks: Optional[str]) -> RowType:
     return row_type
 
 
+_PERCENTAGE_COLUMN = re.compile(
+    r'\bpercentage\b'
+    r'|\b(?:effective\s+)?tax\s+rate\b'
+    r'|\b(?:gross|operating|profit|net|ebitda|pretax|pre-tax|contribution)\s+(?:profit\s+|income\s+)?margin\b',
+    re.IGNORECASE,
+)
+_CURRENCY_OR_SCALE_COLUMN = re.compile(
+    r'\$|€|£|¥|\busd\b|\beur\b|\bgbp\b|\bjpy\b|\bdollars?\b|\byen\b|\beuros?\b'
+    r'|\bin\s+(?:millions|billions|thousands)\b',
+    re.IGNORECASE,
+)
+_AMOUNT_OR_CURRENCY_COLUMN = re.compile(
+    r'\$|€|£|¥|\bamount\b|\busd\b|\beur\b|\bgbp\b|\bjpy\b|\bcad\b|\bchf\b'
+    r'|\bdollars?\b|\byen\b|\beuros?\b|\bpounds?\b',
+    re.IGNORECASE,
+)
+_SHARES_COLUMN = re.compile(
+    r'\b(?:weighted[\s-]average\s+(?:diluted\s+|basic\s+)?shares'
+    r'|(?:basic|diluted|common|diluted\s+common)\s+shares'
+    r'|share\s+count)\b',
+    re.IGNORECASE,
+)
+
+
+_EXCEPT_CLAUSE = re.compile(r'\bexcept\b[^,;)]*', re.IGNORECASE)
+
+
+def _column_unit_type(header: str) -> Optional[RowType]:
+    """Explicit unit-based RowType when a column header names a unit, else None (GH #2178).
+
+    Columns such as "Effective Tax Rate", "Operating Profit Margin", "Profit per Share",
+    "Earnings per share - diluted", or "Diluted Shares" declare the unit of their values.
+    Change columns ("% Change", "Inc/(Dec)") return None because they are already excluded.
+    Headers with exception clauses such as "($ billions, except EPS)" or
+    "(in millions, except per share data)" do not declare a unit.
+    """
+    if _is_change_column(header):
+        return None
+    text = _EXCEPT_CLAUSE.sub(' ', ' '.join(str(header).split()))
+    per_share_input = _per_share_input(text, '')
+    if per_share_input is not None:
+        return per_share_input
+    if _classify_row_type(text) == RowType.PER_SHARE:
+        return RowType.PER_SHARE
+    if _SHARES_COLUMN.search(text) and not _AMOUNT_OR_CURRENCY_COLUMN.search(text):
+        return RowType.SHARES
+    if _PERCENTAGE_COLUMN.search(text) and not _CURRENCY_OR_SCALE_COLUMN.search(text):
+        return RowType.PERCENTAGE
+    return None
+
+
 # ── Period header parsing ──────────────────────────────────────────────────
 
 # A month written out or cut short, the full names first so "June" is not read as "Jun"
@@ -1493,6 +1544,41 @@ class FinancialTable:
             return self.row_types.get(label, RowType.AMOUNT)
         return RowType.AMOUNT
 
+    def _column_unit_types(self) -> Dict[int, RowType]:
+        """Explicit unit-based RowType by column position for non-change columns (GH #2178)."""
+        return {
+            col_pos: unit_type
+            for col_pos, col in enumerate(self.dataframe.columns)
+            if (unit_type := _column_unit_type(str(col))) is not None
+        }
+
+    def _cell_row_type(
+        self,
+        label: str,
+        pos: int,
+        col_pos: int,
+        column_unit_types: Optional[Dict[int, RowType]] = None,
+        row_marks: Optional[List[Optional[str]]] = None,
+    ) -> RowType:
+        """Resolve the RowType for cell (pos, col_pos).
+
+        When a table has columns whose headers name a unit ("Effective Tax Rate",
+        "Operating Profit Margin", "Earnings per share - diluted", "Diluted Shares"),
+        column headers decide the cell type for unit-naming columns, rows whose numeric
+        cells all carry '%' stay PERCENTAGE, and share-count rows stay SHARES in columns
+        that do not name a unit (GH #2178). Tables with no unit-naming column keep row typing.
+        """
+        if column_unit_types:
+            if row_marks and pos < len(row_marks) and row_marks[pos] == 'percent':
+                return RowType.PERCENTAGE
+            col_unit = column_unit_types.get(col_pos)
+            if col_unit is not None:
+                return col_unit
+            if self.get_row_type(label, pos) == RowType.SHARES:
+                return RowType.SHARES
+            return RowType.AMOUNT
+        return self.get_row_type(label, pos)
+
     @property
     def per_share_rows(self) -> pd.DataFrame:
         """Return only per-share rows (EPS, dividends per share, etc.)."""
@@ -1504,7 +1590,7 @@ class FinancialTable:
     def scaled_dataframe(self) -> pd.DataFrame:
         """Return DataFrame with numeric values scaled by the detected scale factor.
 
-        Only AMOUNT rows are scaled. PER_SHARE, SHARES, and PERCENTAGE rows
+        Only AMOUNT cells are scaled. PER_SHARE, SHARES, and PERCENTAGE cells
         are left unchanged since they should not be multiplied by the table's
         scale factor. Columns whose header contains '%' and names no scale
         (YoY/QoQ change columns) are left unchanged too.
@@ -1513,10 +1599,10 @@ class FinancialTable:
             return self.dataframe.copy()
 
         df = self.dataframe.copy()
-        # Only scale AMOUNT rows — skip PER_SHARE, SHARES, PERCENTAGE
-        skip_positions = {pos for pos, idx in enumerate(df.index)
-                          if self.get_row_type(str(idx), pos) != RowType.AMOUNT}
-        skip_labels = {str(df.index[pos]) for pos in skip_positions}
+        column_unit_types = self._column_unit_types()
+        row_marks = df.attrs.get('_row_marks') or []
+        if len(row_marks) != len(df):
+            row_marks = [None] * len(df)
 
         for col_idx in range(len(df.columns)):
             header = str(df.columns[col_idx])
@@ -1527,10 +1613,10 @@ class FinancialTable:
             col_series = df.iloc[:, col_idx]
             numeric = pd.to_numeric(col_series, errors='coerce')
             mask = numeric.notna()
-            # Zero out mask for non-amount rows
-            for label in skip_labels:
-                if label in df.index:
-                    mask[label] = False
+            # Zero out mask for non-amount cells
+            for pos, idx in enumerate(df.index):
+                if self._cell_row_type(str(idx), pos, col_idx, column_unit_types, row_marks) != RowType.AMOUNT:
+                    mask.iloc[pos] = False
             df.iloc[mask.values, col_idx] = numeric[mask] * self.scale.value
         return df
 
@@ -1783,6 +1869,15 @@ class FinancialTable:
         if len(block_periods) != len(df):
             block_periods = [None] * len(df)
 
+        # When a table has columns whose headers name a unit ("Effective Tax Rate",
+        # "Operating Profit Margin", "Earnings per share - diluted"), the column headers
+        # decide the type for that table and other columns scale as amounts regardless of
+        # the row label (GH #2178). Tables with no such column keep row-based typing.
+        column_unit_types = self._column_unit_types()
+        row_marks = df.attrs.get('_row_marks') or []
+        if len(row_marks) != len(df):
+            row_marks = [None] * len(df)
+
         # Columns are read by position: two periods may share a label ("September 30,")
         for col_pos, col in enumerate(df.columns):
             # A "% Change" column holds percentages, not amounts for a period (GH #1780)
@@ -1797,7 +1892,7 @@ class FinancialTable:
             for pos, idx_label in enumerate(df.index):
                 period_info = by_block.get(block_periods[pos], column_period)
                 label = str(idx_label)
-                row_type = self.get_row_type(label, pos)
+                row_type = self._cell_row_type(label, pos, col_pos, column_unit_types, row_marks)
 
                 raw_val = df.iloc[pos, col_pos]
                 # Skip non-numeric cells (headers, subtitles, NaN)
@@ -3826,7 +3921,10 @@ def _finish_dataframe(df: pd.DataFrame, row_labels: List[str], row_parent_contex
     # Change columns ("% Change") carry a "%" on every row, so they are left out.
     periods = [i for i, col in enumerate(df.columns) if not _is_change_column(col)]
     df.attrs['_row_marks'] = [
-        _row_marks([str(row[i]) for i in periods if row[i] is not None])
+        _row_marks([
+            str(row[i]) for i in periods
+            if row[i] is not None and not (pd.api.types.is_scalar(row[i]) and pd.isna(row[i]))
+        ])
         for row in df.itertuples(index=False)
     ]
 
