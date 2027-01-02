@@ -143,3 +143,25 @@ def test_a_continued_table_keeps_the_scale_currency_and_statement_type():
     assert second.statement_type == first.statement_type == StatementType.INCOME_STATEMENT
     fact = second.to_facts_dataframe().iloc[0]
     assert (fact["numeric_value"], fact["unit"]) == (1_020_000.0, "EUR")
+
+
+def test_a_continued_table_that_states_its_own_unit_keeps_it():
+    """A part that says "(euros in thousands)" over its figures is not in the millions of
+    dollars of the part above it."""
+    header = ('<thead><tr><td></td><td colspan="2">2024</td><td colspan="2">2023</td></tr></thead>')
+
+    def line(label, this_year="", last_year=""):
+        return f"<tr><td>{label}</td><td></td><td>{this_year}</td><td></td><td>{last_year}</td></tr>"
+
+    html = ("<html><body><div><p>CONSOLIDATED STATEMENTS OF OPERATIONS</p><p>(In millions)</p>"
+            "<table>" + header + line("Net sales", "9,000", "8,000") + line("Cost of sales", "5,000", "4,500")
+            + line("Operating income", "2,000", "1,500") + "</table><div>(more)</div><div>5</div>"
+            "<table>" + line("(euros in thousands)") + line("North America", "41,020", "31,010")
+            + line("Europe", "21,030", "11,040") + "</table></div></body></html>")
+    first, second = _release(html).tables
+
+    assert list(second.dataframe.columns) == list(first.dataframe.columns) == ["2024", "2023"]
+    assert (first.scale, first.currency) == (Scale.MILLIONS, "USD")
+    assert (second.scale, second.currency) == (Scale.THOUSANDS, "EUR")
+    fact = second.to_facts_dataframe().iloc[0]
+    assert (fact["numeric_value"], fact["unit"]) == (41_020_000.0, "EUR")

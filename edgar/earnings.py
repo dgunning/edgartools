@@ -952,11 +952,17 @@ def _table_unit_cells(table_node):
             if isinstance(t, str) and 0 < len(t) <= 60 and Scale.detect(t) != Scale.UNITS]
 
 
+def _currency_unit_cell(table_node) -> Optional[str]:
+    """The first of a table's own unit cells that names a currency ("(euros in thousands)")."""
+    return next((text for text in _table_unit_cells(table_node)
+                 if _names_currency(text) or _OTHER_CURRENCY.search(text)), None)
+
+
 def _table_currency(table_node, context):
     """Currency of one table: its own unit cells first, then the nearest declaration, else USD."""
-    for text in _table_unit_cells(table_node):
-        if _names_currency(text) or _OTHER_CURRENCY.search(text):
-            return _currency(text)
+    unit_cell = _currency_unit_cell(table_node)
+    if unit_cell is not None:
+        return _currency(unit_cell)
     units = _declared_table_units(context)
     return units[1] if units else 'USD'
 
@@ -2482,11 +2488,15 @@ class EarningsRelease:
 
             if continued_from is not None:
                 # Only page furniture lies between this table and the one it continues, so
-                # the scale, currency and title printed above that one apply here too, and
-                # rows that alone do not say what statement they belong to keep its type
-                scale = continued_from.scale
-                currency = continued_from.currency
-                share_scale = continued_from.share_scale
+                # the scale, currency and title printed above that one apply here too, unless
+                # this one states its own ("(euros in thousands)" in a row above its figures).
+                # Rows that alone do not say what statement they belong to keep its type
+                if _title_row_scale(table_node) is None:
+                    scale = continued_from.scale
+                if _currency_unit_cell(table_node) is None:
+                    currency = continued_from.currency
+                if share_scale is None:
+                    share_scale = continued_from.share_scale
                 title = title or continued_from.title
                 if statement_type == StatementType.UNKNOWN:
                     statement_type = continued_from.statement_type
@@ -2755,6 +2765,20 @@ def _title_rows(table_node):
             return
 
 
+def _title_row_scale(table_node) -> Optional[Scale]:
+    """The scale a table states in its title rows ("(in millions)"), else None."""
+    for row in _title_rows(table_node):
+        for cell in row.cells:
+            content = _without_share_unit(cell.content).lower()
+            if 'in millions' in content or '(millions)' in content:
+                return Scale.MILLIONS
+            elif 'in thousands' in content or '(thousands)' in content:
+                return Scale.THOUSANDS
+            elif 'in billions' in content or '(billions)' in content:
+                return Scale.BILLIONS
+    return None
+
+
 # No filer reports an amount near $10 trillion (JPMorgan's total assets are about $4.5T).
 _IMPLAUSIBLE_AMOUNT = 1e13
 
@@ -2811,15 +2835,9 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     # 3. Check the title rows: a statement often prints its company name, title,
     # "(Unaudited)" and period rows before "(in millions)" (Mueller Water: row 6;
     # GH #1779). Scanning only the first 3 rows missed it.
-    for row in _title_rows(table_node):
-        for cell in row.cells:
-            content = _without_share_unit(cell.content).lower()
-            if 'in millions' in content or '(millions)' in content:
-                return Scale.MILLIONS
-            elif 'in thousands' in content or '(thousands)' in content:
-                return Scale.THOUSANDS
-            elif 'in billions' in content or '(billions)' in content:
-                return Scale.BILLIONS
+    scale = _title_row_scale(table_node)
+    if scale is not None:
+        return scale
 
     # 4. Check footer rows
     if table_node.footer:
