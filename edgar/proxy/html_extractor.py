@@ -79,6 +79,9 @@ def _classify_proposal(description: str) -> ProposalType:
 
 # ── Board recommendation extraction ──────────────────────────────────
 
+# "IN FAVOR OF Proposal 2" is a FOR, but 'IN FAVOR OF "ONE YEAR" ON PROPOSAL 4' picks a frequency
+_ADVICE_RE = r'(FOR|AGAINST|ABSTAIN|IN\s+FAVOU?R\s+OF(?!\s+["\u201c]?(?:ONE|TWO|THREE|[1-3])\s+YEARS?\b))'
+
 _RECOMMENDATION_PATTERNS = [
     re.compile(
         r'board\s+(?:of\s+(?:directors|trustees)\s+)?'
@@ -86,14 +89,14 @@ _RECOMMENDATION_PATTERNS = [
         r'has\s+(?:(?:unanimously|therefore|also)\s+)?recommended)\s+'
         r'(?:(?:that\s+)?(?:(?:the|our|all)\s+)?(?:you|shareholders?|stockholders?)\s+vote\s+|'
         r'a\s+vote\s+|voting\s+)?'
-        r'["\u201c]?(FOR|AGAINST|ABSTAIN)\b',
+        rf'["\u201c]?{_ADVICE_RE}\b',
         re.I,
     ),
     # Other subjects and longer wordings: "the directors recommend that shareholders vote FOR",
     # "Management recommends ...", "the Board of Directors of each Trust recommends that you vote FOR"
     re.compile(
-        r'\b(?:board|directors|trustees|management)\b[^.:;]{0,60}?\brecommends?\b[^.:;]{0,60}?'
-        r'\bvot(?:e|ing)\s+["\u201c]?(FOR|AGAINST|ABSTAIN)\b',
+        r'\b(?:board|directors|trustees|management)\b[^.:;]{0,60}?(?<!\bnot\s)\brecommends?\b[^.:;]{0,60}?'
+        rf'\bvot(?:e|ing)\s+["\u201c]?{_ADVICE_RE}\b',
         re.I,
     ),
     re.compile(r'recommendation\s*:\s*(?:a\s+)?(?:vote\s+)?["\u201c]?(FOR|AGAINST|ABSTAIN)\b', re.I),
@@ -152,6 +155,11 @@ _NEXT_PROPOSAL_HEADING_RE = re.compile(
 _MANAGEMENT_TYPES = frozenset({'director_election', 'auditor_ratification', 'say_on_pay'})
 
 
+def _recommendation_value(wording: str) -> str:
+    """'FOR', 'AGAINST' or 'ABSTAIN' from the matched wording; "in favor of" means FOR."""
+    return 'FOR' if wording[:2].upper() == 'IN' else wording.upper()
+
+
 def _is_director_only_target(clause: str) -> bool:
     cleaned = clause.replace('"', '').replace('\u201c', '').replace('\u201d', '')
     return bool(_DIRECTOR_ONLY_RE.search(cleaned)) and not bool(_OTHER_SUBJECT_RE.search(cleaned))
@@ -184,7 +192,7 @@ def _recommends_nominees(text: str) -> bool:
     """True when the board recommends a vote FOR its nominees in so many words, anywhere in ``text``."""
     for pattern in _RECOMMENDATION_PATTERNS[:2]:
         for m in pattern.finditer(text):
-            if m.group(1).upper() != 'FOR' or re.search(r'\bnot\b', m.group(0), re.I):
+            if _recommendation_value(m.group(1)) != 'FOR' or re.search(r'\bnot\b', m.group(0), re.I):
                 continue
             clause = _SENTENCE_SPLIT_RE.split(_WRAPPED_CLAUSE_RE.sub(r'\1 ', text[m.end():m.end() + 300]), maxsplit=1)[0]
             if _is_director_only_target(clause):
@@ -243,7 +251,7 @@ def _extract_recommendation(
         if is_column_header and (explicit_only or saw_other_target):
             continue
         for m in pattern.finditer(normalized):
-            rec = m.group(1).upper()
+            rec = _recommendation_value(m.group(1))
             if proposal_num is None:
                 return rec
             if is_column_header:

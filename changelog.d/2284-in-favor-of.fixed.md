@@ -1,0 +1,1 @@
+**`ProxyStatement.voting_proposals` did not read "recommends a vote IN FAVOR OF".** `board_recommendation` was `None` for proposals 2 and 3 of Cavium's 2012 proxy (`0001193125-12-178826`), now FOR. Advice such as "in favor of 'one year'" on the frequency of pay votes stays `None`. (GH #2284)

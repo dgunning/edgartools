@@ -31,7 +31,8 @@ Three more, recorded against main (c3850956) on 2027-01-01, cover answers that w
 still blank after the first fix because the board's words sat outside the search:
 - Walt Disney 2022 DEF 14A (0001193125-22-012592): "FOR the following proposals:"
   heads the ballot lines numbered 2 and 3 on the proxy card
-- Cavium 2012 DEF 14A (0001193125-12-178826): "FOR the following:" heads ballot line 1
+- Cavium 2012 DEF 14A (0001193125-12-178826): "FOR the following:" heads ballot line 1.
+  Its proposals 2 and 3 are recommended with "A VOTE IN FAVOR OF", which was not read
 - Marygold 2026 DEF 14A (0001493152-26-043868): "FOR THE ELECTION OF EACH DIRECTOR
   NOMINEE" follows 27,000 characters of biographies, past the 12,000 searched
   (NextEra 2026, 0001104659-26-038551, has the same cause at 42,000 characters)
@@ -440,6 +441,37 @@ class TestRecommendationOutsideTheSearchedSection:
         props = {p.number: p.board_recommendation for p in extract_voting_proposals(self._long_election(sentence))}
         assert props[1] is None
 
+    @pytest.mark.parametrize("sentence, expected", [
+        ("THE BOARD OF DIRECTORS RECOMMENDS A VOTE IN FAVOR OF PROPOSAL 2.", "FOR"),  # Cavium 2012
+        ("The Board unanimously recommends that shareholders vote in favor of the ratification.", "FOR"),  # CubeSmart 2022
+        ("The Board recommends voting in favour of Proposals 2 and 3.", "FOR"),
+        ("THE BOARD OF DIRECTORS RECOMMENDS A VOTE IN FAVOR OF PROPOSAL 3.", None),
+        # Cavium 2017 (0001193125-17-140732): picks a frequency, does not back a proposal
+        ("THE BOARD OF DIRECTORS RECOMMENDS A VOTE IN FAVOR OF \u201cONE YEAR\u201d ON PROPOSAL 2", None),
+        # Walmart 2023 (0000104169-23-000034): a list of the voting choices
+        ("Voting choices and board recommendation: \u2022 vote in favor of the ratification;", None),
+        ("The Board does not recommend voting in favor of Proposal 2.", None),
+    ])
+    def test_vote_in_favor_of_is_a_for(self, sentence, expected):
+        assert _extract_recommendation(f"Proposal 2: Ratification of Auditors\n{sentence}\n", proposal_num=2) == expected
+
+    def test_in_favor_of_keeps_shareholder_proposals_against(self):
+        """Enphase 2020 (0001463101-20-000053): proposals 3 and 5 in favor, 4 against."""
+        text = (
+            "PROPOSAL 1 ELECTION OF DIRECTORS\n"
+            "THE BOARD OF DIRECTORS RECOMMENDS A VOTE IN FAVOR OF THE NAMED NOMINEES.\n"
+            "PROPOSAL 3 APPROVAL OF AMENDMENT TO THE CERTIFICATE OF INCORPORATION\n"
+            "THE BOARD OF DIRECTORS RECOMMENDS A VOTE IN FAVOR OF PROPOSAL 3.\n"
+            "Enphase Energy, Inc. | 2020 Proxy Statement | 18\n"
+            "PROPOSAL 4 STOCKHOLDER PROPOSAL REGARDING SUSTAINABILITY REPORTING\n"
+            "THE BOARD OF DIRECTORS RECOMMENDS A VOTE AGAINST PROPOSAL NO. 4 FOR THE FOLLOWING REASONS:\n"
+            "Our board of directors does not believe that producing this report would be a productive use of resources.\n"
+            "PROPOSAL 5 RATIFICATION OF SELECTION OF INDEPENDENT ACCOUNTING FIRM\n"
+            "THE BOARD OF DIRECTORS RECOMMENDS A VOTE IN FAVOR OF THIS PROPOSAL 5.\n"
+        )
+        props = {p.number: p.board_recommendation for p in extract_voting_proposals(text)}
+        assert props == {1: "FOR", 3: "FOR", 4: "AGAINST", 5: "FOR"}
+
 
 class TestRecommendationCommittedFixtures:
     def test_amzn_and_ko_2026_def14a_recommendations_preserved(self):
@@ -496,6 +528,9 @@ def test_cavium_2012_def14a_recommends_its_nominee():
     props = {p.number: p for p in extract_voting_proposals(_load_url_text(CAVM_2012_URL))}
     assert props[1].proposal_type == "director_election"
     assert props[1].board_recommendation == "FOR"
+    # "THE BOARD OF DIRECTORS RECOMMENDS A VOTE IN FAVOR OF PROPOSAL 2." (and 3)
+    assert props[2].board_recommendation == "FOR"
+    assert props[3].board_recommendation == "FOR"
 
 
 @pytest.mark.vcr
