@@ -118,7 +118,7 @@ Not all 40-F filers include a standalone MD&A exhibit. Filers like Manulife (MFC
 
 ## AIF Section Properties
 
-The AIF follows Canadian NI 51-102 structure. FortyF detects section headings via regex and exposes them as named properties. All return `str` (plain text of that section) or `None` if the section is not found.
+The AIF follows Canadian NI 51-102 structure. When a linked table of contents points to matching headings in document order, FortyF uses those headings to define section boundaries. Otherwise it scans the plain text for familiar headings. Named properties return the section text as a `str` or `None` if the section is absent.
 
 | Property | Type | Description |
 |----------|------|-------------|
@@ -171,13 +171,13 @@ For sections beyond the named properties, use the generic lookup interface.
 | Property / Method | Type | Description |
 |-------------------|------|-------------|
 | `items` | `List[str]` | All detected section names (Title Case) |
-| `forty_f[key]` | `str` or `None` | Look up any section by name |
+| `forty_f[key]` | `str` or `None` | Look up a section by name. An empty key returns `None`. |
 
 ### Lookup Rules
 
 - **Exact match** (case-insensitive): `forty_f["Risk Factors"]`
 - **Keyword containment**: `forty_f["business"]` matches "Description Of The Business"
-- **Missing sections**: return `None`
+- For a missing section, `forty_f[key]` raises `SectionNotFoundError`. Use `forty_f.get(key)` to receive `None`.
 - **Non-string keys**: raise `TypeError`
 
 ### Usage for Datasets
@@ -185,8 +185,7 @@ For sections beyond the named properties, use the generic lookup interface.
 ```python
 # Discover what sections a filer includes
 print(forty_f.items)
-# ['Corporate Structure', 'Description Of The Business', 'Risk Factors',
-#  'Dividends', 'Directors And Officers', 'Legal Proceedings', ...]
+# Shopify FY2023 includes 'Dividends And Distributions' and 'Capital Structure'.
 
 # Extract a section by name
 section_text = forty_f["Market For Securities"]
@@ -279,7 +278,7 @@ df = pd.DataFrame(records)
 
 ## Notes for Implementation
 
-1. **AIF is Always a Single HTML File** — All AIF sections are embedded in one monolithic HTML document. They are not separate attachments. Section boundaries are detected via regex on the plain text.
+1. **AIF section boundaries** — A linked chapter ends at the next verified heading. For example, Shopify's FY2023 dividend policy ends before the Capital Structure chapter. Use `forty_f["Capital Structure"]` to retrieve that chapter by its title.
 
 2. **Two HTML Formats** — Workiva-generated AIFs use sequential HTML with `<div id="...">` anchors. CSS-positioned AIFs (e.g. Manulife) use absolute positioning but DOM order equals reading order, so `get_text()` works correctly for both.
 

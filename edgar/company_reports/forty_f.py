@@ -1,5 +1,6 @@
 """Form 40-F annual report for Canadian MJDS filers."""
 import re
+from bisect import bisect_right
 from functools import cached_property
 from typing import List, Optional, Tuple
 
@@ -344,6 +345,99 @@ def _find_first_clean_match(text: str, pattern: str, min_pos: int):
     return None
 
 
+def _linked_aif_positions(html: str, text: str) -> List[Tuple[int, str]]:
+    """Use a linked AIF contents table only when its rows agree with the body."""
+    from lxml import etree
+    from lxml.html import fromstring
+
+    from edgar.documents.utils.html_utils import create_lxml_parser
+
+    # Keep offsets in the same coordinate system as html_to_text().
+    root = fromstring(html.encode('utf-8', errors='replace'), parser=create_lxml_parser())
+    etree.strip_elements(root, 'script', 'style', 'template', with_tail=False)
+    for table in root.xpath('.//table[.//a[starts-with(@href, "#")]]'):
+        entries = []
+        in_contents = False
+        for row in table.xpath('./tr | ./tbody/tr | ./thead/tr'):
+            cells = row.xpath('./td | ./th')
+            if not cells:
+                continue
+            title = ' '.join(cells[0].text_content().split())
+            if title.upper() == 'TABLE OF CONTENTS' or (
+                title.upper() == 'SECTION' and any(c.text_content().strip().upper() == 'PAGE NUMBER' for c in cells[1:])
+            ):
+                in_contents = True
+                continue
+            if not in_contents or not title:
+                continue
+            # The title, page number, or both can link to the same anchor.
+            targets = set(row.xpath('.//a/@href'))
+            if len(targets) != 1:
+                break
+            target = targets.pop()
+            if not target.startswith('#') or len(target) == 1:
+                break
+            entries.append((target[1:], title))
+        else:
+            known = sum(any(re.search(pattern, title, re.IGNORECASE) for pattern in _SECTION_PATTERNS)
+                        for _, title in entries)
+            if known >= 2 and len({title.casefold() for _, title in entries}) == len(entries):
+                return _verify_aif_targets(root, table, entries, text)
+    return []
+
+
+def _verify_aif_targets(root, table, entries, text: str) -> List[Tuple[int, str]]:
+    """Reject ambiguous, out-of-order or partial links rather than joining unrelated chapters."""
+    from lxml import etree
+
+    offsets = {}
+    block_ends = []
+    offset = 0
+    table_end = 0
+    for event, node in etree.iterwalk(root, events=('start', 'end')):
+        if event == 'start':
+            anchor = node.get('id') or (node.get('name') if node.tag == 'a' else None)
+            if anchor:
+                offsets[anchor] = offset if anchor not in offsets else None
+            offset += len(node.text or '')
+        else:
+            if node is table:
+                table_end = offset
+            if node.tag in ('div', 'p', 'td', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'):
+                block_ends.append(offset)
+            offset += len(node.tail or '')
+
+    def next_block(start):
+        idx = bisect_right(block_ends, start)
+        end = block_ends[idx] if idx < len(block_ends) else len(text)
+        return end, ' '.join(text[start:end].split())
+
+    positions = []
+    earliest = table_end
+    for anchor, title in entries:
+        start = offsets.get(anchor)
+        if start is None or start < earliest:
+            return []
+        end, block = next_block(start)
+        # A page break can separate the anchor and title. The first link can
+        # also precede the AIF masthead and issuer name (Shopify).
+        if re.fullmatch(r'Page\s*\|\s*\d+', block, re.IGNORECASE):
+            start = end
+            end, block = next_block(start)
+        if not positions and block.upper() == 'ANNUAL INFORMATION FORM':
+            start, _ = next_block(end)
+            end, block = next_block(start)
+        # Appendix headings sometimes print just the exhibit number.
+        if block.casefold() != title.casefold() and not (
+            re.fullmatch(r'Schedule \d+|Exhibit [A-Z]', block, re.IGNORECASE)
+            and title.casefold().startswith(block.casefold() + ' - ')
+        ):
+            return []
+        positions.append((start, title))
+        earliest = end
+    return positions
+
+
 def _find_section_positions(full_text: str) -> List[Tuple[int, str]]:
     """Detect all NI 51-102 section headers and their positions in AIF text."""
     min_content_pos = min(max(5000, int(len(full_text) * 0.03)), 10_000)
@@ -365,20 +459,27 @@ def _find_section_positions(full_text: str) -> List[Tuple[int, str]]:
     return deduped
 
 
-def _extract_section_text(full_text: str, positions: List[Tuple[int, str]], idx: int) -> str:
+def _extract_section_text(full_text: str, positions: List[Tuple[int, str]], idx: int, *, linked=False) -> str:
     """Extract text for section at *idx*, ending where the next section begins."""
     start = positions[idx][0]
     end = positions[idx + 1][0] if idx + 1 < len(positions) else len(full_text)
-    return re.sub(r'\s+', ' ', full_text[start:end]).strip()
+    passage = re.sub(r'\s+', ' ', full_text[start:end]).strip()
+    if linked:
+        # html_to_text concatenates adjacent blocks. Keep the heading
+        # separate from the opening sentence and drop the next page marker.
+        passage = re.sub(r'\s*Page\s*\|\s*\d+$', '', passage, flags=re.IGNORECASE)
+        title = positions[idx][1]
+        if passage[:len(title)].casefold() == title.casefold():
+            passage = (passage[:len(title)] + ' ' + passage[len(title):].lstrip()).rstrip()
+    return passage
 
 
-def _extract_business_section(full_text: str) -> Optional[str]:
+def _extract_business_section(full_text: str, positions: List[Tuple[int, str]], *, linked=False) -> Optional[str]:
     """Extract the business description section from AIF plain text.
 
     Uses the shared section-detection pipeline, then extracts text for
     the business section bounded by the next detected section.
     """
-    positions = _find_section_positions(full_text)
     if not positions:
         return None
 
@@ -390,7 +491,7 @@ def _extract_business_section(full_text: str) -> Optional[str]:
            upper.startswith('BUSINESS OF') or \
            upper.startswith('BUSINESS OVERVIEW') or \
            upper.startswith('BUSINESS OPERATIONS'):
-            return _extract_section_text(full_text, positions, idx)
+            return _extract_section_text(full_text, positions, idx, linked=linked)
 
     # Fallback: use start/end pattern matching (original algorithm)
     min_content_pos = min(max(5000, int(len(full_text) * 0.03)), 10_000)
@@ -553,7 +654,7 @@ class FortyF(CompanyReport):
         text = self.aif_text
         if text is None:
             return None
-        return _extract_business_section(text)
+        return _extract_business_section(text, self._section_positions, linked=bool(self._aif_toc))
 
     # -- Named section properties (NI 51-102 high-frequency sections) --------
     #
@@ -594,18 +695,29 @@ class FortyF(CompanyReport):
     # -- Section listing / lookup --------------------------------------------
 
     @cached_property
+    def _aif_toc(self) -> List[Tuple[int, str]]:
+        text = self.aif_text
+        if not text or not re.search(r'table\s+of\s+contents', text, re.IGNORECASE):
+            return []
+        html = self.aif_html
+        return _linked_aif_positions(html, text) if html else []
+
+    @cached_property
     def _section_positions(self) -> List[Tuple[int, str]]:
         """Detected sections as (start_position, Title Case name) pairs."""
         text = self.aif_text
         if text is None:
             return []
-        positions = _find_section_positions(text)
+        positions = self._aif_toc or _find_section_positions(text)
         return [(pos, name.title()) for pos, name in positions]
 
     @cached_property
     def items(self) -> List[str]:
         """Detected AIF sections (Canadian NI 51-102 headings, not US Item numbers)."""
-        return [name for _, name in self._section_positions]
+        # Keep the public lookup key used by the heading scan, even when
+        # the linked title also mentions regulatory actions.
+        return ['Legal Proceedings' if name == 'Legal Proceedings And Regulatory Actions' else name
+                for _, name in self._section_positions]
 
     def __getitem__(self, key: str) -> Optional[str]:
         """Look up a section by name.
@@ -630,8 +742,8 @@ class FortyF(CompanyReport):
         """The AIF heading lookup behind `forty_f[name]` and `forty_f.section(name)`.
 
         Returns `(section, text)` or None; see `CompanyReport._resolve_section`.
-        A 40-F has no Item structure, so the AIF text is cut at detected
-        headings rather than read from a detected section.
+        Use verified AIF contents links when available, then the plain-text
+        heading scan for filings without a usable linked table.
         """
         if not isinstance(key, str):
             raise TypeError(f"Section key must be a string, got {type(key).__name__}")
@@ -652,12 +764,11 @@ class FortyF(CompanyReport):
                         lambda name: key_lower in name.lower()):
             for idx, (_, name) in enumerate(positions):
                 if matches(name):
-                    section_text = _extract_section_text(text, positions, idx)
-                    # Heading-scan evidence, the same kind the pattern
-                    # extractor uses, so it carries that tier's confidence.
+                    section_text = _extract_section_text(text, positions, idx, linked=bool(self._aif_toc))
                     return text_only_section(
                         name.lower().replace(' ', '_'), name, section_text,
-                        detection_method='aif_heading', confidence=0.7), section_text
+                        detection_method='toc' if self._aif_toc else 'aif_heading',
+                        confidence=0.95 if self._aif_toc else 0.7), section_text
         return None
 
     # -- LLM context ---------------------------------------------------------
