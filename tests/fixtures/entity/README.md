@@ -26,5 +26,15 @@ json.dump(raw, open("ies_netincome_companyfacts.json", "w"), indent=1)
 PY
 ```
 
+## `akam_ttm_revenue_companyfacts.json`, `nee_ttm_revenue_companyfacts.json`
+
+SEC's company facts for Akamai (CIK 1086222) and NextEra Energy (CIK 753308), downloaded 2027-01-01 and trimmed to
+their revenue concepts. Every kept fact is copied verbatim from SEC's response.
+Used by `tests/issues/regression/test_issue_2326.py`.
+
+- Akamai: `Revenues` (last used 2018-03-31) and `RevenueFromContractWithCustomerIncludingAssessedTax`.
+- NextEra: `Revenues` (last used 2013-09-30), `RegulatedAndUnregulatedOperatingRevenue` and
+  `RevenueFromContractWithCustomerIncludingAssessedTax`.
+
 Other fixtures in this directory have their own provenance; see `statements_as_of/README.md`
 for the Kraft Heinz company facts.
