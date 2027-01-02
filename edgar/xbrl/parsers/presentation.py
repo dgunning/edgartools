@@ -67,7 +67,7 @@ class PresentationParser(BaseParser):
     def parse_presentation(self, file_path: Union[str, Path]) -> None:
         """Parse presentation linkbase file and build presentation trees."""
         try:
-            content = Path(file_path).read_text()
+            content = Path(file_path).read_text(encoding="utf-8")
             self.parse_presentation_content(content)
         except Exception as e:
             raise XBRLProcessingError(f"Error parsing presentation file {file_path}: {str(e)}") from e

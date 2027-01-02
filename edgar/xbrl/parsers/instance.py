@@ -475,7 +475,7 @@ class InstanceParser(BaseParser):
     def parse_instance(self, file_path: Union[str, Path]) -> None:
         """Parse instance document file and extract contexts, facts, and units."""
         try:
-            content = Path(file_path).read_text()
+            content = Path(file_path).read_text(encoding="utf-8")
             self.parse_instance_content(content)
         except Exception as e:
             raise XBRLProcessingError(f"Error parsing instance file {file_path}: {str(e)}") from e

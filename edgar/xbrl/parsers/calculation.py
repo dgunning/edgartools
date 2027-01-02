@@ -80,7 +80,7 @@ class CalculationParser(BaseParser):
     def parse_calculation(self, file_path: Union[str, Path]) -> None:
         """Parse calculation linkbase file and build calculation trees."""
         try:
-            content = Path(file_path).read_text()
+            content = Path(file_path).read_text(encoding="utf-8")
             self.parse_calculation_content(content)
         except Exception as e:
             raise XBRLProcessingError(f"Error parsing calculation file {file_path}: {str(e)}") from e

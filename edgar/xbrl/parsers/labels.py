@@ -79,7 +79,7 @@ class LabelsParser(BaseParser):
     def parse_labels(self, file_path: Union[str, Path]) -> None:
         """Parse label linkbase file and extract label information."""
         try:
-            content = Path(file_path).read_text()
+            content = Path(file_path).read_text(encoding="utf-8")
             self.parse_labels_content(content)
         except Exception as e:
             raise XBRLProcessingError(f"Error parsing label file {file_path}: {str(e)}") from e
